@@ -12,5 +12,6 @@ mod mutex;
 #[cfg(feature = "redis")]
 mod redis;
 mod shutdown;
+mod text;
 mod time;
 mod token;

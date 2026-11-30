@@ -4,6 +4,7 @@ pub mod http;
 pub mod logging;
 pub mod mutex;
 pub mod shutdown;
+pub mod text;
 pub mod time;
 pub mod token;
 
