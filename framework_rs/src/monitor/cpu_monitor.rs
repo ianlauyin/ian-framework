@@ -77,10 +77,10 @@ impl CpuMonitor {
                 continue;
             };
             read_failed = false;
-            if let Ok(percent) = usage_percent(previous, current) {
-                if let Some(event) = alert.check(percent) {
-                    sink(event);
-                }
+            if let Ok(percent) = usage_percent(previous, current)
+                && let Some(event) = alert.check(percent)
+            {
+                sink(event);
             }
             previous = current;
         }

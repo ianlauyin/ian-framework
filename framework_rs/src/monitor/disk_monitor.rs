@@ -51,10 +51,10 @@ impl DiskMonitor {
             tokio::pin!(stop);
             let mut alert = Alert::new(ACTION, self.threshold_percent);
             loop {
-                if let Some(percent) = read_usage() {
-                    if let Some(event) = alert.check(percent) {
-                        sink(event);
-                    }
+                if let Some(percent) = read_usage()
+                    && let Some(event) = alert.check(percent)
+                {
+                    sink(event);
                 }
                 tokio::select! {
                     biased;
