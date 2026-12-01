@@ -1,4 +1,6 @@
-use chrono::{Datelike, NaiveDate};
+use std::fmt;
+
+use chrono::{Datelike as _, NaiveDate};
 
 use crate::exception;
 use crate::exception::Exception;
@@ -47,8 +49,8 @@ impl Quarter {
     }
 }
 
-impl std::fmt::Display for Quarter {
-    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+impl fmt::Display for Quarter {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(formatter, "{:04}-Q{}", self.year, self.number)
     }
 }

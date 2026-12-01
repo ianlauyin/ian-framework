@@ -1,9 +1,23 @@
 mod log_buffer;
 
-use std::future::Future;
+use std::net::TcpListener as StdTcpListener;
 use std::pin::Pin;
+use std::sync::atomic::{AtomicU8, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
+use std::{fmt, ptr};
+
+use axum::extract::{Path, State};
+use axum::http::header::{AUTHORIZATION, CONTENT_TYPE};
+use axum::http::{HeaderMap, StatusCode, Uri};
+use axum::routing::post;
+use tokio::net::TcpListener;
+use tokio::sync::mpsc;
+use tokio::sync::mpsc::{UnboundedReceiver, UnboundedSender};
+use tokio::time::{sleep, timeout};
+use tracing::field::{Field, Visit};
+use tracing::span::{Attributes, Id, Record};
+use tracing::subscriber;
 
 use ian_framework_rs::exception::Exception;
 use ian_framework_rs::logging::logger::log_buffer::{CAPACITY, CAPACITY_WARN_NOTE, SHIP_CHUNK};
@@ -23,7 +37,7 @@ fn init_keeps_the_first_logger() {
     let second = logger(default_shipper("my-app"));
     let err = Logger::init(second).unwrap_err();
     assert_eq!(err.code(), "LOGGER_ALREADY_SET");
-    assert!(std::ptr::eq(Logger::get().unwrap(), first));
+    assert!(ptr::eq(Logger::get().unwrap(), first));
 }
 
 struct MemoryShipper {
@@ -47,7 +61,7 @@ async fn a_project_shipper_gets_the_masked_batch() {
     let shipped = Arc::new(Mutex::new(Vec::new()));
     let shipper = Logger::new(
         MemoryShipper {
-            shipped: shipped.clone(),
+            shipped: Arc::clone(&shipped),
         },
         default_mask_patterns(),
     )
@@ -91,7 +105,7 @@ fn record_keeps_the_event_and_omits_scope_keys() {
     event.id = "i".repeat(200);
     event
         .context
-        .insert("user_agent".to_string(), "é".repeat(2000).into());
+        .insert("user_agent".to_owned(), "é".repeat(2000).into());
     let stored_copy = event.clone();
     shipper.record(event);
     let stored = buffered_events(&shipper).remove(0);
@@ -112,7 +126,7 @@ async fn empty_buffer_does_not_post() {
 
 #[tokio::test]
 async fn unreachable_endpoint_keeps_the_buffer() {
-    let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let listener = StdTcpListener::bind("127.0.0.1:0").unwrap();
     let addr = listener.local_addr().unwrap();
     drop(listener);
     let shipper = logger(http_shipper("api", &format!("http://{addr}")));
@@ -202,9 +216,9 @@ async fn in_flight_records_stay_out_of_a_successful_batch() {
     shipper.record(LogEvent::info("b"));
     let shipper_task = shipper.clone();
     let ship = tokio::spawn(async move { shipper_task.send_buffer().await });
-    tokio::time::timeout(Duration::from_secs(2), async {
+    timeout(Duration::from_secs(2), async {
         while shipper.buffered_len() != 0 {
-            tokio::time::sleep(Duration::from_millis(5)).await;
+            sleep(Duration::from_millis(5)).await;
         }
     })
     .await
@@ -222,10 +236,10 @@ async fn shutdown_flushes_every_chunk_and_ends_the_loop() {
     let shipper = logger(http_shipper("api", &endpoint));
     let shutdown = ShutdownReceiver::new();
     let handle = shipper.spawn_ship_loop(shutdown.clone());
-    tokio::time::sleep(Duration::from_millis(20)).await;
+    sleep(Duration::from_millis(20)).await;
     fill(&shipper, SHIP_CHUNK + 1);
     shutdown.trigger();
-    tokio::time::timeout(Duration::from_secs(2), handle)
+    timeout(Duration::from_secs(2), handle)
         .await
         .unwrap()
         .unwrap();
@@ -242,11 +256,11 @@ async fn shutdown_flush_stops_after_three_failed_retries() {
     let shutdown = ShutdownReceiver::new();
     shutdown.trigger();
     let traced = Arc::new(Mutex::new(Vec::new()));
-    let _guard = tracing::subscriber::set_default(FlushReport {
-        events: traced.clone(),
+    let _guard = subscriber::set_default(FlushReport {
+        events: Arc::clone(&traced),
     });
     let handle = shipper.spawn_ship_loop(shutdown);
-    tokio::time::timeout(Duration::from_secs(5), handle)
+    timeout(Duration::from_secs(5), handle)
         .await
         .unwrap()
         .unwrap();
@@ -272,7 +286,7 @@ async fn shutdown_flush_retries_a_failed_batch_until_it_leaves() {
     let shutdown = ShutdownReceiver::new();
     shutdown.trigger();
     let handle = shipper.spawn_ship_loop(shutdown);
-    tokio::time::timeout(Duration::from_secs(5), handle)
+    timeout(Duration::from_secs(5), handle)
         .await
         .unwrap()
         .unwrap();
@@ -361,16 +375,16 @@ struct Captured {
     body: String,
 }
 
-async fn capture_server(
-    action: StatusAction,
-) -> (String, tokio::sync::mpsc::UnboundedReceiver<Captured>) {
-    use axum;
-
+#[expect(
+    clippy::literal_string_with_formatting_args,
+    reason = "an axum route pattern"
+)]
+async fn capture_server(action: StatusAction) -> (String, UnboundedReceiver<Captured>) {
     #[derive(Clone)]
     struct Capture {
-        tx: tokio::sync::mpsc::UnboundedSender<Captured>,
+        tx: UnboundedSender<Captured>,
         action: u8,
-        fails_left: std::sync::Arc<std::sync::atomic::AtomicU8>,
+        fails_left: Arc<AtomicU8>,
     }
 
     let (action_code, fails_left) = match action {
@@ -379,31 +393,31 @@ async fn capture_server(
         StatusAction::Slow => (2, 0),
         StatusAction::UnavailableThenOk(fails) => (3, fails),
     };
-    let (tx, rx) = tokio::sync::mpsc::unbounded_channel();
+    let (tx, rx) = mpsc::unbounded_channel();
     let app = axum::Router::new()
         .route(
             "/log/{app}",
-            axum::routing::post(
-                |axum::extract::State(capture): axum::extract::State<Capture>,
-                 axum::extract::Path(app): axum::extract::Path<String>,
-                 uri: axum::http::Uri,
-                 headers: axum::http::HeaderMap,
+            post(
+                |State(capture): State<Capture>,
+                 Path(app): Path<String>,
+                 uri: Uri,
+                 headers: HeaderMap,
                  body: String| async move {
                     if capture.action == 2 {
-                        tokio::time::sleep(Duration::from_millis(200)).await;
+                        sleep(Duration::from_millis(200)).await;
                     }
                     let content_type = headers
-                        .get(axum::http::header::CONTENT_TYPE)
+                        .get(CONTENT_TYPE)
                         .and_then(|value| value.to_str().ok())
                         .unwrap_or("")
-                        .to_string();
+                        .to_owned();
                     let authorization = headers
-                        .get(axum::http::header::AUTHORIZATION)
+                        .get(AUTHORIZATION)
                         .and_then(|value| value.to_str().ok())
-                        .map(str::to_string);
+                        .map(str::to_owned);
                     let _ = capture.tx.send(Captured {
                         app,
-                        path: uri.path().to_string(),
+                        path: uri.path().to_owned(),
                         content_type,
                         authorization,
                         body,
@@ -412,16 +426,14 @@ async fn capture_server(
                         || (capture.action == 3
                             && capture
                                 .fails_left
-                                .try_update(
-                                    std::sync::atomic::Ordering::Relaxed,
-                                    std::sync::atomic::Ordering::Relaxed,
-                                    |left| left.checked_sub(1),
-                                )
+                                .try_update(Ordering::Relaxed, Ordering::Relaxed, |left| {
+                                    left.checked_sub(1)
+                                })
                                 .is_ok());
                     if fail {
-                        axum::http::StatusCode::SERVICE_UNAVAILABLE
+                        StatusCode::SERVICE_UNAVAILABLE
                     } else {
-                        axum::http::StatusCode::NO_CONTENT
+                        StatusCode::NO_CONTENT
                     }
                 },
             ),
@@ -429,9 +441,9 @@ async fn capture_server(
         .with_state(Capture {
             tx,
             action: action_code,
-            fails_left: std::sync::Arc::new(std::sync::atomic::AtomicU8::new(fails_left)),
+            fails_left: Arc::new(AtomicU8::new(fails_left)),
         });
-    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let addr = listener.local_addr().unwrap();
     tokio::spawn(async move {
         let _ = axum::serve(listener, app).await;
@@ -453,13 +465,13 @@ impl tracing::Subscriber for FlushReport {
         *metadata.level() == tracing::Level::ERROR
     }
 
-    fn new_span(&self, _: &tracing::span::Attributes<'_>) -> tracing::span::Id {
-        tracing::span::Id::from_u64(1)
+    fn new_span(&self, _: &Attributes<'_>) -> Id {
+        Id::from_u64(1)
     }
 
-    fn record(&self, _: &tracing::span::Id, _: &tracing::span::Record<'_>) {}
+    fn record(&self, _: &Id, _: &Record<'_>) {}
 
-    fn record_follows_from(&self, _: &tracing::span::Id, _: &tracing::span::Id) {}
+    fn record_follows_from(&self, _: &Id, _: &Id) {}
 
     fn event(&self, event: &tracing::Event<'_>) {
         let mut traced = TracedFlush {
@@ -470,27 +482,27 @@ impl tracing::Subscriber for FlushReport {
         mutex::lock(&self.events).push(traced);
     }
 
-    fn enter(&self, _: &tracing::span::Id) {}
+    fn enter(&self, _: &Id) {}
 
-    fn exit(&self, _: &tracing::span::Id) {}
+    fn exit(&self, _: &Id) {}
 }
 
-impl tracing::field::Visit for TracedFlush {
-    fn record_str(&mut self, field: &tracing::field::Field, value: &str) {
+impl Visit for TracedFlush {
+    fn record_str(&mut self, field: &Field, value: &str) {
         if field.name() == "message" {
-            self.message = value.to_string();
+            self.message = value.to_owned();
         }
     }
 
-    fn record_debug(&mut self, field: &tracing::field::Field, value: &dyn std::fmt::Debug) {
+    fn record_debug(&mut self, field: &Field, value: &dyn fmt::Debug) {
         match field.name() {
-            "message" => self.message = format!("{value:?}").trim_matches('"').to_string(),
+            "message" => self.message = format!("{value:?}").trim_matches('"').to_owned(),
             "buffered" => self.buffered = format!("{value:?}").parse().ok(),
             _ => {}
         }
     }
 
-    fn record_u64(&mut self, field: &tracing::field::Field, value: u64) {
+    fn record_u64(&mut self, field: &Field, value: u64) {
         if field.name() == "buffered" {
             self.buffered = Some(value);
         }

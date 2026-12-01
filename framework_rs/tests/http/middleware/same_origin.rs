@@ -5,7 +5,7 @@ use axum::http::StatusCode;
 use axum::middleware::from_fn;
 use axum::response::Response;
 use axum::routing::post;
-use tower::ServiceExt;
+use tower::ServiceExt as _;
 
 use ian_framework_rs::http::middleware::same_origin::*;
 

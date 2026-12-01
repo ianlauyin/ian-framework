@@ -16,19 +16,18 @@ pub fn version_router() -> Router {
 }
 
 async fn get_version() -> Result<Json<VersionView>, Exception> {
-    let version = match VERSION.get() {
-        Some(version) => version.clone(),
-        None => {
-            let mut bytes = [0u8; 16];
-            getrandom::fill(&mut bytes).map_err(|err| {
-                exception!(
-                    code = VERSION_RANDOM_FAILED,
-                    "version random source failed",
-                    source = err
-                )
-            })?;
-            VERSION.get_or_init(|| hex::encode(bytes)).clone()
-        }
+    let version = if let Some(version) = VERSION.get() {
+        version.clone()
+    } else {
+        let mut bytes = [0_u8; 16];
+        getrandom::fill(&mut bytes).map_err(|err| {
+            exception!(
+                code = VERSION_RANDOM_FAILED,
+                "version random source failed",
+                source = err
+            )
+        })?;
+        VERSION.get_or_init(|| hex::encode(bytes)).clone()
     };
     Ok(Json(VersionView { version }))
 }

@@ -1,6 +1,6 @@
 use axum::body::{Body, to_bytes};
 use axum::http::{Request, StatusCode};
-use tower::ServiceExt;
+use tower::ServiceExt as _;
 
 use ian_framework_rs::http::router::health::*;
 

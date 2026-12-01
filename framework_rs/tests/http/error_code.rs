@@ -1,15 +1,16 @@
 use std::sync::Arc;
 
+use axum::body::to_bytes;
 use axum::http::StatusCode;
 use axum::http::header;
-use axum::response::IntoResponse;
+use axum::response::IntoResponse as _;
 use axum::response::Response;
 
 use ian_framework_rs::exception;
 use ian_framework_rs::exception::Exception;
 use ian_framework_rs::http::error_code;
 async fn bytes(response: Response) -> Vec<u8> {
-    axum::body::to_bytes(response.into_body(), usize::MAX)
+    to_bytes(response.into_body(), usize::MAX)
         .await
         .unwrap()
         .to_vec()

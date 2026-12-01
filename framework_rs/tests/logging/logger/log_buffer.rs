@@ -1,6 +1,8 @@
 use ian_framework_rs::logging::logger::log_buffer::{CAPACITY, CAPACITY_WARN_NOTE, LogBuffer};
 use ian_framework_rs::logging::{LogEvent, LogLevel};
 
+use crate::logging;
+
 const LIMIT: usize = CAPACITY / 5 * 4;
 
 fn fill(buffer: &mut LogBuffer, count: usize) {
@@ -39,7 +41,7 @@ fn push_inserts_one_capacity_warning_at_80_percent() {
     let warn = &buffer.events[LIMIT];
     assert_eq!(warn.action, CAPACITY_WARN_NOTE);
     assert_eq!(warn.level, LogLevel::Warn);
-    crate::logging::assert_uuid_v7(&warn.id);
+    logging::assert_uuid_v7(&warn.id);
     assert!(warn.context.is_empty());
     assert!(warn.extra.is_empty());
     assert!(warn.ts >= before && warn.ts <= after);

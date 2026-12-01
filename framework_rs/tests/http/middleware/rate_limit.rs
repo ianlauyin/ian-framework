@@ -8,7 +8,7 @@ use axum::http::{StatusCode, header};
 use axum::middleware::from_fn_with_state;
 use axum::response::Response;
 use axum::routing::get;
-use tower::ServiceExt;
+use tower::ServiceExt as _;
 
 use ian_framework_rs::http::middleware::rate_limit::*;
 use ian_framework_rs::mutex;
@@ -19,8 +19,8 @@ fn limiter(capacity: u32, refill_per_sec: f64) -> RateLimiter {
     RateLimiter::new(capacity, refill_per_sec, PRUNE_AT).unwrap()
 }
 
-fn key(index: usize) -> Option<IpAddr> {
-    Some(IpAddr::V4(Ipv4Addr::from(index as u32)))
+fn key(index: usize) -> IpAddr {
+    IpAddr::V4(Ipv4Addr::from(index as u32))
 }
 
 #[test]
@@ -38,41 +38,50 @@ fn an_ipv6_network_shares_one_key() {
 fn allows_the_capacity_then_refuses() {
     let limiter = limiter(2, 1.0);
     let now = Instant::now();
-    assert!(limiter.check(key(1), now).is_ok());
-    assert!(limiter.check(key(1), now).is_ok());
-    assert!(limiter.check(key(1), now).is_err());
+    limiter.check(Some(key(1)), now).unwrap();
+    limiter.check(Some(key(1)), now).unwrap();
+    assert!(limiter.check(Some(key(1)), now).is_err());
 }
 
 #[test]
 fn keeps_each_key_apart() {
     let limiter = limiter(1, 1.0);
     let now = Instant::now();
-    assert!(limiter.check(key(1), now).is_ok());
-    assert!(limiter.check(key(1), now).is_err());
-    assert!(limiter.check(key(2), now).is_ok());
+    limiter.check(Some(key(1)), now).unwrap();
+    assert!(limiter.check(Some(key(1)), now).is_err());
+    limiter.check(Some(key(2)), now).unwrap();
 }
 
 #[test]
 fn refills_with_time_and_reports_the_wait() {
     let limiter = limiter(1, 0.5);
     let now = Instant::now();
-    assert!(limiter.check(key(1), now).is_ok());
-    let err = limiter.check(key(1), now).unwrap_err();
+    limiter.check(Some(key(1)), now).unwrap();
+    let err = limiter.check(Some(key(1)), now).unwrap_err();
     assert_eq!(err.code(), "TOO_MANY_REQUESTS");
-    assert_eq!(limiter.retry_after(key(1), now), Duration::from_secs(2));
-    assert!(limiter.check(key(1), now + Duration::from_secs(1)).is_err());
-    assert!(limiter.check(key(1), now + Duration::from_secs(3)).is_ok());
+    assert_eq!(
+        limiter.retry_after(Some(key(1)), now),
+        Duration::from_secs(2)
+    );
+    assert!(
+        limiter
+            .check(Some(key(1)), now + Duration::from_secs(1))
+            .is_err()
+    );
+    limiter
+        .check(Some(key(1)), now + Duration::from_secs(3))
+        .unwrap();
 }
 
 #[test]
 fn a_zero_refill_never_recovers() {
     let limiter = limiter(1, 0.0);
     let now = Instant::now();
-    assert!(limiter.check(key(1), now).is_ok());
-    assert_eq!(limiter.retry_after(key(1), now), UNKNOWN_WAIT);
+    limiter.check(Some(key(1)), now).unwrap();
+    assert_eq!(limiter.retry_after(Some(key(1)), now), UNKNOWN_WAIT);
     assert!(
         limiter
-            .check(key(1), now + Duration::from_secs(86_400))
+            .check(Some(key(1)), now + Duration::from_hours(24))
             .is_err()
     );
 }
@@ -81,8 +90,8 @@ fn a_zero_refill_never_recovers() {
 fn a_negative_refill_never_recovers() {
     let limiter = limiter(1, -1.0);
     let now = Instant::now();
-    assert!(limiter.check(key(1), now).is_ok());
-    assert_eq!(limiter.retry_after(key(1), now), UNKNOWN_WAIT);
+    limiter.check(Some(key(1)), now).unwrap();
+    assert_eq!(limiter.retry_after(Some(key(1)), now), UNKNOWN_WAIT);
 }
 
 #[test]
@@ -90,10 +99,10 @@ fn prunes_full_buckets_when_the_map_is_large() {
     let limiter = limiter(2, 1.0);
     let now = Instant::now();
     for index in 0..PRUNE_AT {
-        assert!(limiter.check(key(index), now).is_ok());
+        limiter.check(Some(key(index)), now).unwrap();
     }
     let later = now + Duration::from_secs(10);
-    assert!(limiter.check(None, later).is_ok());
+    limiter.check(None, later).unwrap();
     assert_eq!(mutex::lock(&limiter.buckets).len(), 1);
 }
 
@@ -103,16 +112,16 @@ fn evicts_the_oldest_buckets_when_no_bucket_is_full() {
     let now = Instant::now();
     for index in 0..PRUNE_AT {
         let at = now + Duration::from_millis(index as u64);
-        assert!(limiter.check(key(index), at).is_ok());
+        limiter.check(Some(key(index)), at).unwrap();
     }
     let at = now + Duration::from_millis(PRUNE_AT as u64);
-    assert!(limiter.check(None, at).is_ok());
+    limiter.check(None, at).unwrap();
     let evict_count = limiter.evict_count();
     let buckets = mutex::lock(&limiter.buckets);
     assert_eq!(buckets.len(), PRUNE_AT - evict_count + 1);
-    assert!(!buckets.contains_key(&key(0)));
-    assert!(!buckets.contains_key(&key(evict_count - 1)));
-    assert!(buckets.contains_key(&key(evict_count)));
+    assert!(!buckets.contains_key(&Some(key(0))));
+    assert!(!buckets.contains_key(&Some(key(evict_count - 1))));
+    assert!(buckets.contains_key(&Some(key(evict_count))));
     assert!(buckets.contains_key(&None));
 }
 
@@ -130,11 +139,11 @@ fn evict_count_is_a_tenth_of_prune_at_and_at_least_one() {
 fn a_prune_at_of_one_keeps_only_the_newest_key() {
     let limiter = RateLimiter::new(2, 0.001, 1).unwrap();
     let now = Instant::now();
-    assert!(limiter.check(key(1), now).is_ok());
-    assert!(limiter.check(key(2), now).is_ok());
+    limiter.check(Some(key(1)), now).unwrap();
+    limiter.check(Some(key(2)), now).unwrap();
     let buckets = mutex::lock(&limiter.buckets);
     assert_eq!(buckets.len(), 1);
-    assert!(buckets.contains_key(&key(2)));
+    assert!(buckets.contains_key(&Some(key(2))));
 }
 
 #[test]

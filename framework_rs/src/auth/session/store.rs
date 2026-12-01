@@ -1,6 +1,6 @@
 use redis::aio::ConnectionManager;
 use serde::Deserialize;
-use sha2::{Digest, Sha256};
+use sha2::{Digest as _, Sha256};
 use std::fmt;
 use std::sync::Arc;
 
@@ -13,7 +13,7 @@ use crate::time::hkt_now;
 
 pub const SESSION_STORE_COMMAND_FAILED: &str = "SESSION_STORE_COMMAND_FAILED";
 
-const CREATE_SCRIPT: &str = r"
+const CREATE_SCRIPT: &str = "
 redis.call('SET', KEYS[1], ARGV[1], 'EX', ARGV[2])
 redis.call('SADD', KEYS[2], KEYS[1])
 redis.call('EXPIRE', KEYS[2], ARGV[2])
@@ -42,7 +42,7 @@ for index = 1, #live + 1 - max do
 end
 ";
 
-const REMOVE_SUBJECT_SCRIPT: &str = r"
+const REMOVE_SUBJECT_SCRIPT: &str = "
 local members = redis.call('SMEMBERS', KEYS[1])
 for _, member in ipairs(members) do
     if member ~= ARGV[1] then
@@ -73,7 +73,7 @@ impl SessionStore {
     pub async fn create(&self, subject: &str) -> Result<Session, Exception> {
         let token = token::random_token()?;
         let stored = Stored {
-            subject: subject.to_string(),
+            subject: subject.to_owned(),
             expires_at: now_secs().saturating_add(self.inner.config.absolute_ttl_secs),
         };
         redis::Script::new(CREATE_SCRIPT)
@@ -103,23 +103,22 @@ impl SessionStore {
             return Ok(None);
         };
         let now = now_secs();
-        let stored = match Stored::parse(&raw) {
-            Some(stored) => stored,
-            None => {
-                let stored = Stored {
-                    subject: raw,
-                    expires_at: now.saturating_add(self.inner.config.absolute_ttl_secs),
-                };
-                redis::cmd("SET")
-                    .arg(&key)
-                    .arg(stored.encode())
-                    .arg("XX")
-                    .arg("KEEPTTL")
-                    .query_async::<()>(&mut conn)
-                    .await
-                    .map_err(store_err)?;
-                stored
-            }
+        let stored = if let Some(stored) = Stored::parse(&raw) {
+            stored
+        } else {
+            let stored = Stored {
+                subject: raw,
+                expires_at: now.saturating_add(self.inner.config.absolute_ttl_secs),
+            };
+            redis::cmd("SET")
+                .arg(&key)
+                .arg(stored.encode())
+                .arg("XX")
+                .arg("KEEPTTL")
+                .query_async::<()>(&mut conn)
+                .await
+                .map_err(store_err)?;
+            stored
         };
         let left = stored.expires_at.saturating_sub(now);
         if left == 0 {
@@ -142,7 +141,7 @@ impl SessionStore {
             return Ok(None);
         }
         Ok(Some(Session {
-            token: token.to_string(),
+            token: token.to_owned(),
             subject: stored.subject,
         }))
     }

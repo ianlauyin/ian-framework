@@ -7,7 +7,8 @@ use axum::http::StatusCode;
 use axum::middleware::from_fn_with_state;
 use axum::response::Response;
 use axum::routing::get;
-use tower::ServiceExt;
+use tokio::time::sleep;
+use tower::ServiceExt as _;
 
 use ian_framework_rs::http::middleware::request_timeout::*;
 
@@ -16,7 +17,7 @@ async fn send(handler_ms: u64) -> Response {
         .route(
             "/",
             get(move || async move {
-                tokio::time::sleep(Duration::from_millis(handler_ms)).await;
+                sleep(Duration::from_millis(handler_ms)).await;
                 "done"
             }),
         )

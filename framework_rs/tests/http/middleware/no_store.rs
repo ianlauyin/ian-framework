@@ -4,7 +4,7 @@ use axum::extract::Request;
 use axum::http::header;
 use axum::middleware::from_fn;
 use axum::routing::get;
-use tower::ServiceExt;
+use tower::ServiceExt as _;
 
 use ian_framework_rs::http::middleware::no_store::*;
 
@@ -18,7 +18,7 @@ async fn cache_control(router: Router) -> String {
     response.headers()[header::CACHE_CONTROL]
         .to_str()
         .unwrap()
-        .to_string()
+        .to_owned()
 }
 
 #[tokio::test]

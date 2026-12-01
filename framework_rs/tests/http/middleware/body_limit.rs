@@ -7,7 +7,7 @@ use axum::http::StatusCode;
 use axum::middleware::from_fn_with_state;
 use axum::response::Response;
 use axum::routing::post;
-use tower::ServiceExt;
+use tower::ServiceExt as _;
 
 use ian_framework_rs::http::middleware::body_limit::*;
 

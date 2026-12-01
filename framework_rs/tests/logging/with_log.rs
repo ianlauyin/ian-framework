@@ -1,3 +1,7 @@
+use std::time::Duration;
+
+use tokio::time::sleep;
+
 use ian_framework_rs::logging::*;
 
 use crate::logging::{buffered_events, global_logger};
@@ -7,7 +11,7 @@ async fn it_returns_the_output_and_records_the_event_with_the_latency() {
     let logger = global_logger();
     let output = with_log(
         async {
-            tokio::time::sleep(std::time::Duration::from_millis(20)).await;
+            sleep(Duration::from_millis(20)).await;
             7
         },
         |output| {
@@ -15,7 +19,7 @@ async fn it_returns_the_output_and_records_the_event_with_the_latency() {
             event.latency_ms = 999_999;
             event
                 .extra
-                .insert("output".to_string(), (*output as u64).into());
+                .insert("output".to_owned(), (*output as u64).into());
             event
         },
     )

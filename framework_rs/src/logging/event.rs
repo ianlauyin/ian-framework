@@ -17,7 +17,7 @@ pub enum LogLevel {
     Error,
 }
 
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(untagged)]
 pub enum LogValue {
     Bool(bool),
@@ -27,7 +27,7 @@ pub enum LogValue {
 
 impl From<&str> for LogValue {
     fn from(value: &str) -> Self {
-        LogValue::String(value.to_string())
+        LogValue::String(value.to_owned())
     }
 }
 
@@ -70,7 +70,7 @@ impl PartialEq<serde_json::Value> for LogValue {
     }
 }
 
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct LogEvent {
     pub ts: DateTime<FixedOffset>,
     pub id: String,

@@ -2,7 +2,8 @@ use std::time::Duration;
 
 use axum::extract::{Request, State};
 use axum::middleware::Next;
-use axum::response::{IntoResponse, Response};
+use axum::response::{IntoResponse as _, Response};
+use tokio::time::timeout;
 
 use crate::exception;
 use crate::http::error_code;
@@ -15,7 +16,7 @@ pub async fn request_timeout(
     request: Request,
     next: Next,
 ) -> Response {
-    match tokio::time::timeout(limit, next.run(request)).await {
+    match timeout(limit, next.run(request)).await {
         Ok(response) => response,
         Err(_) => {
             exception!(code = error_code::REQUEST_TIMEOUT, "request timed out").into_response()

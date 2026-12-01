@@ -1,19 +1,23 @@
+use std::time::Duration;
+
 use chrono::DateTime;
 use ian_framework_rs::exception;
 use ian_framework_rs::logging::*;
 
+use crate::logging;
+
 fn sample() -> LogEvent {
     let mut event = LogEvent::info("GET /health");
     event.ts = DateTime::parse_from_rfc3339("2026-10-18T20:00:00+08:00").unwrap();
-    event.id = "req-1".to_string();
+    event.id = "req-1".to_owned();
     event
         .context
-        .insert("ip".to_string(), "203.0.113.8".to_string().into());
+        .insert("ip".to_owned(), "203.0.113.8".to_owned().into());
     event
         .context
-        .insert("user_agent".to_string(), "demo-agent".to_string().into());
+        .insert("user_agent".to_owned(), "demo-agent".to_owned().into());
     event.latency_ms = 12;
-    event.extra.insert("region".to_string(), "asia".into());
+    event.extra.insert("region".to_owned(), "asia".into());
     event
 }
 
@@ -56,7 +60,7 @@ fn empty_http_fields_are_null_or_empty() {
     let value: serde_json::Value = serde_json::from_str(&json).unwrap();
     assert!(value.get("app").is_none());
     assert!(value.get("project").is_none());
-    crate::logging::assert_uuid_v7(value["id"].as_str().unwrap());
+    logging::assert_uuid_v7(value["id"].as_str().unwrap());
     assert!(value["context"].as_object().unwrap().is_empty());
     assert_eq!(value["action"], "");
     assert!(value.get("request").is_none());
@@ -113,7 +117,7 @@ fn context_and_extra_accept_only_a_string_a_number_or_a_bool() {
         ] {
             let mut value = serde_json::to_value(sample()).unwrap();
             value[field]["k"] = bad;
-            assert!(serde_json::from_value::<LogEvent>(value).is_err());
+            serde_json::from_value::<LogEvent>(value).unwrap_err();
         }
     }
 }
@@ -121,7 +125,7 @@ fn context_and_extra_accept_only_a_string_a_number_or_a_bool() {
 #[test]
 fn a_missing_schema_field_is_rejected() {
     let json = r#"{"ts":"2026-10-18T12:00:00Z","action":"note"}"#;
-    assert!(serde_json::from_str::<LogEvent>(json).is_err());
+    serde_json::from_str::<LogEvent>(json).unwrap_err();
 }
 
 #[test]
@@ -141,7 +145,7 @@ fn constructors_set_the_level_and_the_message() {
     let error = LogEvent::error("a", "boom");
     assert_eq!(error.level, LogLevel::Error);
     assert_eq!(error.error_message.as_deref(), Some("boom"));
-    crate::logging::assert_uuid_v7(&error.id);
+    logging::assert_uuid_v7(&error.id);
     assert!(error.context.is_empty());
     assert!(error.extra.is_empty());
 }
@@ -180,7 +184,7 @@ fn a_non_string_error_message_is_rejected() {
     ] {
         let mut value = serde_json::to_value(LogEvent::error("x", "boom")).unwrap();
         value["error_message"] = bad;
-        assert!(serde_json::from_value::<LogEvent>(value).is_err());
+        serde_json::from_value::<LogEvent>(value).unwrap_err();
     }
     let mut value = serde_json::to_value(LogEvent::error("x", "boom")).unwrap();
     value["error_message"] = serde_json::json!(null);
@@ -193,15 +197,15 @@ fn the_builders_add_the_fields_and_the_latency() {
     let event = LogEvent::info("a")
         .with_context("user_id", "u-1")
         .with_context("user_id", "u-2")
-        .with_extra("count", 2u64)
+        .with_extra("count", 2_u64)
         .with_extra("ok", true)
-        .with_latency(std::time::Duration::from_millis(1500));
+        .with_latency(Duration::from_millis(1500));
     assert_eq!(event.context.len(), 1);
     assert_eq!(event.context["user_id"], "u-2");
     assert_eq!(event.extra["count"], serde_json::json!(2));
     assert_eq!(event.extra["ok"], serde_json::json!(true));
     assert_eq!(event.latency_ms, 1500);
-    let long = LogEvent::info("a").with_latency(std::time::Duration::MAX);
+    let long = LogEvent::info("a").with_latency(Duration::MAX);
     assert_eq!(long.latency_ms, u64::MAX);
 }
 

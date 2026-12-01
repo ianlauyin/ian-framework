@@ -1,10 +1,12 @@
+use axum::body::Bytes;
+use axum::http::HeaderMap;
 use google_cloud_gax::error::Error;
 use google_cloud_gax::error::rpc::{Code, Status};
 
 use ian_framework_rs::gcp::error::*;
 
 fn http(status: u16) -> Error {
-    Error::http(status, Default::default(), Default::default())
+    Error::http(status, HeaderMap::default(), Bytes::default())
 }
 
 fn rpc(code: Code) -> Error {

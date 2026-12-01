@@ -1,5 +1,6 @@
 use std::collections::BTreeMap;
 use std::convert::Infallible;
+use std::mem;
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::Instant;
 
@@ -35,7 +36,7 @@ impl AccessLog {
     }
 
     fn take(&self) -> Fields {
-        std::mem::take(&mut *self.lock())
+        mem::take(&mut *self.lock())
     }
 }
 
@@ -84,9 +85,9 @@ impl Pending {
         Self {
             started: Instant::now(),
             action: format!("API/{}:{route}", request.method()),
-            ip: client_ip(request.headers()).unwrap_or("-").to_string(),
-            user_agent: user_agent(request.headers()).unwrap_or("-").to_string(),
-            request_url: request_url.to_string(),
+            ip: client_ip(request.headers()).unwrap_or("-").to_owned(),
+            user_agent: user_agent(request.headers()).unwrap_or("-").to_owned(),
+            request_url: request_url.to_owned(),
             fields,
             recorded: false,
         }
@@ -95,7 +96,7 @@ impl Pending {
     fn finish(mut self, response: &mut Response) {
         let status = response.status().as_u16();
         let exception = response.extensions_mut().remove::<Arc<Exception>>();
-        let action = std::mem::take(&mut self.action);
+        let action = mem::take(&mut self.action);
         self.emit(new_event(action, status, exception.as_deref()));
     }
 
@@ -112,7 +113,7 @@ impl Pending {
         for (key, value) in reserved {
             event
                 .context
-                .insert(key.to_string(), std::mem::take(value).into());
+                .insert(key.to_owned(), mem::take(value).into());
         }
         record(event.with_latency(self.started.elapsed()));
     }
@@ -123,7 +124,7 @@ impl Drop for Pending {
         if self.recorded {
             return;
         }
-        let action = std::mem::take(&mut self.action);
+        let action = mem::take(&mut self.action);
         self.emit(LogEvent::warn_with(action, CANCELLED));
     }
 }
@@ -134,7 +135,7 @@ struct Fields {
     extra: BTreeMap<String, LogValue>,
 }
 
-fn request_path(path: &str) -> &str {
+const fn request_path(path: &str) -> &str {
     if path.is_empty() { "-" } else { path }
 }
 

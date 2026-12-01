@@ -27,7 +27,7 @@ pub async fn resolve_project() -> Result<Option<String>, Exception> {
             "the project id is empty or not valid",
         ));
     }
-    Ok(Some(project.to_string()))
+    Ok(Some(project.to_owned()))
 }
 
 pub fn is_safe_name(segment: &str) -> bool {

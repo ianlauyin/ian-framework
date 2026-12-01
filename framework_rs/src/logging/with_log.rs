@@ -1,4 +1,3 @@
-use std::future::Future;
 use std::time::Instant;
 
 use crate::logging::LogEvent;

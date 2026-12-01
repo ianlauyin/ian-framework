@@ -1,7 +1,9 @@
+use std::iter;
+
 use axum::http::HeaderMap;
 use chrono::{DateTime, Duration, FixedOffset};
-use ian_framework_rs::http::router::ClientLog;
 use ian_framework_rs::http::router::client_log::event::snake_case;
+use ian_framework_rs::http::router::{ClientLog, ClientLogEvent};
 use ian_framework_rs::logging::logger::log_buffer::SHIP_CHUNK;
 use ian_framework_rs::logging::{LogEvent, LogLevel};
 use ian_framework_rs::time::hkt_now;
@@ -51,8 +53,8 @@ fn log_events_returns_sanitized_events() {
 
 #[test]
 fn log_events_accepts_a_list_at_the_ship_chunk() {
-    let events: Vec<_> = (0..SHIP_CHUNK)
-        .map(|_| client_log_event(&LogEvent::info("/ok")))
+    let events: Vec<_> = iter::repeat_with(|| client_log_event(&LogEvent::info("/ok")))
+        .take(SHIP_CHUNK)
         .collect();
     let stored = ClientLog { events }.log_events(&HeaderMap::new()).unwrap();
     assert_eq!(stored.len(), SHIP_CHUNK);
@@ -61,8 +63,8 @@ fn log_events_accepts_a_list_at_the_ship_chunk() {
 
 #[test]
 fn log_events_rejects_a_list_above_the_ship_chunk() {
-    let events: Vec<_> = (0..=SHIP_CHUNK)
-        .map(|_| client_log_event(&LogEvent::info("/ok")))
+    let events: Vec<_> = iter::repeat_with(|| client_log_event(&LogEvent::info("/ok")))
+        .take(SHIP_CHUNK + 1)
         .collect();
     assert_eq!(events.len(), SHIP_CHUNK + 1);
     let err = ClientLog { events }
@@ -116,10 +118,10 @@ fn a_sanitized_event_ts_has_the_hkt_offset() {
 fn new_drops_untrusted_fields() {
     let mut event = LogEvent::warn("GET /download?sig=abc#top");
     event.ts = DateTime::parse_from_rfc3339("2000-01-01T00:00:00Z").unwrap();
-    event.id = "client-id".to_string();
+    event.id = "client-id".to_owned();
     event
         .context
-        .insert("ip".to_string(), "203.0.113.8".to_string().into());
+        .insert("ip".to_owned(), "203.0.113.8".to_owned().into());
     event.latency_ms = 42;
     let before = hkt_now();
     let stored = event.client_checked();
@@ -177,23 +179,23 @@ fn new_keeps_the_client_action() {
 #[test]
 fn new_filters_info() {
     let mut client = LogEvent::info("/files");
-    client.extra.insert("bad key".to_string(), "no".into());
-    client.extra.insert("k01".to_string(), "kept".into());
-    client.extra.insert("k02".to_string(), "a\nb".into());
-    client.extra.insert("k03".to_string(), "a\rb".into());
+    client.extra.insert("bad key".to_owned(), "no".into());
+    client.extra.insert("k01".to_owned(), "kept".into());
+    client.extra.insert("k02".to_owned(), "a\nb".into());
+    client.extra.insert("k03".to_owned(), "a\rb".into());
     client
         .extra
-        .insert("k07".to_string(), "x".repeat(250).into());
-    client.extra.insert("k08".to_string(), "ninth".into());
-    client.extra.insert("k09".to_string(), true.into());
+        .insert("k07".to_owned(), "x".repeat(250).into());
+    client.extra.insert("k08".to_owned(), "ninth".into());
+    client.extra.insert("k09".to_owned(), true.into());
     let stored = client.client_checked();
     assert_eq!(
         stored.extra.keys().cloned().collect::<Vec<_>>(),
         vec![
-            "k01".to_string(),
-            "k07".to_string(),
-            "k08".to_string(),
-            "k09".to_string(),
+            "k01".to_owned(),
+            "k07".to_owned(),
+            "k08".to_owned(),
+            "k09".to_owned(),
         ]
     );
     assert_eq!(stored.extra["k01"], serde_json::json!("kept"));
@@ -203,13 +205,13 @@ fn new_filters_info() {
     assert!(!stored.extra.contains_key("bad key"));
 
     let mut scalars = LogEvent::error("/files", "boom");
-    scalars.extra.insert("a/b".to_string(), "no".into());
-    scalars.extra.insert("a_b-c.d".to_string(), "yes".into());
+    scalars.extra.insert("a/b".to_owned(), "no".into());
+    scalars.extra.insert("a_b-c.d".to_owned(), "yes".into());
     scalars.extra.insert("a".repeat(65), "long-key".into());
-    scalars.extra.insert("count".to_string(), 12u64.into());
-    scalars.extra.insert("flag".to_string(), true.into());
-    scalars.extra.insert("off".to_string(), false.into());
-    scalars.extra.insert("ratio".to_string(), 1.5.into());
+    scalars.extra.insert("count".to_owned(), 12_u64.into());
+    scalars.extra.insert("flag".to_owned(), true.into());
+    scalars.extra.insert("off".to_owned(), false.into());
+    scalars.extra.insert("ratio".to_owned(), 1.5.into());
     let stored = scalars.client_checked();
     assert_eq!(stored.extra.get("a/b"), None);
     assert_eq!(stored.extra[&"a".repeat(65)], serde_json::json!("long-key"));
@@ -221,10 +223,10 @@ fn new_filters_info() {
 
     let mut text = LogEvent::info("/files");
     text.extra.insert(String::new(), "no".into());
-    text.extra.insert("café".to_string(), "no".into());
-    text.extra.insert("ok!".to_string(), "no".into());
+    text.extra.insert("café".to_owned(), "no".into());
+    text.extra.insert("ok!".to_owned(), "no".into());
     let long = "中".repeat(67);
-    text.extra.insert("text".to_string(), long.clone().into());
+    text.extra.insert("text".to_owned(), long.clone().into());
     let stored = text.client_checked();
     assert_eq!(stored.extra.get(""), None);
     assert_eq!(stored.extra.get("café"), None);
@@ -235,7 +237,7 @@ fn new_filters_info() {
     for index in 0..8 {
         later.extra.insert(format!("bad {index}"), "no".into());
     }
-    later.extra.insert("zzzz".to_string(), "yes".into());
+    later.extra.insert("zzzz".to_owned(), "yes".into());
     let stored = later.client_checked();
     assert_eq!(stored.extra.len(), 1);
     assert_eq!(stored.extra["zzzz"], serde_json::json!("yes"));
@@ -296,7 +298,7 @@ fn new_keeps_a_bounded_error_message() {
 fn from_client_turns_a_blank_warn_message_into_none() {
     for blank in ["", "  ", "\u{1}\n\t"] {
         let mut warn = LogEvent::warn("x");
-        warn.error_message = Some(blank.to_string());
+        warn.error_message = Some(blank.to_owned());
         assert_eq!(
             warn.client_checked().error_message.as_deref(),
             None,
@@ -308,10 +310,10 @@ fn from_client_turns_a_blank_warn_message_into_none() {
 #[test]
 fn from_client_drops_an_error_message_on_an_info_event() {
     let mut client = LogEvent::info("x");
-    client.error_message = Some("boom".to_string());
+    client.error_message = Some("boom".to_owned());
     assert_eq!(client.client_checked().error_message.as_deref(), None);
     let mut warn = LogEvent::warn("x");
-    warn.error_message = Some("slow".to_string());
+    warn.error_message = Some("slow".to_owned());
     assert_eq!(warn.client_checked().error_message.as_deref(), Some("slow"));
 }
 
@@ -333,10 +335,8 @@ fn snake_case_converts_camel_case_keys() {
 #[test]
 fn client_context_and_extra_keys_become_snake_case() {
     let mut event = LogEvent::info("/files");
-    event
-        .context
-        .insert("tenantId".to_string(), "my-app".into());
-    event.extra.insert("retryCount".to_string(), 2u64.into());
+    event.context.insert("tenantId".to_owned(), "my-app".into());
+    event.extra.insert("retryCount".to_owned(), 2_u64.into());
     let stored = event.client_checked();
     assert_eq!(stored.context["tenant_id"], "my-app");
     assert_eq!(stored.extra["retry_count"], serde_json::json!(2));
@@ -348,14 +348,14 @@ fn client_context_is_kept_and_the_request_ip_and_user_agent_win() {
     let mut event = LogEvent::info("/files");
     event
         .context
-        .insert("ip".to_string(), "203.0.113.8".to_string().into());
+        .insert("ip".to_owned(), "203.0.113.8".to_owned().into());
     event
         .context
-        .insert("user_agent".to_string(), "fake-agent".into());
-    event.context.insert("tenant".to_string(), "my-app".into());
-    event.context.insert("bad key".to_string(), "no".into());
-    event.context.insert("line".to_string(), "a\nb".into());
-    event.context.insert("count".to_string(), 3u64.into());
+        .insert("user_agent".to_owned(), "fake-agent".into());
+    event.context.insert("tenant".to_owned(), "my-app".into());
+    event.context.insert("bad key".to_owned(), "no".into());
+    event.context.insert("line".to_owned(), "a\nb".into());
+    event.context.insert("count".to_owned(), 3_u64.into());
     let stored = event.client_checked();
     assert_eq!(stored.context["tenant"], "my-app");
     assert_eq!(stored.context["count"], serde_json::json!(3));
@@ -368,8 +368,8 @@ fn client_context_is_kept_and_the_request_ip_and_user_agent_win() {
 
 fn with_error_fields(event: &LogEvent, name: Option<&str>, stack: Option<&str>) -> Option<String> {
     let mut client = client_log_event(event);
-    client.error_name = name.map(str::to_string);
-    client.stack = stack.map(str::to_string);
+    client.error_name = name.map(str::to_owned);
+    client.stack = stack.map(str::to_owned);
     let log = ClientLog {
         events: vec![client],
     };
@@ -433,8 +433,7 @@ fn an_event_without_the_error_name_and_the_stack_is_accepted() {
         "context": {},
         "extra": {},
     });
-    let event: ian_framework_rs::http::router::ClientLogEvent =
-        serde_json::from_value(body).unwrap();
+    let event: ClientLogEvent = serde_json::from_value(body).unwrap();
     assert_eq!(event.error_name, None);
     assert_eq!(event.stack, None);
 }

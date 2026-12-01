@@ -1,6 +1,5 @@
 use std::collections::BTreeMap;
 use std::fmt;
-use std::future::Future;
 use std::time::{Duration, Instant};
 
 use bytes::Bytes;
@@ -69,10 +68,7 @@ impl GcsClient {
         validate_object_name(name)?;
         let result = self
             .with_operation_log("read", name, async {
-                let response = self
-                    .storage
-                    .read_object(&self.bucket_path, name)
-                    .send()
+                let response = Box::pin(self.storage.read_object(&self.bucket_path, name).send())
                     .await
                     .map_err(|err| to_exception("open object failed", err))?;
                 Ok(ObjectReader { response })
@@ -135,21 +131,25 @@ impl GcsClient {
         self.with_operation_log("write", name, async {
             let result = match &request.body {
                 PutBody::Bytes(bytes) => {
-                    self.storage
-                        .write_object(bucket_path, name, Bytes::copy_from_slice(bytes))
-                        .set_content_type(content_type)
-                        .set_metadata(metadata)
-                        .send_unbuffered()
-                        .await
+                    Box::pin(
+                        self.storage
+                            .write_object(bucket_path, name, Bytes::copy_from_slice(bytes))
+                            .set_content_type(content_type)
+                            .set_metadata(metadata)
+                            .send_unbuffered(),
+                    )
+                    .await
                 }
                 PutBody::File(path) => {
                     let file = open_upload_file(path).await?;
-                    self.storage
-                        .write_object(bucket_path, name, file)
-                        .set_content_type(content_type)
-                        .set_metadata(metadata)
-                        .send_unbuffered()
-                        .await
+                    Box::pin(
+                        self.storage
+                            .write_object(bucket_path, name, file)
+                            .set_content_type(content_type)
+                            .set_metadata(metadata)
+                            .send_unbuffered(),
+                    )
+                    .await
                 }
             };
             let object = result.map_err(|err| to_exception("put object failed", err))?;
@@ -359,7 +359,7 @@ impl GcsClient {
                     cleanup_err.code()
                 ),
             },
-            Ok(None) => "move left the object only at the destination".to_string(),
+            Ok(None) => "move left the object only at the destination".to_owned(),
             Err(check_err) => format!(
                 "move may have left the object at both names after {}",
                 check_err.code()

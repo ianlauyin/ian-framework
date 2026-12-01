@@ -1,4 +1,8 @@
+use std::fs;
 use std::time::Duration;
+
+use tokio::task::JoinHandle;
+use tokio::time::{MissedTickBehavior, interval};
 
 use crate::exception;
 use crate::exception::Exception;
@@ -38,12 +42,12 @@ impl CpuMonitor {
         })
     }
 
-    pub fn spawn<F>(self, shutdown: ShutdownReceiver, sink: F) -> tokio::task::JoinHandle<()>
+    pub fn spawn<F>(self, shutdown: ShutdownReceiver, sink: F) -> JoinHandle<()>
     where
         F: Fn(LogEvent) + Send + 'static,
     {
         tokio::spawn(self.run(shutdown, sink, move || {
-            parse_sample(&std::fs::read_to_string(STAT_PATH).ok()?).ok()
+            parse_sample(&fs::read_to_string(STAT_PATH).ok()?).ok()
         }))
     }
 
@@ -56,8 +60,8 @@ impl CpuMonitor {
             record(cannot_read_stat());
             return;
         };
-        let mut ticker = tokio::time::interval(self.interval);
-        ticker.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
+        let mut ticker = interval(self.interval);
+        ticker.set_missed_tick_behavior(MissedTickBehavior::Skip);
         ticker.tick().await;
         let stop = shutdown.wait();
         tokio::pin!(stop);
@@ -66,7 +70,7 @@ impl CpuMonitor {
         loop {
             tokio::select! {
                 biased;
-                _ = &mut stop => break,
+                () = &mut stop => break,
                 _ = ticker.tick() => {}
             }
             let Some(current) = sample() else {
@@ -116,7 +120,7 @@ pub fn parse_sample(stat: &str) -> Result<CpuSample, Exception> {
     };
     let Some(total) = values
         .iter()
-        .try_fold(0u64, |sum, value| sum.checked_add(*value))
+        .try_fold(0_u64, |sum, value| sum.checked_add(*value))
     else {
         return Err(exception!(code = CPU_STAT_INVALID, "cpu stat is not valid"));
     };

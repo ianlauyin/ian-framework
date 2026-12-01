@@ -50,7 +50,7 @@ impl ClientLog {
     }
 }
 
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ClientLogEvent {
     pub ts: DateTime<FixedOffset>,
@@ -89,8 +89,8 @@ pub fn snake_case(key: &str) -> String {
 fn client_event(event: &ClientLogEvent, ip: &str, user_agent: &str) -> LogEvent {
     let now = hkt_now();
     let mut context = client_fields(&event.context);
-    context.insert("ip".to_string(), ip.into());
-    context.insert("user_agent".to_string(), user_agent.into());
+    context.insert("ip".to_owned(), ip.into());
+    context.insert("user_agent".to_owned(), user_agent.into());
     let mut log_event = LogEvent::build(
         client_text(&event.action, CLIENT_ACTION_MAX_CHARS),
         event.level,
@@ -111,7 +111,7 @@ fn client_error_message(event: &ClientLogEvent) -> Option<String> {
     let mut message = match event.level {
         LogLevel::Info => return None,
         LogLevel::Warn if text.trim().is_empty() => return None,
-        LogLevel::Error if text.trim().is_empty() => CLIENT_ERROR_PLACEHOLDER.to_string(),
+        LogLevel::Error if text.trim().is_empty() => CLIENT_ERROR_PLACEHOLDER.to_owned(),
         LogLevel::Warn | LogLevel::Error => text,
     };
     let name = client_text(
@@ -140,7 +140,7 @@ fn client_stack(stack: &str) -> String {
         })
         .take(CLIENT_STACK_MAX_CHARS)
         .collect();
-    text.trim().to_string()
+    text.trim().to_owned()
 }
 
 fn client_ts(ts: DateTime<FixedOffset>, now: DateTime<FixedOffset>) -> DateTime<FixedOffset> {

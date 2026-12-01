@@ -1,3 +1,5 @@
+use std::borrow::Cow;
+
 use super::{LogEvent, LogValue};
 use crate::exception;
 use crate::exception::Exception;
@@ -7,13 +9,13 @@ pub const MASK_PATTERN_INVALID: &str = "MASK_PATTERN_INVALID";
 pub const MASK: &str = "***";
 
 pub const DEFAULT_MASK_PATTERNS: [&str; 7] = [
-    r"(?i)password",
-    r"(?i)passwd",
-    r"(?i)secret",
-    r"(?i)token",
-    r"(?i)authorization",
-    r"(?i)api[_-]?key",
-    r"(?i)cookie",
+    "(?i)password",
+    "(?i)passwd",
+    "(?i)secret",
+    "(?i)token",
+    "(?i)authorization",
+    "(?i)api[_-]?key",
+    "(?i)cookie",
 ];
 
 pub struct Masks {
@@ -48,10 +50,10 @@ impl Masks {
     }
 
     pub fn mask_event(&self, event: &mut LogEvent) {
-        for (key, value) in event.context.iter_mut() {
+        for (key, value) in &mut event.context {
             self.mask_entry(key, value);
         }
-        for (key, value) in event.extra.iter_mut() {
+        for (key, value) in &mut event.extra {
             self.mask_entry(key, value);
         }
         if let Some(text) = &mut event.error_message {
@@ -61,7 +63,7 @@ impl Masks {
 
     fn mask_entry(&self, key: &str, value: &mut LogValue) {
         if self.names.as_ref().is_some_and(|names| names.is_match(key)) {
-            *value = LogValue::String(MASK.to_string());
+            *value = LogValue::String(MASK.to_owned());
         } else if let LogValue::String(text) = value {
             self.mask_text(text);
         }
@@ -69,7 +71,7 @@ impl Masks {
 
     fn mask_text(&self, text: &mut String) {
         for pair in &self.pairs {
-            if let std::borrow::Cow::Owned(masked) = pair.replace_all(text, MASK) {
+            if let Cow::Owned(masked) = pair.replace_all(text, MASK) {
                 *text = masked;
             }
         }

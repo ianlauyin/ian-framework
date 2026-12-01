@@ -53,8 +53,8 @@ impl SessionConfig {
 impl Default for SessionConfig {
     fn default() -> Self {
         Self {
-            prefix: "session:".to_string(),
-            cookie_name: "session".to_string(),
+            prefix: "session:".to_owned(),
+            cookie_name: "session".to_owned(),
             ttl_secs: 30 * 60,
             absolute_ttl_secs: 30 * 24 * 60 * 60,
             max_sessions_per_subject: 100,

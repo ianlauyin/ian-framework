@@ -19,8 +19,8 @@ async fn hash_round_trips_and_uses_a_new_salt() {
 
 #[tokio::test]
 async fn hash_refuses_an_invalid_password() {
-    assert!(hash_password("short1").await.is_err());
-    assert!(hash_password("onlyletters").await.is_err());
+    hash_password("short1").await.unwrap_err();
+    hash_password("onlyletters").await.unwrap_err();
 }
 
 #[tokio::test]
@@ -39,8 +39,8 @@ async fn verify_checks_a_password_that_the_rules_refuse() {
 
 #[test]
 fn validate_accepts_the_length_limits() {
-    assert!(validate_password("abcdefg1").is_ok());
-    assert!(validate_password(&format!("{}1", "a".repeat(MAX_PASSWORD_BYTES - 1))).is_ok());
+    validate_password("abcdefg1").unwrap();
+    validate_password(&format!("{}1", "a".repeat(MAX_PASSWORD_BYTES - 1))).unwrap();
 }
 
 #[test]

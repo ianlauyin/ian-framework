@@ -10,7 +10,7 @@ use axum::http::request::Parts;
 use ian_framework_rs::auth::session::*;
 
 fn parts(change: impl FnOnce(&mut Parts)) -> Parts {
-    let (mut parts, _) = Request::new(()).into_parts();
+    let (mut parts, ()) = Request::new(()).into_parts();
     change(&mut parts);
     parts
 }
@@ -18,7 +18,7 @@ fn parts(change: impl FnOnce(&mut Parts)) -> Parts {
 fn session() -> Session {
     Session {
         token: "a".repeat(64),
-        subject: "7".to_string(),
+        subject: "7".to_owned(),
     }
 }
 

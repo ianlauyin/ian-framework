@@ -4,7 +4,7 @@ use crate::exception::Exception;
 pub const RANDOM_SOURCE_FAILED: &str = "RANDOM_SOURCE_FAILED";
 
 pub fn random_token() -> Result<String, Exception> {
-    let mut bytes = [0u8; 32];
+    let mut bytes = [0_u8; 32];
     getrandom::fill(&mut bytes).map_err(|err| {
         exception!(
             code = RANDOM_SOURCE_FAILED,

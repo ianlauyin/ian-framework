@@ -1,9 +1,11 @@
+use std::io;
 use std::path::{Path, PathBuf};
 
 use axum::Router;
 use axum::body::Body;
 use axum::http::{Request, StatusCode, header};
-use axum::response::{IntoResponse, Response};
+use axum::response::{IntoResponse as _, Response};
+use tokio::fs;
 
 use crate::exception;
 use crate::exception::Severity;
@@ -37,7 +39,7 @@ pub fn static_type(path: &Path) -> &'static str {
 
 async fn spa(request: Request<Body>) -> Response {
     let dist = Path::new(DIST);
-    let root = match tokio::fs::canonicalize(dist).await {
+    let root = match fs::canonicalize(dist).await {
         Ok(root) => root,
         Err(error) => {
             return internal_error("SPA/distMissing", dist, "spa is missing", error);
@@ -56,7 +58,7 @@ async fn spa(request: Request<Body>) -> Response {
         }
         None => root.join("index.html"),
     };
-    let bytes = match tokio::fs::read(&target).await {
+    let bytes = match fs::read(&target).await {
         Ok(bytes) => bytes,
         Err(error) => {
             return internal_error("SPA/fileUnreadable", &target, "spa is missing", error);
@@ -72,8 +74,8 @@ async fn find_file(root: &Path, relative: &str) -> Option<PathBuf> {
     if relative.is_empty() {
         return None;
     }
-    let path = tokio::fs::canonicalize(root.join(relative)).await.ok()?;
-    if !path.starts_with(root) || !tokio::fs::metadata(&path).await.ok()?.is_file() {
+    let path = fs::canonicalize(root.join(relative)).await.ok()?;
+    if !path.starts_with(root) || !fs::metadata(&path).await.ok()?.is_file() {
         return None;
     }
     Some(path)
@@ -86,12 +88,7 @@ fn is_file_name(relative: &str) -> bool {
         .is_some_and(|name| name.contains('.') && !name.starts_with('.'))
 }
 
-fn internal_error(
-    action: &str,
-    path: &Path,
-    message: &'static str,
-    error: std::io::Error,
-) -> Response {
+fn internal_error(action: &str, path: &Path, message: &'static str, error: io::Error) -> Response {
     let logged = exception!(code = INTERNAL_ERROR, message, source = error);
     record(LogEvent::error_from(action, &logged).with_context("path", path.display().to_string()));
     exception!(code = INTERNAL_ERROR, message).into_response()

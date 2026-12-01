@@ -1,6 +1,10 @@
 use std::sync;
 use std::time::Duration;
 
+use tokio::sync::Mutex;
+use tokio::task::JoinHandle;
+use tokio::time::{MissedTickBehavior, interval, sleep};
+
 use crate::exception::Exception;
 use crate::logging::LogEvent;
 use crate::logging::log_shipper::LogShipper;
@@ -33,7 +37,7 @@ impl Logger {
                 shipper: Box::new(shipper),
                 masks: Masks::new(&mask_patterns)?,
                 buffer: sync::Mutex::new(log_buffer::LogBuffer::new()),
-                shipping: tokio::sync::Mutex::new(()),
+                shipping: Mutex::new(()),
             }),
         })
     }
@@ -62,17 +66,17 @@ impl Logger {
         logger.inner.shipper.ship(&events).await
     }
 
-    pub fn spawn_ship_loop(&self, shutdown: ShutdownReceiver) -> tokio::task::JoinHandle<()> {
+    pub fn spawn_ship_loop(&self, shutdown: ShutdownReceiver) -> JoinHandle<()> {
         let logger = self.clone();
         tokio::spawn(async move {
-            let mut ticker = tokio::time::interval(SHIP_EVERY);
-            ticker.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
+            let mut ticker = interval(SHIP_EVERY);
+            ticker.set_missed_tick_behavior(MissedTickBehavior::Skip);
             let stop = shutdown.wait();
             tokio::pin!(stop);
             loop {
                 tokio::select! {
                     biased;
-                    _ = &mut stop => break,
+                    () = &mut stop => break,
                     _ = ticker.tick() => logger.send_all().await,
                 }
             }
@@ -108,7 +112,7 @@ impl Logger {
     }
 
     async fn flush(&self) {
-        let mut failed = 0u8;
+        let mut failed = 0_u8;
         loop {
             match self.send_buffer().await {
                 Ok(0) => return,
@@ -125,7 +129,7 @@ impl Logger {
                         }
                         return;
                     }
-                    tokio::time::sleep(FLUSH_RETRY_EVERY).await;
+                    sleep(FLUSH_RETRY_EVERY).await;
                 }
             }
         }
@@ -136,5 +140,5 @@ struct Inner {
     shipper: Box<dyn LogShipper>,
     masks: Masks,
     buffer: sync::Mutex<log_buffer::LogBuffer>,
-    shipping: tokio::sync::Mutex<()>,
+    shipping: Mutex<()>,
 }

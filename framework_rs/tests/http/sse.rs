@@ -1,9 +1,10 @@
 use std::time::Duration;
 
 use axum::body::to_bytes;
-use axum::response::IntoResponse;
+use axum::response::IntoResponse as _;
 use serde::Serialize;
 use tokio::sync::broadcast;
+use tokio::time::timeout;
 
 use ian_framework_rs::http::sse::*;
 use ian_framework_rs::shutdown::ShutdownReceiver;
@@ -21,7 +22,7 @@ async fn read_body(
 ) -> String {
     let response = broadcast_sse(receiver, shutdown, Duration::from_secs(60)).into_response();
     assert_eq!(response.headers()["content-type"], "text/event-stream");
-    let body = tokio::time::timeout(
+    let body = timeout(
         Duration::from_secs(1),
         to_bytes(response.into_body(), usize::MAX),
     )

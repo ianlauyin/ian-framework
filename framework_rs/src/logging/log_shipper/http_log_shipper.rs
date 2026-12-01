@@ -1,7 +1,10 @@
-use std::future::Future;
+use std::fmt;
 use std::pin::Pin;
 use std::sync::Arc;
 use std::time::Duration;
+
+use reqwest::header::{AUTHORIZATION, CONTENT_TYPE, HeaderValue};
+use reqwest::redirect::Policy;
 
 use crate::exception;
 use crate::exception::Exception;
@@ -24,20 +27,18 @@ pub struct HttpLogShipper {
 impl HttpLogShipper {
     pub fn new(app: &'static str, endpoint: String, post_api_key: &str) -> Result<Self, Exception> {
         let mut post_api_key =
-            reqwest::header::HeaderValue::from_str(&format!("Bearer {}", post_api_key)).map_err(
-                |err| {
-                    exception!(
-                        code = API_KEY_HEADER_INVALID,
-                        "post API key is not a valid header value",
-                        source = err,
-                    )
-                },
-            )?;
+            HeaderValue::from_str(&format!("Bearer {post_api_key}")).map_err(|err| {
+                exception!(
+                    code = API_KEY_HEADER_INVALID,
+                    "post API key is not a valid header value",
+                    source = err,
+                )
+            })?;
         post_api_key.set_sensitive(true);
         let http = reqwest::Client::builder()
             .connect_timeout(SHIP_TIMEOUT)
             .timeout(SHIP_TIMEOUT)
-            .redirect(reqwest::redirect::Policy::none())
+            .redirect(Policy::none())
             .build()
             .map_err(|err| {
                 exception!(
@@ -50,7 +51,7 @@ impl HttpLogShipper {
         Ok(Self {
             inner: Arc::new(Inner {
                 app,
-                endpoint: endpoint.trim_end_matches('/').to_string(),
+                endpoint: endpoint.trim_end_matches('/').to_owned(),
                 post_api_key,
                 http,
             }),
@@ -80,11 +81,8 @@ impl LogShipper for HttpLogShipper {
                 .http
                 .post(self.batch_url())
                 .timeout(SHIP_TIMEOUT)
-                .header(reqwest::header::CONTENT_TYPE, "application/json")
-                .header(
-                    reqwest::header::AUTHORIZATION,
-                    self.inner.post_api_key.clone(),
-                );
+                .header(CONTENT_TYPE, "application/json")
+                .header(AUTHORIZATION, self.inner.post_api_key.clone());
             match request.body(body).send().await {
                 Ok(response) if response.status().is_success() => Ok(()),
                 Ok(_) => Err(exception!(
@@ -101,8 +99,8 @@ impl LogShipper for HttpLogShipper {
     }
 }
 
-impl std::fmt::Debug for HttpLogShipper {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+impl fmt::Debug for HttpLogShipper {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("HttpLogShipper")
             .field("app", &self.inner.app)
             .field("endpoint", &self.inner.endpoint)
@@ -114,7 +112,7 @@ impl std::fmt::Debug for HttpLogShipper {
 struct Inner {
     app: &'static str,
     endpoint: String,
-    post_api_key: reqwest::header::HeaderValue,
+    post_api_key: HeaderValue,
     http: reqwest::Client,
 }
 

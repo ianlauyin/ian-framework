@@ -1,3 +1,5 @@
+use std::str;
+
 use google_cloud_secretmanager_v1::client::SecretManagerService;
 use tokio::sync::OnceCell;
 
@@ -66,8 +68,8 @@ impl SecretManager {
 }
 
 pub fn parse_secret_value(data: &[u8]) -> Result<String, Exception> {
-    let value = std::str::from_utf8(data)
-        .map_err(|_| exception!(code = SECRET_VALUE_NOT_UTF8, "secret value is not UTF-8"))?
+    let value = str::from_utf8(data)
+        .map_err(|_err| exception!(code = SECRET_VALUE_NOT_UTF8, "secret value is not UTF-8"))?
         .trim();
     if value.is_empty() {
         return Err(exception!(
@@ -75,5 +77,5 @@ pub fn parse_secret_value(data: &[u8]) -> Result<String, Exception> {
             "secret value is empty"
         ));
     }
-    Ok(value.to_string())
+    Ok(value.to_owned())
 }

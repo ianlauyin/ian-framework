@@ -7,7 +7,7 @@ pub struct Alert {
 }
 
 impl Alert {
-    pub fn new(action: &'static str, threshold_percent: f64) -> Self {
+    pub const fn new(action: &'static str, threshold_percent: f64) -> Self {
         Self {
             action,
             threshold_percent,

@@ -7,7 +7,8 @@ use axum::extract::Request;
 use axum::http::StatusCode;
 use axum::middleware::from_fn_with_state;
 use axum::routing::any;
-use tower::ServiceExt;
+use tokio::task;
+use tower::ServiceExt as _;
 
 use ian_framework_rs::http::middleware::require_api_key::*;
 
@@ -60,9 +61,9 @@ async fn the_rejection_body_is_json() {
 #[tokio::test]
 async fn calls_on_reject_only_for_a_rejected_request() {
     let calls = Arc::new(AtomicUsize::new(0));
-    let counter = calls.clone();
+    let counter = Arc::clone(&calls);
     let key = ApiKey::new(KEY).on_reject(move |_: Request| {
-        let counter = counter.clone();
+        let counter = Arc::clone(&counter);
         async move {
             counter.fetch_add(1, Ordering::SeqCst);
         }
@@ -83,11 +84,11 @@ async fn calls_on_reject_only_for_a_rejected_request() {
 #[tokio::test]
 async fn awaits_on_reject_before_the_unauthorized_response() {
     let done = Arc::new(AtomicBool::new(false));
-    let flag = done.clone();
+    let flag = Arc::clone(&done);
     let key = ApiKey::new(KEY).on_reject(move |_: Request| {
-        let flag = flag.clone();
+        let flag = Arc::clone(&flag);
         async move {
-            tokio::task::yield_now().await;
+            task::yield_now().await;
             flag.store(true, Ordering::SeqCst);
         }
     });

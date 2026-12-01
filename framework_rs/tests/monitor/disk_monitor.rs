@@ -1,5 +1,7 @@
 use std::time::Duration;
 
+use tokio::time::timeout;
+
 use ian_framework_rs::monitor::disk_monitor::*;
 use ian_framework_rs::shutdown::ShutdownReceiver;
 
@@ -29,7 +31,7 @@ async fn spawn_stops_on_shutdown() {
         .unwrap()
         .spawn(shutdown.clone(), |_| {});
     shutdown.trigger();
-    tokio::time::timeout(Duration::from_secs(2), handle)
+    timeout(Duration::from_secs(2), handle)
         .await
         .unwrap()
         .unwrap();

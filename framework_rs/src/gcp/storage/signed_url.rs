@@ -4,7 +4,7 @@ use std::time::Duration;
 use chrono::{DateTime, Utc};
 use google_cloud_auth::credentials;
 use google_cloud_auth::signer::Signer;
-use sha2::Digest;
+use sha2::Digest as _;
 use sha2::Sha256;
 
 use crate::exception;
@@ -76,13 +76,13 @@ pub fn signed_get(
     let scope = format!("{day}/auto/storage/goog4_request");
     let credential = format!("{client_email}/{scope}");
     let mut params = BTreeMap::new();
-    params.insert("X-Goog-Algorithm", "GOOG4-RSA-SHA256".to_string());
+    params.insert("X-Goog-Algorithm", "GOOG4-RSA-SHA256".to_owned());
     params.insert("X-Goog-Credential", credential);
     params.insert("X-Goog-Date", stamp.clone());
     params.insert("X-Goog-Expires", expires_secs.to_string());
-    params.insert("X-Goog-SignedHeaders", "host".to_string());
+    params.insert("X-Goog-SignedHeaders", "host".to_owned());
     if let Some(disposition) = disposition {
-        params.insert("response-content-disposition", disposition.to_string());
+        params.insert("response-content-disposition", disposition.to_owned());
     }
     let query = canonical_query(&params);
     let path = format!("/{bucket}/{}", encode_path(object));

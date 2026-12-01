@@ -1,4 +1,7 @@
+use std::sync::{Arc, Mutex};
 use std::time::Duration;
+
+use tokio::time::{sleep, timeout};
 
 use ian_framework_rs::monitor::cpu_monitor::*;
 use ian_framework_rs::mutex;
@@ -6,7 +9,7 @@ use ian_framework_rs::shutdown::ShutdownReceiver;
 
 const INTERVAL: Duration = Duration::from_secs(30);
 
-fn sample(idle: u64, total: u64) -> CpuSample {
+const fn sample(idle: u64, total: u64) -> CpuSample {
     CpuSample { idle, total }
 }
 
@@ -47,15 +50,15 @@ fn usage_percent_uses_the_change_between_samples() {
         usage_percent(sample(10, 100), sample(110, 200)).unwrap(),
         0.0
     );
-    assert!(usage_percent(sample(10, 100), sample(10, 100)).is_err());
-    assert!(usage_percent(sample(10, 100), sample(5, 50)).is_err());
-    assert!(usage_percent(sample(0, 0), sample(50, 40)).is_err());
+    usage_percent(sample(10, 100), sample(10, 100)).unwrap_err();
+    usage_percent(sample(10, 100), sample(5, 50)).unwrap_err();
+    usage_percent(sample(0, 0), sample(50, 40)).unwrap_err();
 }
 
 #[test]
 fn parse_sample_rejects_a_total_that_overflows() {
     let stat = format!("cpu  {} 1 0 0 0 0 0 0", u64::MAX);
-    assert!(parse_sample(&stat).is_err());
+    parse_sample(&stat).unwrap_err();
 }
 
 #[tokio::test]
@@ -65,7 +68,7 @@ async fn spawn_stops_on_shutdown() {
         .unwrap()
         .spawn(shutdown.clone(), |_| {});
     shutdown.trigger();
-    tokio::time::timeout(Duration::from_secs(2), handle)
+    timeout(Duration::from_secs(2), handle)
         .await
         .unwrap()
         .unwrap();
@@ -80,8 +83,8 @@ fn sampler(samples: Vec<Option<CpuSample>>) -> impl FnMut() -> Option<CpuSample>
 async fn run_sends_one_event_for_a_busy_cpu_and_skips_a_failed_read() {
     let shutdown = ShutdownReceiver::new();
     let monitor = CpuMonitor::new(50.0, Duration::from_millis(5)).unwrap();
-    let events = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
-    let sink_events = events.clone();
+    let events = Arc::new(Mutex::new(Vec::new()));
+    let sink_events = Arc::clone(&events);
     let samples = vec![
         Some(sample(0, 0)),
         None,
@@ -94,9 +97,9 @@ async fn run_sends_one_event_for_a_busy_cpu_and_skips_a_failed_read() {
         sampler(samples),
     );
     let task = tokio::spawn(run);
-    tokio::time::sleep(Duration::from_millis(100)).await;
+    sleep(Duration::from_millis(100)).await;
     shutdown.trigger();
-    tokio::time::timeout(Duration::from_secs(2), task)
+    timeout(Duration::from_secs(2), task)
         .await
         .unwrap()
         .unwrap();
@@ -108,7 +111,5 @@ async fn run_stops_when_the_first_read_fails() {
     let shutdown = ShutdownReceiver::new();
     let monitor = CpuMonitor::new(50.0, INTERVAL).unwrap();
     let run = monitor.run(shutdown, |_| {}, sampler(vec![None]));
-    tokio::time::timeout(Duration::from_secs(2), run)
-        .await
-        .unwrap();
+    timeout(Duration::from_secs(2), run).await.unwrap();
 }

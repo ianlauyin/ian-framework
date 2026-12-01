@@ -1,3 +1,6 @@
+use std::error::Error;
+use std::{fmt, io};
+
 use ian_framework_rs::exception;
 
 #[test]
@@ -22,7 +25,7 @@ fn display_and_debug_do_not_show_the_source_text() {
     let external = exception!(
         code = "ENV_SECRET",
         "cannot connect",
-        source = std::io::Error::other(leak),
+        source = io::Error::other(leak),
     );
     let top = exception!(
         code = "ENV_MISSING",
@@ -33,7 +36,7 @@ fn display_and_debug_do_not_show_the_source_text() {
             source = exception!(
                 code = "ENV_SECRET",
                 "cannot connect",
-                source = std::io::Error::other(leak),
+                source = io::Error::other(leak),
             ),
         ),
     );
@@ -55,11 +58,11 @@ fn display_and_debug_do_not_show_the_source_text() {
     let root = top.trace().last().unwrap();
     assert_eq!(root.code(), "ENV_SECRET");
     assert_eq!(root.message(), "cannot connect");
-    let io_error = std::error::Error::source(root)
+    let io_error = Error::source(root)
         .unwrap()
-        .downcast_ref::<std::io::Error>()
+        .downcast_ref::<io::Error>()
         .unwrap();
-    assert_eq!(io_error.kind(), std::io::ErrorKind::Other);
+    assert_eq!(io_error.kind(), io::ErrorKind::Other);
     let debug = format!("{top:?}");
     assert!(
         debug.contains("ENV_MISSING") && debug.contains("outer"),
@@ -75,13 +78,13 @@ fn exception_records_the_file_and_the_line_of_the_call() {
     let external = exception!(
         code = "ENV_SECRET",
         "x",
-        source = std::io::Error::other("refused"),
+        source = io::Error::other("refused"),
     );
     assert!(external.source_exception().is_none());
     assert!(
-        std::error::Error::source(&external)
+        Error::source(&external)
             .unwrap()
-            .downcast_ref::<std::io::Error>()
+            .downcast_ref::<io::Error>()
             .is_some()
     );
 }
@@ -90,7 +93,7 @@ fn exception_records_the_file_and_the_line_of_the_call() {
 fn display_of_one_exception_has_no_trace() {
     let error = exception!(code = "ENV_MISSING", "APP_KEY is required");
     assert_eq!(error.to_string(), "APP_KEY is required");
-    assert!(std::error::Error::source(&error).is_none());
+    assert!(Error::source(&error).is_none());
 }
 
 #[test]
@@ -98,16 +101,16 @@ fn with_source_stores_the_external_error() {
     let error = exception!(
         code = "ENV_SECRET",
         "cannot connect",
-        source = std::io::Error::new(std::io::ErrorKind::ConnectionRefused, "refused"),
+        source = io::Error::new(io::ErrorKind::ConnectionRefused, "refused"),
     );
     assert!(error.source_exception().is_none());
     let causes: Vec<_> = error.trace().map(|e| (e.code(), e.message())).collect();
     assert_eq!(causes, [("ENV_SECRET", "cannot connect")]);
-    let io_error = std::error::Error::source(&error)
+    let io_error = Error::source(&error)
         .unwrap()
-        .downcast_ref::<std::io::Error>()
+        .downcast_ref::<io::Error>()
         .unwrap();
-    assert_eq!(io_error.kind(), std::io::ErrorKind::ConnectionRefused);
+    assert_eq!(io_error.kind(), io::ErrorKind::ConnectionRefused);
     assert!(!error.to_string().contains("refused"));
     assert!(!String::from(&error).contains("refused"));
 }
@@ -138,35 +141,35 @@ fn an_exception_given_as_source_keeps_its_code() {
 }
 
 #[derive(Debug)]
-struct Outer(std::io::Error);
+struct Outer(io::Error);
 
-impl std::fmt::Display for Outer {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+impl fmt::Display for Outer {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(f, "outer https://h/o?token=fake-token")
     }
 }
 
-impl std::error::Error for Outer {
-    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+impl Error for Outer {
+    fn source(&self) -> Option<&(dyn Error + 'static)> {
         Some(&self.0)
     }
 }
 
 #[test]
 fn an_external_source_keeps_its_cause_and_hides_its_text() {
-    let leak = std::io::Error::new(std::io::ErrorKind::NotFound, "https://h/o?token=fake-token");
+    let leak = io::Error::new(io::ErrorKind::NotFound, "https://h/o?token=fake-token");
     let error = exception!(code = "ENV_SECRET", "x", source = Outer(leak));
     assert!(error.source_exception().is_none());
     assert_eq!(error.trace().count(), 1);
-    let outer = std::error::Error::source(&error)
+    let outer = Error::source(&error)
         .unwrap()
         .downcast_ref::<Outer>()
         .unwrap();
-    let io_error = std::error::Error::source(outer)
+    let io_error = Error::source(outer)
         .unwrap()
-        .downcast_ref::<std::io::Error>()
+        .downcast_ref::<io::Error>()
         .unwrap();
-    assert_eq!(io_error.kind(), std::io::ErrorKind::NotFound);
+    assert_eq!(io_error.kind(), io::ErrorKind::NotFound);
     assert!(!error.to_string().contains("fake-token"));
     assert!(!format!("{error:?}").contains("fake-token"));
     assert!(!String::from(&error).contains("fake-token"));
@@ -185,7 +188,7 @@ fn log_text_has_every_message_with_its_code_and_location() {
     let external = exception!(
         code = "ENV_SECRET",
         "cannot connect",
-        source = std::io::Error::other("refused"),
+        source = io::Error::other("refused"),
     );
     let file = file!();
     assert_eq!(
@@ -204,15 +207,8 @@ fn log_text_has_every_message_with_its_code_and_location() {
 
 #[test]
 fn a_warn_exception_shows_its_severity_and_code() {
-    let warn = exception!(
-        severity = ian_framework_rs::exception::Severity::Warn,
-        code = "SLOW",
-        "slow",
-    );
+    let warn = exception!(severity = exception::Severity::Warn, code = "SLOW", "slow",);
     assert_eq!(warn.code(), "SLOW");
-    assert_eq!(
-        warn.severity(),
-        &ian_framework_rs::exception::Severity::Warn
-    );
+    assert_eq!(warn.severity(), &exception::Severity::Warn);
     assert!(String::from(&warn).starts_with("0: WARN [SLOW] slow at "));
 }

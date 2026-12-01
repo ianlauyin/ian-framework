@@ -1,4 +1,5 @@
 use std::collections::BTreeMap;
+use std::fmt;
 use std::pin::Pin;
 
 use bytes::Bytes;
@@ -70,8 +71,8 @@ impl ObjectReader {
     }
 }
 
-impl std::fmt::Debug for ObjectReader {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+impl fmt::Debug for ObjectReader {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("ObjectReader")
             .field("size", &self.response.object().size)
             .finish_non_exhaustive()

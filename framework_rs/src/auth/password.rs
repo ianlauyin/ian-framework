@@ -1,6 +1,7 @@
 use argon2::Argon2;
 use argon2::password_hash::phc::PasswordHash;
-use argon2::password_hash::{PasswordHasher, PasswordVerifier};
+use argon2::password_hash::{PasswordHasher as _, PasswordVerifier as _};
+use tokio::task;
 
 use crate::exception;
 use crate::exception::Exception;
@@ -15,7 +16,7 @@ pub const MAX_PASSWORD_BYTES: usize = 256;
 
 pub async fn hash_password(password: &str) -> Result<String, Exception> {
     validate_password(password)?;
-    let password = password.to_string();
+    let password = password.to_owned();
     run_blocking(move || {
         Argon2::default()
             .hash_password(password.as_bytes())
@@ -35,8 +36,8 @@ pub async fn verify_password(password: &str, hash: &str) -> Result<bool, Excepti
     if password.len() > MAX_PASSWORD_BYTES {
         return Err(too_long());
     }
-    let password = password.to_string();
-    let hash = hash.to_string();
+    let password = password.to_owned();
+    let hash = hash.to_owned();
     run_blocking(move || {
         let parsed = PasswordHash::new(&hash).map_err(|err| {
             exception!(
@@ -86,7 +87,7 @@ fn too_long() -> Exception {
 async fn run_blocking<T: Send + 'static>(
     work: impl FnOnce() -> Result<T, Exception> + Send + 'static,
 ) -> Result<T, Exception> {
-    tokio::task::spawn_blocking(work).await.map_err(|err| {
+    task::spawn_blocking(work).await.map_err(|err| {
         exception!(
             code = PASSWORD_HASH_FAILED,
             "password hash task failed",

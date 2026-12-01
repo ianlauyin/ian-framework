@@ -8,7 +8,7 @@ fn config_with(change: impl FnOnce(&mut SessionConfig)) -> SessionConfig {
 
 #[test]
 fn a_config_out_of_range_is_refused() {
-    assert!(SessionConfig::default().check().is_ok());
+    SessionConfig::default().check().unwrap();
     let bad = [
         config_with(|config| config.ttl_secs = 0),
         config_with(|config| config.ttl_secs = MAX_TTL_SECS + 1),
@@ -17,10 +17,10 @@ fn a_config_out_of_range_is_refused() {
         config_with(|config| config.max_sessions_per_subject = 0),
         config_with(|config| config.ttl_secs = u64::MAX),
         config_with(|config| config.cookie_name = String::new()),
-        config_with(|config| config.cookie_name = "a b".to_string()),
-        config_with(|config| config.cookie_name = "a;b".to_string()),
-        config_with(|config| config.cookie_name = "a=b".to_string()),
-        config_with(|config| config.cookie_name = "séance".to_string()),
+        config_with(|config| config.cookie_name = "a b".to_owned()),
+        config_with(|config| config.cookie_name = "a;b".to_owned()),
+        config_with(|config| config.cookie_name = "a=b".to_owned()),
+        config_with(|config| config.cookie_name = "séance".to_owned()),
     ];
     for config in bad {
         let err = config.check().unwrap_err();
@@ -29,7 +29,7 @@ fn a_config_out_of_range_is_refused() {
     let edge = config_with(|config| {
         config.ttl_secs = MAX_TTL_SECS;
         config.absolute_ttl_secs = MAX_TTL_SECS;
-        config.cookie_name = "__Host-sid".to_string();
+        config.cookie_name = "__Host-sid".to_owned();
     });
-    assert!(edge.check().is_ok());
+    edge.check().unwrap();
 }

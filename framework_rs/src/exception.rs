@@ -1,4 +1,5 @@
-use std;
+use std::error::Error;
+use std::{fmt, iter};
 
 #[macro_export]
 macro_rules! exception {
@@ -23,7 +24,7 @@ pub enum Severity {
 }
 
 impl Severity {
-    pub fn as_str(&self) -> &'static str {
+    pub const fn as_str(&self) -> &'static str {
         match self {
             Severity::Warn => "WARN",
             Severity::Error => "ERROR",
@@ -36,7 +37,7 @@ pub struct Exception {
     code: &'static str,
     message: String,
     location: Location,
-    source: Option<Box<dyn std::error::Error + Send + Sync>>,
+    source: Option<Box<dyn Error + Send + Sync>>,
 }
 
 impl Exception {
@@ -60,7 +61,7 @@ impl Exception {
     #[doc(hidden)]
     pub fn __with_source<E>(self, source: E) -> Self
     where
-        E: std::error::Error + Send + Sync + 'static,
+        E: Error + Send + Sync + 'static,
     {
         Self {
             source: Some(Box::new(source)),
@@ -68,11 +69,11 @@ impl Exception {
         }
     }
 
-    pub fn severity(&self) -> &Severity {
+    pub const fn severity(&self) -> &Severity {
         &self.severity
     }
 
-    pub fn code(&self) -> &'static str {
+    pub const fn code(&self) -> &'static str {
         self.code
     }
 
@@ -80,7 +81,7 @@ impl Exception {
         &self.message
     }
 
-    pub fn location(&self) -> (&'static str, u32) {
+    pub const fn location(&self) -> (&'static str, u32) {
         (self.location.file, self.location.line)
     }
 
@@ -97,12 +98,12 @@ impl Exception {
     }
 
     pub fn trace(&self) -> impl Iterator<Item = &Exception> {
-        std::iter::successors(Some(self), |exception| exception.source_exception())
+        iter::successors(Some(self), |exception| exception.source_exception())
     }
 }
 
-impl std::fmt::Debug for Exception {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+impl fmt::Debug for Exception {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("Exception")
             .field("severity", &self.severity)
             .field("code", &self.code)
@@ -112,17 +113,17 @@ impl std::fmt::Debug for Exception {
     }
 }
 
-impl std::fmt::Display for Exception {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+impl fmt::Display for Exception {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(&self.message)
     }
 }
 
-impl std::error::Error for Exception {
-    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+impl Error for Exception {
+    fn source(&self) -> Option<&(dyn Error + 'static)> {
         self.source
             .as_deref()
-            .map(|source| source as &(dyn std::error::Error + 'static))
+            .map(|source| source as &(dyn Error + 'static))
     }
 }
 

@@ -1,6 +1,6 @@
 use axum::extract::Request;
 use axum::middleware::Next;
-use axum::response::{IntoResponse, Response};
+use axum::response::{IntoResponse as _, Response};
 
 use crate::exception;
 use crate::http::error_code;

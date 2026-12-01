@@ -12,7 +12,7 @@ pub struct LogBuffer {
 }
 
 impl LogBuffer {
-    pub fn new() -> Self {
+    pub const fn new() -> Self {
         Self {
             events: VecDeque::new(),
             capacity_warned: false,

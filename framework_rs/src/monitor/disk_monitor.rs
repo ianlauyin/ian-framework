@@ -1,5 +1,9 @@
 use std::time::Duration;
 
+use rustix::fs::statvfs;
+use tokio::task::JoinHandle;
+use tokio::time::{MissedTickBehavior, interval};
+
 use crate::logging::LogEvent;
 use crate::logging::record;
 use crate::monitor::alert::Alert;
@@ -32,7 +36,7 @@ impl DiskMonitor {
         })
     }
 
-    pub fn spawn<F>(self, shutdown: ShutdownReceiver, sink: F) -> tokio::task::JoinHandle<()>
+    pub fn spawn<F>(self, shutdown: ShutdownReceiver, sink: F) -> JoinHandle<()>
     where
         F: Fn(LogEvent) + Send + 'static,
     {
@@ -44,8 +48,8 @@ impl DiskMonitor {
                 ));
                 return;
             }
-            let mut ticker = tokio::time::interval(self.interval);
-            ticker.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
+            let mut ticker = interval(self.interval);
+            ticker.set_missed_tick_behavior(MissedTickBehavior::Skip);
             ticker.tick().await;
             let stop = shutdown.wait();
             tokio::pin!(stop);
@@ -58,7 +62,7 @@ impl DiskMonitor {
                 }
                 tokio::select! {
                     biased;
-                    _ = &mut stop => break,
+                    () = &mut stop => break,
                     _ = ticker.tick() => {}
                 }
             }
@@ -67,7 +71,7 @@ impl DiskMonitor {
 }
 
 pub fn read_usage() -> Option<f64> {
-    let stat = rustix::fs::statvfs("/").ok()?;
+    let stat = statvfs("/").ok()?;
     let used = stat.f_blocks.checked_sub(stat.f_bfree)?;
     let total = used.checked_add(stat.f_bavail)?;
     if total == 0 {

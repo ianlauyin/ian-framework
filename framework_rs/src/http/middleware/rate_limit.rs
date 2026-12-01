@@ -6,7 +6,7 @@ use std::time::{Duration, Instant};
 use axum::extract::{Request, State};
 use axum::http::{HeaderValue, header};
 use axum::middleware::Next;
-use axum::response::{IntoResponse, Response};
+use axum::response::{IntoResponse as _, Response};
 
 use crate::exception;
 use crate::exception::Exception;
@@ -149,6 +149,6 @@ pub fn limit_key(ip: &str) -> Option<IpAddr> {
             octets[8..].fill(0);
             Some(IpAddr::V6(Ipv6Addr::from(octets)))
         }
-        v4 => Some(v4),
+        v4 @ IpAddr::V4(_) => Some(v4),
     }
 }

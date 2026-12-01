@@ -4,7 +4,7 @@ use axum::extract::Request;
 use axum::http::StatusCode;
 use axum::middleware::from_fn_with_state;
 use axum::routing::any;
-use tower::ServiceExt;
+use tower::ServiceExt as _;
 
 use ian_framework_rs::http::middleware::require_allowed_ip::*;
 

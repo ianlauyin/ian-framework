@@ -1,6 +1,8 @@
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
+use tokio::fs::File;
+
 use crate::exception;
 use crate::exception::Exception;
 
@@ -47,8 +49,8 @@ impl PutOptions {
     }
 }
 
-pub async fn open_upload_file(path: &Path) -> Result<tokio::fs::File, Exception> {
-    let file = tokio::fs::File::open(path).await.map_err(|err| {
+pub async fn open_upload_file(path: &Path) -> Result<File, Exception> {
+    let file = File::open(path).await.map_err(|err| {
         exception!(
             code = FILE_OPEN_FAILED,
             "cannot open the file",

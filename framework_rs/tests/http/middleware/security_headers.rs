@@ -5,7 +5,7 @@ use axum::http::header;
 use axum::middleware::from_fn;
 use axum::response::Response;
 use axum::routing::get;
-use tower::ServiceExt;
+use tower::ServiceExt as _;
 
 use ian_framework_rs::http::middleware::security_headers::*;
 

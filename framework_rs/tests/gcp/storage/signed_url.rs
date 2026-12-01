@@ -12,14 +12,14 @@ fn only_the_unreserved_characters_stay() {
 
 #[test]
 fn a_lifetime_is_between_one_second_and_seven_days() {
-    assert!(validate_lifetime(Duration::ZERO).is_err());
-    assert!(validate_lifetime(Duration::from_millis(999)).is_err());
+    validate_lifetime(Duration::ZERO).unwrap_err();
+    validate_lifetime(Duration::from_millis(999)).unwrap_err();
     assert_eq!(
         validate_lifetime(Duration::from_secs(1)).unwrap(),
         Duration::from_secs(1)
     );
-    assert!(validate_lifetime(Duration::from_secs(604_800)).is_ok());
-    assert!(validate_lifetime(Duration::from_secs(604_801)).is_err());
+    validate_lifetime(Duration::from_hours(168)).unwrap();
+    validate_lifetime(Duration::from_secs(604_801)).unwrap_err();
 }
 
 #[test]
@@ -32,7 +32,7 @@ fn a_disposition_has_an_ascii_fallback_and_an_encoded_name() {
 
 #[test]
 fn an_empty_filename_is_refused() {
-    assert!(content_disposition_value("").is_err());
+    content_disposition_value("").unwrap_err();
 }
 
 #[test]

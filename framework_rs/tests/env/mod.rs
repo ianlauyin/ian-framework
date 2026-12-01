@@ -1,5 +1,6 @@
+use std::env;
 use std::ffi::OsStr;
-use std::os::unix::ffi::OsStrExt;
+use std::os::unix::ffi::OsStrExt as _;
 use std::sync::{Mutex, MutexGuard};
 
 use ian_framework_rs::env::*;
@@ -26,7 +27,7 @@ pub(crate) fn with_vars<T>(vars: &[(&str, Option<&OsStr>)], read: impl FnOnce() 
     let _guard = env_lock();
     let previous: Vec<_> = vars
         .iter()
-        .map(|(name, _)| (*name, std::env::var_os(name)))
+        .map(|(name, _)| (*name, env::var_os(name)))
         .collect();
     for (name, value) in vars {
         set_or_remove(name, *value);
@@ -41,8 +42,8 @@ pub(crate) fn with_vars<T>(vars: &[(&str, Option<&OsStr>)], read: impl FnOnce() 
 fn set_or_remove(name: &str, value: Option<&OsStr>) {
     unsafe {
         match value {
-            Some(value) => std::env::set_var(name, value),
-            None => std::env::remove_var(name),
+            Some(value) => env::set_var(name, value),
+            None => env::remove_var(name),
         }
     }
 }

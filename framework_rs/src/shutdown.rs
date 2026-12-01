@@ -1,5 +1,4 @@
-use std::future::Future;
-
+use tokio::signal::ctrl_c;
 use tokio::signal::unix::{SignalKind, signal};
 use tokio::sync::watch;
 
@@ -18,7 +17,7 @@ impl ShutdownReceiver {
         tokio::spawn(async move {
             let mut sigterm = signal(SignalKind::terminate()).ok();
             tokio::select! {
-                Ok(()) = tokio::signal::ctrl_c() => {}
+                Ok(()) = ctrl_c() => {}
                 Some(()) = async { sigterm.as_mut()?.recv().await } => {}
                 else => {
                     tracing::error!("cannot listen for a shutdown signal");

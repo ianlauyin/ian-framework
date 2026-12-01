@@ -1,12 +1,11 @@
-use std::future::Future;
 use std::time::Duration;
+
+use tokio::time::timeout;
 
 use ian_framework_rs::shutdown::*;
 
 async fn resolves(wait: impl Future<Output = ()>) -> bool {
-    tokio::time::timeout(Duration::from_millis(100), wait)
-        .await
-        .is_ok()
+    timeout(Duration::from_millis(100), wait).await.is_ok()
 }
 
 #[tokio::test]

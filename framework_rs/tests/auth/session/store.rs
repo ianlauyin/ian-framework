@@ -1,3 +1,5 @@
+use std::time::{SystemTime, UNIX_EPOCH};
+
 use ian_framework_rs::auth::session::config::SessionConfig;
 use ian_framework_rs::auth::session::store::*;
 
@@ -205,8 +207,8 @@ enum Start {
 }
 
 fn now_secs() -> u64 {
-    std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
         .unwrap()
         .as_secs()
 }

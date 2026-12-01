@@ -3,7 +3,7 @@ use axum::body::Body;
 use axum::extract::Request;
 use axum::http::StatusCode;
 use axum::middleware::from_fn;
-use tower::ServiceExt;
+use tower::ServiceExt as _;
 
 use ian_framework_rs::http::middleware::access_log;
 use ian_framework_rs::http::router::client_log::router::*;

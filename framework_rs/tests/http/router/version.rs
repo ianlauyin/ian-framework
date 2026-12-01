@@ -2,7 +2,7 @@ use axum::Router;
 use axum::body::{Body, to_bytes};
 use axum::http::Request;
 use axum::http::StatusCode;
-use tower::ServiceExt;
+use tower::ServiceExt as _;
 
 use ian_framework_rs::http::router::version::*;
 
@@ -23,7 +23,7 @@ async fn read_version(router: Router) -> String {
     body.strip_prefix("{\"version\":\"")
         .and_then(|rest| rest.strip_suffix("\"}"))
         .unwrap()
-        .to_string()
+        .to_owned()
 }
 
 #[tokio::test]
