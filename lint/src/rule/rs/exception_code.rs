@@ -64,10 +64,11 @@ impl Pass<'_, '_> {
                 index += 3;
                 continue;
             }
-            if is_ident(list.get(index), "code") && is_punct(list.get(index + 1), '=') {
-                if let Some(span) = string_expr(&list[index + 2..]) {
-                    self.report(span);
-                }
+            if is_ident(list.get(index), "code")
+                && is_punct(list.get(index + 1), '=')
+                && let Some(span) = string_expr(&list[index + 2..])
+            {
+                self.report(span);
             }
             if let TokenTree::Group(group) = &list[index] {
                 self.scan(group.stream());

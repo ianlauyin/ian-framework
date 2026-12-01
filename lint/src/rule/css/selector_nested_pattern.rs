@@ -55,11 +55,8 @@ fn is_where_only_parent(rest: &str) -> bool {
     rest.trim_start_matches(is_pattern_ws).starts_with(')')
 }
 
-fn skip_ws_then_non_ws(chars: impl Iterator<Item = char>) -> bool {
-    chars
-        .skip_while(|char| is_pattern_ws(*char))
-        .next()
-        .is_some()
+fn skip_ws_then_non_ws(mut chars: impl Iterator<Item = char>) -> bool {
+    chars.any(|char| !is_pattern_ws(char))
 }
 
 fn is_pattern_ws(char: char) -> bool {

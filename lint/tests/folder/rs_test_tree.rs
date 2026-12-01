@@ -119,7 +119,7 @@ mod time;
 ",
     );
     let files = FileSet::from_paths([src.join("lib.rs"), src.join("tests/mod.rs")]);
-    let found = check(&src, &files, &[src.clone()]);
+    let found = check(&src, &files, std::slice::from_ref(&src));
     fs::remove_dir_all(root).unwrap();
     assert!(found.is_empty());
 }
@@ -144,7 +144,7 @@ mod auth;
 ",
     );
     let files = FileSet::from_paths([src.join("lib.rs"), src.join("tests/mod.rs")]);
-    let found = check(&src, &files, &[src.clone()]);
+    let found = check(&src, &files, std::slice::from_ref(&src));
     fs::remove_dir_all(root).unwrap();
     assert_eq!(found.len(), 1);
     assert_eq!(found[0].line, 1);
@@ -180,7 +180,7 @@ mod auth;
 ",
     );
     let files = FileSet::from_paths([src.join("main.rs"), src.join("tests/mod.rs")]);
-    let found = check(&src, &files, &[src.clone()]);
+    let found = check(&src, &files, std::slice::from_ref(&src));
     fs::remove_dir_all(root).unwrap();
     assert!(found.is_empty());
 }
@@ -205,7 +205,7 @@ mod auth;
 ",
     );
     let files = FileSet::from_paths([src.join("main.rs"), src.join("tests/mod.rs")]);
-    let found = check(&src, &files, &[src.clone()]);
+    let found = check(&src, &files, std::slice::from_ref(&src));
     fs::remove_dir_all(root).unwrap();
     assert_eq!(found.len(), 1);
     assert_eq!(
@@ -233,7 +233,7 @@ pub mod auth;
         src.join("main.rs"),
         src.join("tests/mod.rs"),
     ]);
-    let found = check(&src, &files, &[src.clone()]);
+    let found = check(&src, &files, std::slice::from_ref(&src));
     fs::remove_dir_all(root).unwrap();
     assert_eq!(found.len(), 1);
     assert_eq!(
@@ -313,7 +313,7 @@ fn the_test_root_beside_src_follows_lib_rs() {
         root.join("api/tests/auth/mod.rs"),
         root.join("api/tests/time/mod.rs"),
     ]);
-    let found = check(&src, &files, &[src.clone()]);
+    let found = check(&src, &files, std::slice::from_ref(&src));
     fs::remove_dir_all(root).unwrap();
     let problems: Vec<_> = found.iter().map(|item| item.problem.as_str()).collect();
     assert_eq!(

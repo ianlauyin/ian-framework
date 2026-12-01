@@ -118,7 +118,7 @@ import {Signup} from \"../signup\";
 import {shared} from \"../shared\";
 import {Order} from \"page/order\";
 ";
-    let found = with_srcs(&path, source, &[src.clone()], check);
+    let found = with_srcs(&path, source, std::slice::from_ref(&src), check);
     fs::remove_dir_all(&root).unwrap();
     let lines: Vec<_> = found.iter().map(|item| item.line).collect();
     assert_eq!(lines, [1]);

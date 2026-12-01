@@ -130,15 +130,16 @@ fn is_shared_line_comment(
     brace: Option<u32>,
     lines: &Lines,
 ) -> bool {
-    if let Some(previous) = previous_non_shared(items, index, lines) {
-        if lines.end(&items[previous]) == lines.start(&items[index]) {
-            return true;
-        }
+    if let Some(previous) = previous_non_shared(items, index, lines)
+        && lines.end(&items[previous]) == lines.start(&items[index])
+    {
+        return true;
     }
-    if let Some(next) = next_non_shared(items, index, lines) {
-        if next != ignored && lines.end(&items[index]) == lines.start(&items[next]) {
-            return true;
-        }
+    if let Some(next) = next_non_shared(items, index, lines)
+        && next != ignored
+        && lines.end(&items[index]) == lines.start(&items[next])
+    {
+        return true;
     }
     brace.is_some() && index == 0 && !gap(source, items, 0, brace).contains('\n')
 }
@@ -151,10 +152,10 @@ fn previous_non_shared(items: &[Item], index: usize, lines: &Lines) -> Option<us
     if lines.start(&items[index]) == lines.start(&items[previous]) {
         return previous_non_shared(items, previous, lines);
     }
-    if let Some(earlier) = previous.checked_sub(1) {
-        if lines.start(&items[previous]) == lines.start(&items[earlier]) {
-            return previous_non_shared(items, previous, lines);
-        }
+    if let Some(earlier) = previous.checked_sub(1)
+        && lines.start(&items[previous]) == lines.start(&items[earlier])
+    {
+        return previous_non_shared(items, previous, lines);
     }
     Some(previous)
 }

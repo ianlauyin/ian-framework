@@ -45,10 +45,9 @@ fn mirrored_source(src: &Path, test_root: &Path, test_file: &Path) -> Option<Pat
     let name = file_name(test_file);
     let source_name = if let Some(stem) = name.strip_suffix(".test.tsx") {
         format!("{stem}.tsx")
-    } else if let Some(stem) = name.strip_suffix(".test.ts") {
-        format!("{stem}.ts")
     } else {
-        return None;
+        let stem = name.strip_suffix(".test.ts")?;
+        format!("{stem}.ts")
     };
     let mut source = src.join(relative);
     source.set_file_name(source_name);
