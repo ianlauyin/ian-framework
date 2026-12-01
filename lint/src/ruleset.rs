@@ -21,13 +21,11 @@ const FRAMEWORK: Rules = Rules {
         css::selector_nested_pattern::CSS_RULE,
     ],
     ts: &[
-        ts::no_restricted_imports::TS_RULE,
         ts::no_comments::TS_RULE,
         ts::declaration_order::TS_RULE,
         ts::test_path::TS_RULE,
         ts::private_method_order::TS_RULE,
         ts::override_method_order::TS_RULE,
-        ts::no_snake_case_field::TS_RULE,
     ],
     rs: &[
         rs::private_static::RS_RULE,
@@ -60,7 +58,6 @@ const PROJECT: Rules = Rules {
         css::class_prefix::CSS_RULE,
     ],
     ts: &[
-        ts::no_restricted_imports::TS_RULE,
         ts::no_comments::TS_RULE,
         ts::declaration_order::TS_RULE,
         ts::test_path::TS_RULE,
@@ -77,7 +74,6 @@ const PROJECT: Rules = Rules {
         ts::page_context::TS_RULE,
         ts::private_method_order::TS_RULE,
         ts::override_method_order::TS_RULE,
-        ts::no_snake_case_field::TS_RULE,
     ],
     rs: &[
         rs::env_name::RS_RULE,

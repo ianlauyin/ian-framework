@@ -101,7 +101,22 @@
                 "noImplicitBoolean": "off",
                 "useGlobalThis": "off",
                 "useFilenamingConvention": "off",
-                "useNamingConvention": "off",
+                "useNamingConvention": {
+                    "level": "error",
+                    "options": {
+                        "requireAscii": false,
+                        "conventions": [
+                            {
+                                "selector": {"kind": "typeProperty"},
+                                "match": "_*[^_]*_*"
+                            },
+                            {
+                                "selector": {"kind": "any"},
+                                "match": ".*"
+                            }
+                        ]
+                    }
+                },
                 "noRestrictedGlobals": {
                     "level": "error",
                     "options": {
@@ -184,6 +199,10 @@
                             {
                                 "group": ["../../../**"],
                                 "message": "Do not use '../../../' imports. Import from the src root instead"
+                            },
+                            {
+                                "group": ["**/node_modules/**"],
+                                "message": "Do not import through node_modules. Import the package by its name"
                             }
                         ]
                     }
@@ -295,6 +314,7 @@
                         "useDisposables": "off",
                         "useExhaustiveSwitchCases": "off",
                         "useExpectToContain": "off",
+                        "useExplicitReturnType": "off",
                         "useIncludes": "off",
                         "useLowercaseTestTitle": "off",
                         "useMatchingFunctionName": "off",
