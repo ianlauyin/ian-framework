@@ -1,8 +1,5 @@
 use std::time::Duration;
 
-use serde_json::json;
-
-use ian_framework_rs::logging::LogLevel;
 use ian_framework_rs::monitor::disk_monitor::*;
 use ian_framework_rs::shutdown::ShutdownReceiver;
 
