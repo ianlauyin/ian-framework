@@ -62,7 +62,6 @@ const PROJECT: Rules = Rules {
         ts::declaration_order::TS_RULE,
         ts::test_path::TS_RULE,
         ts::no_arrow_method::TS_RULE,
-        ts::import_alias::TS_RULE,
         ts::module_shape::TS_RULE,
         ts::module_registration::TS_RULE,
         ts::module_import::TS_RULE,

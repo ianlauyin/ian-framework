@@ -3,7 +3,6 @@ mod ajax_no_extends;
 mod capture_action_name;
 mod component_folder;
 mod declaration_order;
-mod import_alias;
 mod module_import;
 mod module_registration;
 mod module_shape;

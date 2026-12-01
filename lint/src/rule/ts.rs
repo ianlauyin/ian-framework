@@ -6,7 +6,6 @@ pub mod ajax_no_extends;
 pub mod capture_action_name;
 pub mod component_folder;
 pub mod declaration_order;
-pub mod import_alias;
 pub mod module_import;
 pub mod module_registration;
 pub mod module_shape;
