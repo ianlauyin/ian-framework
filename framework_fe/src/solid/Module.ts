@@ -9,7 +9,7 @@ export function registerModule<K extends keyof ModuleMap>(name: K, module: Modul
         throw new Error(`module ${String(name)} is already registered`);
     }
     modules[name] = module;
-    (module as Module<object, any>).onInit();
+    (module as Pick<Module<object, keyof ModuleMap>, "onInit">).onInit();
 }
 
 export function moduleMap(): ModuleMap {
