@@ -35,7 +35,11 @@ fn a_panic_in_a_source_file_fails() {
 
 #[test]
 fn a_panic_in_a_test_file_passes() {
-    for path in ["api/src/tests/app.rs", "api/tests/app.rs"] {
+    for path in [
+        "api/src/tests.rs",
+        "api/src/tests/app.rs",
+        "api/tests/app.rs",
+    ] {
         assert!(with_source(Path::new(path), SOURCE, &srcs(), check).is_empty());
         assert!(with_source(Path::new(path), SOURCE, &srcs(), check_framework).is_empty());
     }

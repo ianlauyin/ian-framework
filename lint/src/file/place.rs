@@ -28,7 +28,15 @@ impl Place {
 
     pub(crate) fn in_folder(&self, name: &str) -> bool {
         let mut parts = self.rel.components();
-        parts.next().is_some_and(|part| part.as_os_str() == name) && parts.next().is_some()
+        let Some(first) = parts.next() else {
+            return false;
+        };
+        let first = first.as_os_str();
+        if parts.next().is_some() {
+            first == name
+        } else {
+            first.to_str().and_then(|file| file.strip_suffix(".rs")) == Some(name)
+        }
     }
 
     pub(crate) fn is_file(&self, name: &str) -> bool {

@@ -19,7 +19,11 @@ fn load() {
     sqlx::query(\"select 1\");
 }
 ";
-    for path in ["api/src/db/user.rs", "api/src/db/user/row.rs"] {
+    for path in [
+        "api/src/db.rs",
+        "api/src/db/user.rs",
+        "api/src/db/user/row.rs",
+    ] {
         assert!(with_source(Path::new(path), source, &srcs(), check).is_empty());
     }
 }
@@ -60,7 +64,11 @@ fn load(pool: &sqlx::PgPool) {
     ::sqlx::query(\"select 1\");
 }
 ";
-    for path in ["api/src/app.rs", "api/src/db.rs", "api/src/user/db/row.rs"] {
+    for path in [
+        "api/src/app.rs",
+        "api/src/user/db.rs",
+        "api/src/user/db/row.rs",
+    ] {
         let found = with_source(Path::new(path), source, &srcs(), check);
         let lines: Vec<_> = found.iter().map(|item| item.line).collect();
         assert_eq!(lines, [1, 2, 3, 5, 8, 9]);
