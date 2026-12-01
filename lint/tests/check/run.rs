@@ -21,10 +21,10 @@ fn rules(report: &Report) -> Vec<&str> {
 const FILES: &[(&str, &[u8])] = &[
     ("api/src/lib.rs", b"pub static NAME: u32 = 1;\n"),
     ("api/other/lib.rs", b"pub static NAME: u32 = 1;\n"),
-    ("web/src/a.ts", b"export default 1;\n"),
-    ("web/other/a.ts", b"export default 1;\n"),
+    ("web/src/a.ts", b"// a\n"),
+    ("web/other/a.ts", b"// a\n"),
     ("api/build.rs", b"pub static NAME: u32 = 1;\n"),
-    ("web/vite.config.ts", b"export default 1;\n"),
+    ("web/vite.config.ts", b"// a\n"),
 ];
 
 #[test]
@@ -42,7 +42,7 @@ fn a_project_with_no_error_passes() {
 #[test]
 fn each_side_checks_only_its_src_and_tests_folders() {
     let all = report("run-all", FILES, Side::All);
-    assert_eq!(rules(&all), vec!["private-static", "no-default-export"]);
+    assert_eq!(rules(&all), vec!["private-static", "no-comments"]);
     assert!(
         all.diagnostics[0]
             .path
@@ -51,7 +51,7 @@ fn each_side_checks_only_its_src_and_tests_folders() {
     assert!(all.diagnostics[1].path.ends_with(Path::new("web/src/a.ts")));
     assert!(all.failures.is_empty());
     let fe = report("run-fe", FILES, Side::Fe);
-    assert_eq!(rules(&fe), vec!["no-default-export"]);
+    assert_eq!(rules(&fe), vec!["no-comments"]);
     let be = report("run-be", FILES, Side::Be);
     assert_eq!(rules(&be), vec!["private-static"]);
 }
@@ -79,11 +79,8 @@ fn a_rule_for_the_two_sides_runs_on_each_side() {
 fn a_node_modules_folder_is_not_checked() {
     let files: &[(&str, &[u8])] = &[
         ("web/src/a.ts", b"export const a = 1;\n"),
-        ("web/src/node_modules/pkg/index.ts", b"export default 1;\n"),
-        (
-            "web/tests/node_modules/pkg/index.ts",
-            b"export default 1;\n",
-        ),
+        ("web/src/node_modules/pkg/index.ts", b"// a\n"),
+        ("web/tests/node_modules/pkg/index.ts", b"// a\n"),
         ("api/src/lib.rs", b"pub fn run() {}\n"),
         (
             "api/src/node_modules/lib.rs",
@@ -124,13 +121,13 @@ fn a_test_file_in_the_tests_folder_skips_the_source_rules() {
     );
     let fails: &[(&str, &[u8])] = &[
         ("web/src/a.ts", b"export const a = 1;\n"),
-        ("web/tests/a.test.ts", b"export default 1;\n"),
+        ("web/tests/a.test.ts", b"// a\n"),
         ("web/src/a.test.ts", source),
     ];
     let found = report("run-ts-test", fails, Side::Fe);
     assert_eq!(
         rules(&found),
-        vec!["test-path", "declaration-order", "no-default-export"]
+        vec!["test-path", "declaration-order", "no-comments"]
     );
     assert!(
         found.diagnostics[0]
