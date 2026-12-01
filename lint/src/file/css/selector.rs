@@ -13,8 +13,8 @@ fn split_commas(selector: &str) -> Vec<(usize, &str)> {
     let mut parts = Vec::new();
     let mut start = 0;
     let mut index = 0;
-    let mut paren = 0u32;
-    let mut bracket = 0u32;
+    let mut paren = 0_u32;
+    let mut bracket = 0_u32;
     while index < bytes.len() {
         let byte = bytes[index];
         if byte == b'\\' {
@@ -113,7 +113,7 @@ fn strip_trailing_comment(text: &str) -> Option<&str> {
     comment_start.map(|start| &text[..start])
 }
 
-pub(crate) fn is_css_ws_char(char: char) -> bool {
+pub(crate) const fn is_css_ws_char(char: char) -> bool {
     char.is_ascii() && is_css_whitespace(char as u8)
 }
 
@@ -121,7 +121,7 @@ pub(crate) fn classes(selector: &str) -> Vec<&str> {
     let bytes = selector.as_bytes();
     let mut names = Vec::new();
     let mut index = 0;
-    let mut bracket = 0u32;
+    let mut bracket = 0_u32;
     while index < bytes.len() {
         let byte = bytes[index];
         if byte == b'"' || byte == b'\'' {

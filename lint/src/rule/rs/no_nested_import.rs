@@ -2,7 +2,7 @@
 // Write one `use` for each path. Put only names in the braces.
 // Why a lint rule: A `use` with one path is easy to read, to sort, and to change.
 
-use syn::spanned::Spanned;
+use syn::spanned::Spanned as _;
 use syn::visit::Visit;
 use syn::{ItemUse, UseTree};
 

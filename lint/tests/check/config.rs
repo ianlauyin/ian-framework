@@ -30,7 +30,7 @@ fn a_config_with_two_package_folders_passes() {
     let config = load_text("config-framework", &framework).expect("config is loaded");
     assert_eq!(config.ruleset, Ruleset::Framework);
     let empty = "{\"ruleset\":\"project\",\"fe\":{\"paths\":[]},\"be\":{\"paths\":[]}}";
-    assert!(load_text("config-empty", empty).is_ok());
+    load_text("config-empty", empty).unwrap();
 }
 
 #[test]
@@ -38,7 +38,7 @@ fn a_config_with_no_file_fails() {
     let root = project("config-missing", &[]);
     let config = load(&root);
     fs::remove_dir_all(root).expect("test folder is removed");
-    assert!(config.is_err());
+    config.unwrap_err();
 }
 
 #[test]
@@ -51,7 +51,7 @@ fn a_ruleset_that_is_not_known_fails() {
 
 #[test]
 fn a_key_that_is_not_known_fails() {
-    assert!(load_text("config-key", &CONFIG.replace("\"be\"", "\"rs\"")).is_err());
+    load_text("config-key", &CONFIG.replace("\"be\"", "\"rs\"")).unwrap_err();
 }
 
 #[test]

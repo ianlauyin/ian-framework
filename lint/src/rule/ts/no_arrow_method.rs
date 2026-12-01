@@ -58,7 +58,7 @@ impl Classes<'_, '_> {
                 continue;
             }
             let name = property.key.static_name().map_or_else(
-                || "A method".to_string(),
+                || "A method".to_owned(),
                 |name| format!("`{}`", name.display()),
             );
             self.report.at_offset(

@@ -19,11 +19,11 @@ pub enum Side {
 }
 
 impl Side {
-    pub(crate) fn checks_fe(self) -> bool {
+    pub(crate) const fn checks_fe(self) -> bool {
         matches!(self, Self::All | Self::Fe)
     }
 
-    pub(crate) fn checks_be(self) -> bool {
+    pub(crate) const fn checks_be(self) -> bool {
         matches!(self, Self::All | Self::Be)
     }
 }

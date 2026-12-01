@@ -41,11 +41,10 @@ pub fn check(path: &Path, files: &FileSet, srcs: &[PathBuf]) -> Vec<Diagnostic> 
             continue;
         }
         let handler = relative.with_extension("rs");
-        if file_name(&handler) != "mod.rs"
-            && routers
-                .iter()
-                .any(|router| files.has_file(&router.join(&handler)))
-        {
+        if routers.iter().any(|router| {
+            files.has_file(&router.join(&handler))
+                && !files.has_dir(&router.join(relative.with_extension("")))
+        }) {
             continue;
         }
         diagnostics.push(Diagnostic::new(

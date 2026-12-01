@@ -15,7 +15,7 @@ pub struct TsFile<'a> {
 }
 
 impl<'a> TsFile<'a> {
-    pub fn new(
+    pub const fn new(
         path: &'a Path,
         source: &'a str,
         program: Option<&'a Program<'a>>,

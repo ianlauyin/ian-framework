@@ -2,9 +2,9 @@
 // Use a `crate::` path.
 // Why a lint rule: A `super::super` path breaks when the module moves.
 
-use syn::spanned::Spanned;
+use syn::spanned::Spanned as _;
 use syn::visit::Visit;
-use syn::{Macro, Path as SynPath, UseTree};
+use syn::{Macro, Path as SynPath, UseTree, visit};
 
 use crate::file::rs::macro_body::stmts;
 use crate::file::rs::source::RsFile;
@@ -43,7 +43,7 @@ impl Visit<'_> for Pass<'_, '_> {
             }
             previous = is_super;
         }
-        syn::visit::visit_path(self, path);
+        visit::visit_path(self, path);
     }
 
     fn visit_use_tree(&mut self, tree: &UseTree) {
@@ -51,7 +51,7 @@ impl Visit<'_> for Pass<'_, '_> {
     }
 
     fn visit_macro(&mut self, mac: &Macro) {
-        syn::visit::visit_macro(self, mac);
+        visit::visit_macro(self, mac);
         for stmt in &stmts(mac) {
             self.visit_stmt(stmt);
         }

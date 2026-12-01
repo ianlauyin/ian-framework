@@ -1,4 +1,4 @@
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use crate::source::with_source;
 use ian_lint::rule::rs::exception_code::check;
@@ -23,7 +23,7 @@ fn build() {
     let _ = exception!(code = \"CODE\", \"message\");
 }
 ";
-    let srcs = [std::path::PathBuf::from("api/src")];
+    let srcs = [PathBuf::from("api/src")];
     assert!(with_source(Path::new("api/src/tests/app.rs"), source, &srcs, check).is_empty());
     assert!(with_source(Path::new("api/tests/app.rs"), source, &srcs, check).is_empty());
 }

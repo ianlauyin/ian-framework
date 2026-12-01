@@ -16,8 +16,8 @@ fn an_ajax_tree_that_matches_the_router_tree_passes() {
         PathBuf::from("web/src/util/ajax/other/call.ts"),
         PathBuf::from("web/src/util/ajax/api/account/login.ts"),
         PathBuf::from("web/src/util/ajax/api/team/member/invite.ts"),
-        PathBuf::from("api/src/router/api/mod.rs"),
-        PathBuf::from("api/src/router/api/account/mod.rs"),
+        PathBuf::from("api/src/router/api.rs"),
+        PathBuf::from("api/src/router/api/account.rs"),
         PathBuf::from("api/src/router/api/account/login.rs"),
         PathBuf::from("api/src/router/api/account/logout.rs"),
         PathBuf::from("api/src/router/api/team/member/invite.rs"),
@@ -41,8 +41,8 @@ fn an_ajax_file_without_a_handler_file_fails() {
     let files = FileSet::from_paths([
         PathBuf::from("web/src/util/ajax/api/account/login.ts"),
         PathBuf::from("web/src/util/ajax/api/public/account/logout.ts"),
-        PathBuf::from("web/src/util/ajax/api/account/mod.ts"),
-        PathBuf::from("api/src/router/api/account/mod.rs"),
+        PathBuf::from("web/src/util/ajax/api/account.ts"),
+        PathBuf::from("api/src/router/api/account.rs"),
         PathBuf::from("api/src/router/api/account/login.rs"),
         PathBuf::from("api/src/router/api/account/logout.rs"),
     ]);
@@ -55,8 +55,8 @@ fn an_ajax_file_without_a_handler_file_fails() {
         problems,
         [
             (
-                Some("web/src/util/ajax/api/account/mod.ts"),
-                "The ajax file has no handler file `api/src/router/api/account/mod.rs`."
+                Some("web/src/util/ajax/api/account.ts"),
+                "The ajax file has no handler file `api/src/router/api/account.rs`."
             ),
             (
                 Some("web/src/util/ajax/api/public/account/logout.ts"),

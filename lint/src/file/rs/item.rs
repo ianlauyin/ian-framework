@@ -13,7 +13,7 @@ pub(crate) fn type_name(ty: &Type) -> Option<String> {
     }
 }
 
-pub(crate) fn vis_of(item: &Item) -> Option<&Visibility> {
+pub(crate) const fn vis_of(item: &Item) -> Option<&Visibility> {
     match item {
         Item::Const(item) => Some(&item.vis),
         Item::Enum(item) => Some(&item.vis),

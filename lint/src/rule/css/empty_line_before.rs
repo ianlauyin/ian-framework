@@ -195,7 +195,7 @@ fn gap_range(items: &[Item], index: usize, brace: Option<u32>) -> (u32, u32) {
     (from, items[index].start)
 }
 
-fn has_empty_line(before: &str) -> bool {
+const fn has_empty_line(before: &str) -> bool {
     let bytes = before.as_bytes();
     let mut index = 0;
     while index < bytes.len() {

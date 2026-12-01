@@ -8,9 +8,9 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use proc_macro2::Span;
-use syn::spanned::Spanned;
+use syn::spanned::Spanned as _;
 use syn::visit::Visit;
-use syn::{Expr, ExprCall, ExprLit, Ident, Item, Lit, Macro, UseTree};
+use syn::{Expr, ExprCall, ExprLit, Ident, Item, Lit, Macro, UseTree, visit};
 
 use crate::file::place::Place;
 use crate::file::rs::macro_body::stmts;
@@ -80,14 +80,14 @@ impl Visit<'_> for Pass<'_, '_> {
                 Kind::Other => {}
             }
         }
-        syn::visit::visit_expr_call(self, call);
+        visit::visit_expr_call(self, call);
     }
 
     fn visit_macro(&mut self, mac: &Macro) {
         if mac.path.is_ident("env") || mac.path.is_ident("option_env") {
             self.report_read(mac.span());
         }
-        syn::visit::visit_macro(self, mac);
+        visit::visit_macro(self, mac);
         for stmt in &stmts(mac) {
             self.visit_stmt(stmt);
         }
@@ -249,12 +249,12 @@ fn collect_tree(
         UseTree::Glob(_) => {
             if is_std_env(prefix) {
                 for name in READS {
-                    reads.insert((*name).to_string());
+                    reads.insert((*name).to_owned());
                 }
             }
             if is_helper_env(prefix) {
                 for name in HELPERS {
-                    helpers.insert((*name).to_string());
+                    helpers.insert((*name).to_owned());
                 }
             }
         }

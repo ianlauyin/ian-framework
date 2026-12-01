@@ -6,7 +6,7 @@ use std::collections::BTreeSet;
 
 use proc_macro2::{Span, TokenStream, TokenTree};
 use syn::visit::Visit;
-use syn::{Expr, ExprLit, Lit, Macro};
+use syn::{Expr, ExprLit, Lit, Macro, visit};
 
 use crate::file::place::Place;
 use crate::file::rs::macro_body::stmts;
@@ -45,7 +45,7 @@ impl Visit<'_> for Pass<'_, '_> {
         if is_exception(&mac.path) {
             self.scan(mac.tokens.clone());
         }
-        syn::visit::visit_macro(self, mac);
+        visit::visit_macro(self, mac);
         for stmt in &stmts(mac) {
             self.visit_stmt(stmt);
         }

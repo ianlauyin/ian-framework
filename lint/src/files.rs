@@ -23,20 +23,22 @@ impl FileSet {
         for entry in walk {
             match entry {
                 Ok(entry) => {
-                    let is_file = entry.file_type().is_some_and(|kind| kind.is_file());
-                    let is_dir = entry.file_type().is_some_and(|kind| kind.is_dir());
-                    if !is_file && !is_dir {
+                    let Some(kind) = entry.file_type() else {
+                        continue;
+                    };
+                    if kind.is_symlink() {
                         continue;
                     }
+                    let is_dir = kind.is_dir();
                     let path = entry.into_path();
                     let path = path
                         .strip_prefix("./")
                         .map(Path::to_path_buf)
                         .unwrap_or(path);
-                    if is_file {
-                        paths.push(path);
-                    } else {
+                    if is_dir {
                         dir_paths.push(path);
+                    } else {
+                        paths.push(path);
                     }
                 }
                 Err(error) => errors.push(error.to_string()),

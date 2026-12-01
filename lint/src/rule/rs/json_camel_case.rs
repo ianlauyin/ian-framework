@@ -2,6 +2,7 @@
 // Add `#[serde(rename_all = "camelCase")]` to the type.
 // Why a lint rule: Each JSON request and response uses the same key case.
 
+use syn::token::Paren;
 use syn::{
     Attribute, FnArg, GenericArgument, Item, ItemFn, PathArguments, ReturnType, Type, TypePath,
 };
@@ -118,7 +119,7 @@ fn camel_case(attrs: &[Attribute], response: bool) -> bool {
             if !meta.path.is_ident("rename_all") {
                 if meta.input.peek(syn::Token![=]) {
                     meta.value()?.parse::<syn::Expr>()?;
-                } else if meta.input.peek(syn::token::Paren) {
+                } else if meta.input.peek(Paren) {
                     let content;
                     syn::parenthesized!(content in meta.input);
                     content.parse::<proc_macro2::TokenStream>()?;

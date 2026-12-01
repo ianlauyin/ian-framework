@@ -154,6 +154,10 @@ fn a_file_that_is_not_valid_rust_has_no_diagnostic() {
 }
 
 #[test]
+#[expect(
+    clippy::literal_string_with_formatting_args,
+    reason = "the source of the checked file"
+)]
 fn an_env_read_in_a_macro_call_fails() {
     let source = "\
 fn read() {

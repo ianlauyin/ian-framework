@@ -2,7 +2,7 @@
 // Use a class, an id, a `&` suffix, or a `>`, `+`, or `~` combinator.
 // Why a lint rule: A nested rule names a child by class or id, extends the parent with `&`, or uses a `>`, `+`, or `~` combinator. `&:where(&)` is not a nested selector.
 
-use crate::file::css::parse::Kind;
+use crate::file::css::parse::{Item, Kind};
 use crate::file::css::selector::{is_css_ws_char, selectors};
 use crate::file::css::source::CssFile;
 use crate::rule::css::CssRule;
@@ -59,16 +59,11 @@ fn skip_ws_then_non_ws(mut chars: impl Iterator<Item = char>) -> bool {
     chars.any(|char| !is_pattern_ws(char))
 }
 
-fn is_pattern_ws(char: char) -> bool {
+const fn is_pattern_ws(char: char) -> bool {
     char.is_whitespace()
 }
 
-fn walk(
-    items: &[crate::file::css::parse::Item],
-    parent_is_rule: bool,
-    source: &str,
-    report: &mut RuleReport<'_>,
-) {
+fn walk(items: &[Item], parent_is_rule: bool, source: &str, report: &mut RuleReport<'_>) {
     for item in items {
         match &item.kind {
             Kind::Rule {

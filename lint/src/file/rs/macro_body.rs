@@ -1,4 +1,4 @@
-use syn::parse::Parser;
+use syn::parse::Parser as _;
 use syn::punctuated::Punctuated;
 use syn::{Block, Expr, Macro, Stmt, Token};
 

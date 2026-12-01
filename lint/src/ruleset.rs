@@ -39,7 +39,6 @@ const FRAMEWORK: Rules = Rules {
         rs::mutex_lock::RS_RULE,
         rs::source_order::RS_RULE,
         rs::impl_order::RS_RULE,
-        rs::mod_file::RS_RULE,
         rs::inherent_impl::RS_RULE,
         rs::result_type::RS_RULE,
         rs::test_attr::RS_RULE,
@@ -50,10 +49,7 @@ const FRAMEWORK: Rules = Rules {
         rs::test_crate_path::RS_RULE,
         rs::no_panic::FRAMEWORK_RS_RULE,
     ],
-    folder: &[
-        folder::fe_test_tree::FOLDER_RULE,
-        folder::rs_test_tree::FOLDER_RULE,
-    ],
+    folder: &[],
 };
 
 const PROJECT: Rules = Rules {
@@ -88,7 +84,6 @@ const PROJECT: Rules = Rules {
         rs::private_static::RS_RULE,
         rs::no_comments::RS_RULE,
         rs::super_path::RS_RULE,
-        rs::mod_file::RS_RULE,
         rs::source_order::RS_RULE,
         rs::exception_new::RS_RULE,
         rs::exception_code::RS_RULE,
@@ -114,14 +109,12 @@ const PROJECT: Rules = Rules {
     folder: &[
         folder::fe_component_folder::FOLDER_RULE,
         folder::fe_module_folder::FOLDER_RULE,
-        folder::fe_test_tree::FOLDER_RULE,
-        folder::rs_test_tree::FOLDER_RULE,
         folder::rs_router_folder::FOLDER_RULE,
         folder::fe_ajax_tree::FOLDER_RULE,
     ],
 };
 
-pub(crate) fn rules(ruleset: Ruleset) -> &'static Rules {
+pub(crate) const fn rules(ruleset: Ruleset) -> &'static Rules {
     match ruleset {
         Ruleset::Framework => &FRAMEWORK,
         Ruleset::Project => &PROJECT,

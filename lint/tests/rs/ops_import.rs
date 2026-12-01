@@ -20,7 +20,7 @@ fn run() {
 
 #[test]
 fn an_ops_path_outside_the_ops_module_fails() {
-    for path in ["api/src/router/mod.rs", "api/src/state.rs"] {
+    for path in ["api/src/router.rs", "api/src/state.rs"] {
         let found = with_source(Path::new(path), SOURCE, &srcs(), check);
         let lines: Vec<_> = found.iter().map(|item| item.line).collect();
         assert_eq!(lines, [1, 2, 3, 6, 7]);
@@ -39,7 +39,7 @@ fn an_ops_path_outside_the_ops_module_fails() {
 #[test]
 fn an_ops_path_in_an_allowed_file_passes() {
     for path in [
-        "api/src/ops/router/mod.rs",
+        "api/src/ops/router.rs",
         "api/src/ops.rs",
         "api/src/main.rs",
         "api/src/tests/ops/state.rs",

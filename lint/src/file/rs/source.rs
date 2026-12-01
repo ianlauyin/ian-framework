@@ -8,7 +8,7 @@ pub struct RsFile<'a> {
 }
 
 impl<'a> RsFile<'a> {
-    pub fn new(
+    pub const fn new(
         path: &'a Path,
         source: &'a str,
         ast: Option<&'a syn::File>,

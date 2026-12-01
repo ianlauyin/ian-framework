@@ -1,7 +1,7 @@
 // The file `{name}` is directly in `router/api`.
 // Move the file to the folder of its feature.
 // The folder `{name}` is an access tier.
-// Give the folder the name of its feature, and put the access tier in the `mod.rs` of the feature.
+// Give the folder the name of its feature, and put the access tier in the module file of the feature.
 // Why a lint rule: Each feature of the API is one folder, so a new access tier or a new permission does not move a file.
 
 use std::path::{Path, PathBuf};
@@ -32,7 +32,7 @@ pub fn check(path: &Path, files: &FileSet, srcs: &[PathBuf]) -> Vec<Diagnostic> 
     files
         .files()
         .filter(|file| file.parent().map(without_dot).as_ref() == Some(&api))
-        .filter(|file| file_name(file) != "mod.rs")
+        .filter(|file| !files.has_dir(&file.with_extension("")))
         .map(|file| {
             Diagnostic::new(
                 file,
@@ -60,6 +60,6 @@ fn tier_folder(path: &Path) -> Vec<Diagnostic> {
         1,
         RULE,
         format!("The folder `{name}` is an access tier."),
-        "Give the folder the name of its feature, and put the access tier in the `mod.rs` of the feature.",
+        "Give the folder the name of its feature, and put the access tier in the module file of the feature.",
     )]
 }

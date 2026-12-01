@@ -60,7 +60,7 @@ fn each_side_checks_only_its_src_and_tests_folders() {
 fn a_rule_for_the_two_sides_runs_on_each_side() {
     let files: &[(&str, &[u8])] = &[
         ("api/src/lib.rs", b"pub fn run() {}\n"),
-        ("api/src/router/api/mod.rs", b""),
+        ("api/src/router/api/account/logout.rs", b""),
         (
             "web/src/util/ajax/api/account/login.ts",
             b"export function accountLoginAjax() {}\n",

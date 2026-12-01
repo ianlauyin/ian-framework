@@ -10,10 +10,10 @@ fn srcs() -> Vec<PathBuf> {
 #[test]
 fn a_router_with_feature_folders_passes() {
     let files = FileSet::from_paths([
-        PathBuf::from("api/src/router/mod.rs"),
+        PathBuf::from("api/src/router.rs"),
         PathBuf::from("api/src/router/routes.rs"),
-        PathBuf::from("api/src/router/api/mod.rs"),
-        PathBuf::from("api/src/router/api/account/mod.rs"),
+        PathBuf::from("api/src/router/api.rs"),
+        PathBuf::from("api/src/router/api/account.rs"),
         PathBuf::from("api/src/router/api/account/login.rs"),
         PathBuf::from("api/src/router/api/team/member/invite.rs"),
     ]);
@@ -47,7 +47,8 @@ fn a_folder_outside_the_api_router_passes() {
 #[test]
 fn a_file_directly_in_the_api_router_fails() {
     let files = FileSet::from_paths([
-        PathBuf::from("api/src/router/api/mod.rs"),
+        PathBuf::from("api/src/router/api.rs"),
+        PathBuf::from("api/src/router/api/account.rs"),
         PathBuf::from("api/src/router/api/login.rs"),
         PathBuf::from("api/src/router/api/account/logout.rs"),
     ]);
@@ -81,7 +82,7 @@ fn an_access_tier_folder_fails() {
         );
         assert_eq!(
             found[0].fix,
-            "Give the folder the name of its feature, and put the access tier in the `mod.rs` of the feature."
+            "Give the folder the name of its feature, and put the access tier in the module file of the feature."
         );
     }
 }

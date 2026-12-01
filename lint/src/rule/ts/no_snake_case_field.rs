@@ -3,7 +3,7 @@
 // Why a lint rule: The JSON of the API is camelCase, so a snake_case field in a type is a field the server does not send.
 
 use oxc_ast::ast::TSPropertySignature;
-use oxc_ast_visit::Visit;
+use oxc_ast_visit::{Visit, walk};
 
 use crate::file::ts::source::TsFile;
 use crate::rule::diagnostic::Diagnostic;
@@ -41,6 +41,6 @@ impl<'ast> Visit<'ast> for Fields<'_, '_> {
                 "Rename the field in camelCase.",
             );
         }
-        oxc_ast_visit::walk::walk_ts_property_signature(self, it);
+        walk::walk_ts_property_signature(self, it);
     }
 }

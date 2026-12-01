@@ -98,7 +98,7 @@ impl Imports<'_, '_> {
         } else {
             text.split('/').collect()
         };
-        let [FOLDER, target @ ..] = &target[..] else {
+        let [FOLDER, target @ ..] = &*target else {
             return;
         };
         let Some(at) = self
@@ -116,7 +116,7 @@ impl Imports<'_, '_> {
             literal.span.start,
             format!("`{text}` imports a sibling page."),
             "Move the shared code to a parent page folder, to `component/`, or to `util/`."
-                .to_string(),
+                .to_owned(),
         );
     }
 }

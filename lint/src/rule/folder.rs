@@ -7,9 +7,7 @@ use crate::rule::diagnostic::Diagnostic;
 pub mod fe_ajax_tree;
 pub mod fe_component_folder;
 pub mod fe_module_folder;
-pub mod fe_test_tree;
 pub mod rs_router_folder;
-pub mod rs_test_tree;
 
 pub(crate) struct FolderRule {
     pub(crate) side: Side,

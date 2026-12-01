@@ -143,7 +143,7 @@ fn component_root(selector: &str, class: &str, direct: bool) -> Result<String, (
         })
     };
     if valid {
-        return Ok(SHARED.to_string());
+        return Ok(SHARED.to_owned());
     }
     let problem = if direct {
         format!("The root selector `{selector}` is not `.{class}`.")
@@ -197,7 +197,7 @@ fn is_page_folder(name: &str) -> bool {
 }
 
 fn page_names(folder: &str) -> Vec<String> {
-    let mut names = vec![folder.to_string()];
+    let mut names = vec![folder.to_owned()];
     names.extend(
         folder
             .match_indices('-')

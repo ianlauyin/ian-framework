@@ -13,8 +13,8 @@ pub(crate) enum Bounds {
 
 pub(crate) fn bounds(source: &str, start: usize, limit: usize) -> Bounds {
     let mut cursor = Cursor::new(source, start, limit);
-    let mut paren = 0u32;
-    let mut bracket = 0u32;
+    let mut paren = 0_u32;
+    let mut bracket = 0_u32;
     while !cursor.eof() {
         let byte = cursor.byte();
         if byte == b'\\' {
@@ -78,11 +78,11 @@ impl<'a> Cursor<'a> {
         }
     }
 
-    fn eof(&self) -> bool {
+    const fn eof(&self) -> bool {
         self.index >= self.end
     }
 
-    fn byte(&self) -> u8 {
+    const fn byte(&self) -> u8 {
         self.source.as_bytes()[self.index]
     }
 
@@ -93,7 +93,7 @@ impl<'a> Cursor<'a> {
         self.index += char_len(self.source, self.index);
     }
 
-    fn starts_comment(&self) -> bool {
+    const fn starts_comment(&self) -> bool {
         starts_comment(self.source, self.index) && self.index + 1 < self.end
     }
 
@@ -158,9 +158,9 @@ impl<'a> Cursor<'a> {
     }
 
     fn matching_close(&mut self) -> (usize, usize) {
-        let mut depth = 1i32;
-        let mut paren = 0u32;
-        let mut bracket = 0u32;
+        let mut depth = 1_i32;
+        let mut paren = 0_u32;
+        let mut bracket = 0_u32;
         while !self.eof() {
             let byte = self.byte();
             if byte == b'\\' {
@@ -204,7 +204,7 @@ impl<'a> Cursor<'a> {
     }
 }
 
-pub(crate) fn skip_ws(source: &str, mut index: usize, end: usize) -> usize {
+pub(crate) const fn skip_ws(source: &str, mut index: usize, end: usize) -> usize {
     let bytes = source.as_bytes();
     while index < end && is_css_whitespace(bytes[index]) {
         index += 1;
@@ -212,7 +212,7 @@ pub(crate) fn skip_ws(source: &str, mut index: usize, end: usize) -> usize {
     index
 }
 
-pub(crate) fn starts_comment(source: &str, index: usize) -> bool {
+pub(crate) const fn starts_comment(source: &str, index: usize) -> bool {
     let bytes = source.as_bytes();
     index + 1 < bytes.len() && bytes[index] == b'/' && bytes[index + 1] == b'*'
 }

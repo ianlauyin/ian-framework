@@ -3,7 +3,7 @@
 // Why a lint rule: That order keeps the exported items in one place.
 
 use oxc_ast::ast::Statement;
-use oxc_span::GetSpan;
+use oxc_span::GetSpan as _;
 
 use crate::file::ts::source::TsFile;
 use crate::rule::diagnostic::Diagnostic;
@@ -38,7 +38,7 @@ pub fn check(file: &TsFile) -> Vec<Diagnostic> {
     report.finish()
 }
 
-fn group(statement: &Statement<'_>) -> Option<u8> {
+const fn group(statement: &Statement<'_>) -> Option<u8> {
     match statement {
         Statement::ImportDeclaration(_) | Statement::TSImportEqualsDeclaration(_) => Some(IMPORT),
         Statement::VariableDeclaration(_) | Statement::TSTypeAliasDeclaration(_) => {

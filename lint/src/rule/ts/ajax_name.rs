@@ -8,7 +8,7 @@
 // Why a lint rule: The name of a call gives its handler, and the types of a call are next to the call.
 
 use oxc_ast::ast::{Declaration, Statement};
-use oxc_span::GetSpan;
+use oxc_span::GetSpan as _;
 
 use crate::file::place::Place;
 use crate::file::ts::source::TsFile;
@@ -36,7 +36,7 @@ pub fn check(file: &TsFile) -> Vec<Diagnostic> {
     };
     let place = Place::new(file.path, file.srcs);
     let parts = place.parts();
-    let ["util", "ajax", rest @ ..] = &parts[..] else {
+    let ["util", "ajax", rest @ ..] = &*parts else {
         return Vec::new();
     };
     if rest.is_empty() || rest == [SHARED] {

@@ -5,7 +5,7 @@
 // Why a lint rule: `mutex::lock` clears a poisoned mutex. `lock().await` stays valid.
 
 use syn::visit::Visit;
-use syn::{Expr, ExprMethodCall, Macro};
+use syn::{Expr, ExprMethodCall, Macro, visit};
 
 use crate::file::place::Place;
 use crate::file::rs::macro_body::stmts;
@@ -52,11 +52,11 @@ impl Visit<'_> for Pass<'_, '_> {
                 "Lock it with `mutex::lock`.",
             );
         }
-        syn::visit::visit_expr_method_call(self, call);
+        visit::visit_expr_method_call(self, call);
     }
 
     fn visit_macro(&mut self, mac: &Macro) {
-        syn::visit::visit_macro(self, mac);
+        visit::visit_macro(self, mac);
         for stmt in &stmts(mac) {
             self.visit_stmt(stmt);
         }

@@ -2,8 +2,10 @@ use std::path::Path;
 use std::{env, process};
 
 use crate::source::with_source;
+use ian_lint::config::Ruleset;
 use ian_lint::rule::css::selector_nested_pattern::check;
 use ian_lint::rule::diagnostic::Diagnostic;
+use ian_lint::rule::run;
 
 fn diagnostics(source: &str) -> Vec<Diagnostic> {
     with_source(Path::new("src/a.css"), source, check)
@@ -215,14 +217,7 @@ fn a_file_that_cannot_be_read_is_a_failure() {
         "ian-lint-selector-nested-missing-{}",
         process::id()
     ));
-    assert!(
-        ian_lint::rule::run::check(
-            &path.with_extension("css"),
-            &[],
-            ian_lint::config::Ruleset::Framework
-        )
-        .is_err()
-    );
+    run::check(&path.with_extension("css"), &[], Ruleset::Framework).unwrap_err();
 }
 
 #[test]

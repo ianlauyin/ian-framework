@@ -5,7 +5,7 @@
 use std::collections::BTreeSet;
 
 use syn::Item;
-use syn::spanned::Spanned;
+use syn::spanned::Spanned as _;
 
 use crate::file::rs::item::type_name;
 use crate::file::rs::source::RsFile;

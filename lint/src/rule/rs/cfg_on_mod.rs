@@ -5,7 +5,7 @@
 // Why a lint rule: The code for one target stays in its module, and `main.rs` starts it in one place.
 
 use proc_macro2::{TokenStream, TokenTree};
-use syn::spanned::Spanned;
+use syn::spanned::Spanned as _;
 use syn::visit::Visit;
 use syn::{Attribute, ExprBlock, ItemMod, Meta};
 

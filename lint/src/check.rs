@@ -3,10 +3,11 @@ use std::path::Path;
 use crate::config::{Config, Side};
 use crate::files::{FileSet, src_folders};
 use crate::rule::diagnostic::Diagnostic;
-use crate::{Failure, Report};
+use crate::rule::{rs, run};
+use crate::{Failure, Report, config, files, ruleset};
 
 pub fn check(root: &Path, side: Side) -> Report {
-    let config = match crate::config::load(root) {
+    let config = match config::load(root) {
         Ok(config) => config,
         Err(output) => {
             return Report {
@@ -41,10 +42,10 @@ fn check_files(
     let be = src_folders(&config.be);
     let mut diagnostics = Vec::new();
     for path in files.files() {
-        let result = if side.checks_fe() && crate::files::is_frontend_source(path, &fe) {
-            crate::rule::run::check(path, &fe, config.ruleset)
-        } else if side.checks_be() && crate::files::is_rust_source(path, &be) {
-            crate::rule::rs::run::check(path, &be, config.ruleset)
+        let result = if side.checks_fe() && files::is_frontend_source(path, &fe) {
+            run::check(path, &fe, config.ruleset)
+        } else if side.checks_be() && files::is_rust_source(path, &be) {
+            rs::run::check(path, &be, config.ruleset)
         } else {
             continue;
         };
@@ -62,13 +63,13 @@ fn check_folders(files: &FileSet, config: &Config, side: Side) -> Vec<Diagnostic
     let all: Vec<_> = fe.iter().chain(&be).cloned().collect();
     let mut diagnostics = Vec::new();
     for path in files.dirs() {
-        for rule in crate::ruleset::rules(config.ruleset).folder {
+        for rule in ruleset::rules(config.ruleset).folder {
             let (checked, srcs) = match rule.side {
                 Side::Fe => (side.checks_fe(), &fe),
                 Side::Be => (side.checks_be(), &be),
                 Side::All => (true, &all),
             };
-            if checked && crate::files::in_src(path, srcs) {
+            if checked && files::in_src(path, srcs) {
                 diagnostics.extend((rule.check)(path, files, srcs));
             }
         }

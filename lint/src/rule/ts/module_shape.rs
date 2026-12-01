@@ -15,7 +15,7 @@
 use oxc_ast::ast::{
     BindingPattern, Declaration, Statement, VariableDeclaration, VariableDeclarationKind,
 };
-use oxc_span::GetSpan;
+use oxc_span::GetSpan as _;
 
 use crate::file::place::Place;
 use crate::file::ts::declaration::{Constant, constant, extends, imports};

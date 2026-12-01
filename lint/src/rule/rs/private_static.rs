@@ -2,7 +2,7 @@
 // Remove the visibility.
 // Why a lint rule: A static is private. Visibility on a static exposes the value.
 
-use syn::spanned::Spanned;
+use syn::spanned::Spanned as _;
 
 use crate::file::rs::source::RsFile;
 use crate::rule::diagnostic::Diagnostic;

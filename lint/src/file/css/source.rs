@@ -10,7 +10,12 @@ pub struct CssFile<'a> {
 }
 
 impl<'a> CssFile<'a> {
-    pub fn new(path: &'a Path, source: &'a str, items: &'a [Item], srcs: &'a [PathBuf]) -> Self {
+    pub const fn new(
+        path: &'a Path,
+        source: &'a str,
+        items: &'a [Item],
+        srcs: &'a [PathBuf],
+    ) -> Self {
         Self {
             path,
             source,

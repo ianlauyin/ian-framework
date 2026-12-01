@@ -71,7 +71,7 @@ impl Classes<'_, '_> {
             let name = match (method.key.private_name(), method.key.static_name()) {
                 (Some(name), _) => format!("`#{name}`"),
                 (None, Some(name)) => format!("`{}`", name.display()),
-                (None, None) => "a method".to_string(),
+                (None, None) => "a method".to_owned(),
             };
             self.report.at_offset(
                 method.span.start,

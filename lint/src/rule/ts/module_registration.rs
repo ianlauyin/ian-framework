@@ -14,7 +14,8 @@ use oxc_ast::ast::{
     Argument, Expression, ImportDeclaration, ImportDeclarationSpecifier, ModuleExportName,
     Statement,
 };
-use oxc_span::GetSpan;
+use oxc_ast::ast::{ExpressionStatement, TSExternalModuleDeclaration};
+use oxc_span::GetSpan as _;
 
 use crate::file::place::Place;
 use crate::file::ts::declaration::imports;
@@ -179,7 +180,7 @@ fn module_folder(source: &str) -> Option<&str> {
     Some(name)
 }
 
-fn is_register_call(statement: &oxc_ast::ast::ExpressionStatement<'_>) -> bool {
+fn is_register_call(statement: &ExpressionStatement<'_>) -> bool {
     let Expression::CallExpression(call) = &statement.expression else {
         return false;
     };
@@ -209,7 +210,7 @@ fn is_module_registration(statement: &Statement<'_>, class: &str, key: &str) -> 
         && new.arguments.is_empty()
 }
 
-fn is_module_map(module: &oxc_ast::ast::TSExternalModuleDeclaration<'_>) -> bool {
+fn is_module_map(module: &TSExternalModuleDeclaration<'_>) -> bool {
     if !module.declare || module.id.value.as_str() != Some(PACKAGE) {
         return false;
     }

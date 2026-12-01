@@ -2,15 +2,12 @@
 // Give the handler the name of the file, or move the handler to its own file.
 // The handler `{name}` is not `pub(super)`.
 // Make the handler `pub(super)`.
-// The handler `{name}` is in `mod.rs`.
-// Move the handler to its own file.
 // Why a lint rule: Each handler is in its own file, and only the router of its folder uses it.
 
 use syn::{Item, ItemFn, Visibility};
 
 use crate::file::place::Place;
 use crate::file::rs::source::RsFile;
-use crate::files::file_name;
 use crate::rule::diagnostic::Diagnostic;
 use crate::rule::report::RuleReport;
 use crate::rule::rs::RsRule;
@@ -40,21 +37,13 @@ pub fn check(file: &RsFile) -> Vec<Diagnostic> {
         if item.sig.asyncness.is_none() || matches!(item.vis, Visibility::Inherited) {
             continue;
         }
-        report_handler(item, stem, file_name(file.path) == "mod.rs", &mut report);
+        report_handler(item, stem, &mut report);
     }
     report.finish()
 }
 
-fn report_handler(item: &ItemFn, stem: &str, mod_file: bool, report: &mut RuleReport<'_>) {
+fn report_handler(item: &ItemFn, stem: &str, report: &mut RuleReport<'_>) {
     let name = &item.sig.ident;
-    if mod_file {
-        report.at_span(
-            name.span(),
-            format!("The handler `{name}` is in `mod.rs`."),
-            "Move the handler to its own file.",
-        );
-        return;
-    }
     if name != stem {
         report.at_span(
             name.span(),

@@ -74,24 +74,6 @@ pub(crate) async fn login() {}
 }
 
 #[test]
-fn a_handler_in_a_mod_file_fails() {
-    let source = "\
-pub(super) async fn account() {}
-
-async fn rejected() {}
-";
-    let found = with_source(
-        Path::new("api/src/router/account/mod.rs"),
-        source,
-        &srcs(),
-        check,
-    );
-    assert_eq!(found.len(), 1);
-    assert_eq!(found[0].problem, "The handler `account` is in `mod.rs`.");
-    assert_eq!(found[0].fix, "Move the handler to its own file.");
-}
-
-#[test]
 fn a_file_outside_a_router_folder_passes() {
     let source = "pub(crate) async fn find() {}\n";
     for path in ["api/src/db/account.rs", "api/src/tests/router/login.rs"] {

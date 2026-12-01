@@ -77,7 +77,7 @@ impl Imports<'_, '_> {
 
 fn through_node_modules(specifier: &str) -> bool {
     let parts: Vec<&str> = specifier.split('/').collect();
-    parts
-        .windows(2)
-        .any(|pair| pair[0] == "node_modules" && !pair[1].is_empty())
+    parts.windows(2).any(
+        |pair| matches!(pair, [first, second] if *first == "node_modules" && !second.is_empty()),
+    )
 }

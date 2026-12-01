@@ -3,7 +3,7 @@
 // Why a lint rule: Tests live in the `tests` folder. `mod tests` in `lib.rs` or `main.rs` stays.
 
 use proc_macro2::{TokenStream, TokenTree};
-use syn::spanned::Spanned;
+use syn::spanned::Spanned as _;
 use syn::{Attribute, ImplItem, Item, Meta, TraitItem};
 
 use crate::file::place::Place;

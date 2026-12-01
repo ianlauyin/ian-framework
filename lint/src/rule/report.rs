@@ -12,7 +12,7 @@ pub(crate) struct RuleReport<'a> {
 }
 
 impl<'a> RuleReport<'a> {
-    pub(crate) fn new(path: &'a Path, source: &'a str, rule: &'static str) -> Self {
+    pub(crate) const fn new(path: &'a Path, source: &'a str, rule: &'static str) -> Self {
         Self {
             path,
             source,

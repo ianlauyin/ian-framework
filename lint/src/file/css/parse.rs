@@ -25,7 +25,7 @@ pub(crate) enum Kind {
 }
 
 impl Item {
-    pub(crate) fn is_comment(&self) -> bool {
+    pub(crate) const fn is_comment(&self) -> bool {
         matches!(self.kind, Kind::Comment)
     }
 }
@@ -51,7 +51,7 @@ pub fn parse(source: &str) -> Vec<Item> {
     items
 }
 
-pub(crate) fn is_css_whitespace(byte: u8) -> bool {
+pub(crate) const fn is_css_whitespace(byte: u8) -> bool {
     matches!(byte, b' ' | b'\t' | b'\n' | b'\r' | b'\x0c')
 }
 

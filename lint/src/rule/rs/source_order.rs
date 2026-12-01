@@ -4,7 +4,7 @@
 
 use std::collections::BTreeSet;
 
-use syn::spanned::Spanned;
+use syn::spanned::Spanned as _;
 use syn::{Item, Visibility};
 
 use crate::file::rs::item::{type_name, vis_of};
@@ -113,7 +113,7 @@ fn private_type_names(items: &[Item]) -> BTreeSet<String> {
         .iter()
         .filter_map(|item| {
             let (name, vis) = type_item(item)?;
-            if is_private(vis) { Some(name) } else { None }
+            is_private(vis).then_some(name)
         })
         .collect()
 }
@@ -127,10 +127,10 @@ fn type_item(item: &Item) -> Option<(String, &Visibility)> {
     }
 }
 
-fn is_public(vis: &Visibility) -> bool {
+const fn is_public(vis: &Visibility) -> bool {
     matches!(vis, Visibility::Public(_))
 }
 
-fn is_private(vis: &Visibility) -> bool {
+const fn is_private(vis: &Visibility) -> bool {
     matches!(vis, Visibility::Inherited)
 }

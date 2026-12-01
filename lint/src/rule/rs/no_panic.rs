@@ -3,7 +3,7 @@
 // Why a lint rule: A panic in request-time code stops the server.
 
 use syn::visit::Visit;
-use syn::{ExprMethodCall, ImplItemConst, ItemConst, Macro};
+use syn::{ExprMethodCall, ImplItemConst, ItemConst, Macro, visit};
 
 use crate::file::place::Place;
 use crate::file::rs::macro_body::stmts;
@@ -60,7 +60,7 @@ impl Visit<'_> for Pass<'_, '_> {
                 "Return an error.",
             );
         }
-        syn::visit::visit_expr_method_call(self, call);
+        visit::visit_expr_method_call(self, call);
     }
 
     fn visit_macro(&mut self, mac: &Macro) {
@@ -73,7 +73,7 @@ impl Visit<'_> for Pass<'_, '_> {
                 "Return an error.",
             );
         }
-        syn::visit::visit_macro(self, mac);
+        visit::visit_macro(self, mac);
         for stmt in &stmts(mac) {
             self.visit_stmt(stmt);
         }

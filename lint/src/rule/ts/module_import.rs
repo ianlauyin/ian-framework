@@ -95,7 +95,7 @@ impl Imports<'_, '_> {
         } else {
             text.split('/').collect()
         };
-        let [FOLDER, rest @ ..] = &target[..] else {
+        let [FOLDER, rest @ ..] = &*target else {
             return;
         };
         if self.own.is_some() && rest.first().copied() == self.own {

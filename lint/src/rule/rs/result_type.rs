@@ -2,7 +2,7 @@
 // Return `Result<T, Exception>`.
 // Why a lint rule: A failure is an `Exception`. A trait impl keeps the trait's error type.
 
-use syn::spanned::Spanned;
+use syn::spanned::Spanned as _;
 use syn::{GenericArgument, ImplItem, Item, PathArguments, PathSegment, ReturnType, Type};
 
 use crate::file::place::Place;

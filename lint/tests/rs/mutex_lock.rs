@@ -77,6 +77,10 @@ fn sample(lock: Lock) {
 }
 
 #[test]
+#[expect(
+    clippy::literal_string_with_formatting_args,
+    reason = "the source of the checked file"
+)]
 fn lock_unwrap_in_a_macro_call_fails() {
     let source = "\
 fn sample(lock: Lock) {

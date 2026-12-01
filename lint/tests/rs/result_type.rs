@@ -1,4 +1,4 @@
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use crate::source::with_source;
 use ian_lint::rule::rs::result_type::check;
@@ -38,7 +38,7 @@ fn read() -> Result<String, std::io::Error> {
     Ok(String::new())
 }
 ";
-    let srcs = [std::path::PathBuf::from("api/src")];
+    let srcs = [PathBuf::from("api/src")];
     assert!(with_source(Path::new("api/src/tests/tube.rs"), source, &srcs, check).is_empty());
 }
 

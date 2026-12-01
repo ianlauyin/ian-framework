@@ -20,7 +20,7 @@ impl<'a> Map<'a> {
             .copied()
             .unwrap_or(self.source.len());
         let mut index = start;
-        let mut column = 1u32;
+        let mut column = 1_u32;
         while index < self.source.len() && column < loc.column {
             let byte = self.source.as_bytes()[index];
             if matches!(byte, b'\n' | b'\r' | b'\x0c') {

@@ -1,9 +1,9 @@
 use std::env;
-use std::io::{IsTerminal as _, stderr, stdout};
+use std::io::{IsTerminal as _, Write as _, stderr, stdout};
 use std::process::ExitCode;
 
 use ian_lint::args::{Command, USAGE};
-use ian_lint::{Diagnostic, Failure, Report};
+use ian_lint::{Diagnostic, Failure, Report, args};
 
 const RED: &str = "38;2;220;107;106";
 const YELLOW: &str = "38;2;255;215;1";
@@ -12,11 +12,13 @@ const CYAN: &str = "36";
 const DIM: &str = "2";
 
 fn main() -> ExitCode {
-    let out_color = use_color(stdout().is_terminal());
-    let err_color = use_color(stderr().is_terminal());
-    let report = match ian_lint::args::parse(env::args_os().skip(1)) {
+    let mut out = stdout().lock();
+    let mut err = stderr().lock();
+    let out_color = use_color(out.is_terminal());
+    let err_color = use_color(err.is_terminal());
+    let report = match args::parse(env::args_os().skip(1)) {
         Ok(Command::Help) => {
-            println!("{USAGE}");
+            let _ = writeln!(out, "{USAGE}");
             return ExitCode::SUCCESS;
         }
         Ok(Command::Check { root, side }) => ian_lint::check(&root, side),
@@ -26,7 +28,7 @@ fn main() -> ExitCode {
         },
     };
     for diagnostic in &report.diagnostics {
-        println!("{}", render(diagnostic, out_color));
+        let _ = writeln!(out, "{}", render(diagnostic, out_color));
     }
     for failure in &report.failures {
         let title = paint(
@@ -34,7 +36,8 @@ fn main() -> ExitCode {
             YELLOW,
             err_color,
         );
-        eprintln!(
+        let _ = writeln!(
+            err,
             "{title} {}\n{}",
             paint("Its output:", DIM, err_color),
             failure.output
@@ -43,7 +46,8 @@ fn main() -> ExitCode {
 
     let has_errors = !report.diagnostics.is_empty();
     if has_errors {
-        eprintln!(
+        let _ = writeln!(
+            err,
             "{}",
             paint(
                 "lint failed. Correct each error, then run the command again.",
@@ -57,7 +61,7 @@ fn main() -> ExitCode {
     } else if has_errors {
         ExitCode::FAILURE
     } else {
-        println!("{}", paint("lint okay", GREEN, out_color));
+        let _ = writeln!(out, "{}", paint("lint okay", GREEN, out_color));
         ExitCode::SUCCESS
     }
 }

@@ -3,7 +3,7 @@
 // Why a lint rule: The app reads its settings only through the framework.
 
 use syn::visit::Visit;
-use syn::{Ident, Macro, Path as SynPath, UseTree};
+use syn::{Ident, Macro, Path as SynPath, UseTree, visit};
 
 use crate::file::place::Place;
 use crate::file::rs::macro_body::stmts;
@@ -39,7 +39,7 @@ impl Visit<'_> for Pass<'_, '_> {
     fn visit_path(&mut self, path: &SynPath) {
         let idents: Vec<_> = path.segments.iter().map(|segment| &segment.ident).collect();
         report_path(&idents, self.report);
-        syn::visit::visit_path(self, path);
+        visit::visit_path(self, path);
     }
 
     fn visit_use_tree(&mut self, tree: &UseTree) {
@@ -47,7 +47,7 @@ impl Visit<'_> for Pass<'_, '_> {
     }
 
     fn visit_macro(&mut self, mac: &Macro) {
-        syn::visit::visit_macro(self, mac);
+        visit::visit_macro(self, mac);
         for stmt in &stmts(mac) {
             self.visit_stmt(stmt);
         }

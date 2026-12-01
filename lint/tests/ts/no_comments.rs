@@ -2,7 +2,9 @@ use std::path::Path;
 use std::{env, process};
 
 use crate::source::with_source;
+use ian_lint::config::Ruleset;
 use ian_lint::rule::diagnostic::Diagnostic;
+use ian_lint::rule::run;
 use ian_lint::rule::ts::no_comments::check;
 
 fn diagnostics(name: &str, source: &str) -> Vec<Diagnostic> {
@@ -75,5 +77,5 @@ fn a_file_extension_oxc_does_not_accept_has_no_diagnostic() {
 #[test]
 fn a_file_that_cannot_be_read_is_a_failure() {
     let path = env::temp_dir().join(format!("ian-lint-no-comments-ts-missing-{}", process::id()));
-    assert!(ian_lint::rule::run::check(&path, &[], ian_lint::config::Ruleset::Framework).is_err());
+    run::check(&path, &[], Ruleset::Framework).unwrap_err();
 }

@@ -3,7 +3,7 @@
 // Why a lint rule: A `crate::` path in a test stays valid when the test file moves.
 
 use syn::visit::Visit;
-use syn::{Macro, Path as SynPath, UseTree, VisRestricted};
+use syn::{Macro, Path as SynPath, UseTree, VisRestricted, visit};
 
 use crate::file::place::Place;
 use crate::file::rs::macro_body::stmts;
@@ -42,7 +42,7 @@ impl Visit<'_> for Pass<'_, '_> {
         {
             report_super(self.report, first.ident.span());
         }
-        syn::visit::visit_path(self, path);
+        visit::visit_path(self, path);
     }
 
     fn visit_use_tree(&mut self, tree: &UseTree) {
@@ -52,7 +52,7 @@ impl Visit<'_> for Pass<'_, '_> {
     fn visit_vis_restricted(&mut self, _vis: &VisRestricted) {}
 
     fn visit_macro(&mut self, mac: &Macro) {
-        syn::visit::visit_macro(self, mac);
+        visit::visit_macro(self, mac);
         for stmt in &stmts(mac) {
             self.visit_stmt(stmt);
         }

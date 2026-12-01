@@ -58,7 +58,7 @@ fn sample(env: u8) -> u8 {
 fn env_and_secret_outside_config_rs_fail() {
     for path in [
         "api/src/app.rs",
-        "api/src/config/mod.rs",
+        "api/src/config/env.rs",
         "api/src/db/config.rs",
         "api/src/db/log_config.rs",
     ] {

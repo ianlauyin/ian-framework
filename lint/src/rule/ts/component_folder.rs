@@ -13,9 +13,9 @@
 // Why a lint rule: The folder name gives the component name, and each component has the same name for its props type. An exported props type before the component lets a caller read the props first and import them.
 
 use oxc_ast::ast::{
-    BindingPattern, Declaration, Expression, FormalParameters, Statement, TSType, TSTypeName,
+    BindingPattern, Declaration, Expression, FormalParameter, Statement, TSType, TSTypeName,
 };
-use oxc_span::GetSpan;
+use oxc_span::GetSpan as _;
 
 use crate::file::place::Place;
 use crate::file::ts::source::TsFile;
@@ -49,7 +49,7 @@ pub fn check(file: &TsFile) -> Vec<Diagnostic> {
         return report.finish();
     };
     let Some(annotation) = params
-        .and_then(|params| params.items.first())
+        .first()
         .and_then(|first| first.type_annotation.as_ref())
     else {
         return report.finish();
@@ -140,7 +140,7 @@ fn props_declaration(statement: &Statement<'_>) -> Option<PropsDeclaration> {
 fn component<'a, 'ast>(
     statement: &'a Statement<'ast>,
     name: &str,
-) -> Option<Option<&'a FormalParameters<'ast>>> {
+) -> Option<&'a [FormalParameter<'ast>]> {
     let Statement::ExportDeclaration(export) = statement else {
         return None;
     };
@@ -149,7 +149,7 @@ fn component<'a, 'ast>(
             .id
             .as_ref()
             .is_some_and(|id| id.name.as_str() == name)
-            .then_some(Some(&*function.params)),
+            .then_some(function.params.items.as_slice()),
         Declaration::VariableDeclaration(variable) => variable
             .declarations
             .iter()
@@ -157,9 +157,9 @@ fn component<'a, 'ast>(
                 matches!(&declarator.id, BindingPattern::BindingIdentifier(id) if id.name.as_str() == name)
             })
             .map(|declarator| match &declarator.init {
-                Some(Expression::ArrowFunctionExpression(arrow)) => Some(&*arrow.params),
-                Some(Expression::FunctionExpression(function)) => Some(&*function.params),
-                _ => None,
+                Some(Expression::ArrowFunctionExpression(arrow)) => arrow.params.items.as_slice(),
+                Some(Expression::FunctionExpression(function)) => function.params.items.as_slice(),
+                _ => &[],
             }),
         _ => None,
     }

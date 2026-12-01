@@ -5,7 +5,7 @@
 use proc_macro2::Span;
 use syn::punctuated::Punctuated;
 use syn::visit::Visit;
-use syn::{Attribute, Macro, Path as SynPath, Token, UseTree};
+use syn::{Attribute, Macro, Path as SynPath, Token, UseTree, visit};
 
 use crate::file::place::Place;
 use crate::file::rs::macro_body::stmts;
@@ -43,7 +43,7 @@ impl Visit<'_> for Pass<'_, '_> {
         if path.segments.len() > 1 && path.segments[0].ident == "sqlx" {
             report_sqlx(self.report, path.segments[0].ident.span());
         }
-        syn::visit::visit_path(self, path);
+        visit::visit_path(self, path);
     }
 
     fn visit_use_tree(&mut self, tree: &UseTree) {
@@ -57,11 +57,11 @@ impl Visit<'_> for Pass<'_, '_> {
                 self.visit_path(path);
             }
         }
-        syn::visit::visit_attribute(self, attr);
+        visit::visit_attribute(self, attr);
     }
 
     fn visit_macro(&mut self, mac: &Macro) {
-        syn::visit::visit_macro(self, mac);
+        visit::visit_macro(self, mac);
         for stmt in &stmts(mac) {
             self.visit_stmt(stmt);
         }

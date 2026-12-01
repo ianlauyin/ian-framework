@@ -2,8 +2,10 @@ use std::path::Path;
 use std::{env, process};
 
 use crate::source::with_source;
+use ian_lint::config::Ruleset;
 use ian_lint::rule::diagnostic::Diagnostic;
 use ian_lint::rule::rs::no_comments::check;
+use ian_lint::rule::rs::run;
 
 fn lint(source: &str) -> Vec<Diagnostic> {
     with_source(Path::new("src/lib.rs"), source, &[], check)
@@ -100,7 +102,5 @@ fn a_comment_in_a_file_that_is_not_valid_rust_fails() {
 #[test]
 fn a_file_that_cannot_be_read_is_a_failure() {
     let path = env::temp_dir().join(format!("ian-lint-no-comments-missing-{}", process::id()));
-    assert!(
-        ian_lint::rule::rs::run::check(&path, &[], ian_lint::config::Ruleset::Framework).is_err()
-    );
+    run::check(&path, &[], Ruleset::Framework).unwrap_err();
 }

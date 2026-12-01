@@ -5,7 +5,7 @@
 use oxc_ast::ast::{Argument, CallExpression, Class, Expression, MethodDefinition};
 use oxc_ast_visit::Visit;
 use oxc_ast_visit::walk::{walk_call_expression, walk_class, walk_method_definition};
-use oxc_span::GetSpan;
+use oxc_span::GetSpan as _;
 
 use crate::file::ts::source::TsFile;
 use crate::rule::diagnostic::Diagnostic;

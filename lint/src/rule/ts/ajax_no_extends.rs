@@ -23,7 +23,7 @@ pub fn check(file: &TsFile) -> Vec<Diagnostic> {
         return Vec::new();
     };
     let place = Place::new(file.path, file.srcs);
-    if !matches!(&place.parts()[..], ["util", "ajax", _, ..]) {
+    if !matches!(&*place.parts(), ["util", "ajax", _, ..]) {
         return Vec::new();
     }
     let mut report = RuleReport::new(file.path, file.source, RULE);
@@ -42,7 +42,7 @@ impl<'ast> Visit<'ast> for Declarations<'_, '_> {
     fn visit_class(&mut self, it: &Class<'ast>) {
         if it.heritage.is_some() {
             self.report
-                .at_offset(it.span.start, "A class uses `extends`.".to_string(), FIX);
+                .at_offset(it.span.start, "A class uses `extends`.".to_owned(), FIX);
         }
         walk_class(self, it);
     }

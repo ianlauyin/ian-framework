@@ -22,8 +22,7 @@ impl Place {
                 Some((src.components().count(), rel.to_path_buf()))
             })
             .max_by_key(|(depth, _)| *depth)
-            .map(|(_, rel)| rel)
-            .unwrap_or_else(|| path);
+            .map_or_else(|| path, |(_, rel)| rel);
         Self { rel }
     }
 
