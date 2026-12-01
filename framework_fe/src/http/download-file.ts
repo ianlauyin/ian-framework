@@ -11,7 +11,9 @@ export async function downloadFile(url: string, name: string): Promise<void> {
     } catch (error) {
         throw networkError(error, url);
     }
-    if (!response.ok) throw responseError(response.status, await body.text(), url);
+    if (!response.ok) {
+        throw responseError(response.status, await body.text(), url);
+    }
 
     const href = URL.createObjectURL(body);
     const link = document.createElement("a");

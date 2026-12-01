@@ -1,57 +1,65 @@
 const VERSION_URL = "/version";
 
+let currentVersion: string | null = null;
+let isInitialized = false;
+let onUpdated: (() => void) | undefined;
+
 export interface VersionCheckerOptions {
     onUpdated: () => void;
     checkInterval?: number;
 }
 
-export class VersionChecker {
-    private static currentVersion: string | null = null;
-    private static initialized = false;
-    private static onUpdated: (() => void) | undefined;
+export const VersionChecker = {
+    init(options: VersionCheckerOptions): void {
+        if (isInitialized) {
+            throw new Error("VersionChecker.init() is called twice");
+        }
+        isInitialized = true;
+        onUpdated = options.onUpdated;
 
-    public static init(options: VersionCheckerOptions): void {
-        if (VersionChecker.initialized) throw new Error("VersionChecker.init() is called twice");
-        VersionChecker.initialized = true;
-        VersionChecker.onUpdated = options.onUpdated;
-
-        VersionChecker.check();
+        check();
         document.addEventListener("visibilitychange", () => {
             if (document.visibilityState === "visible") {
-                VersionChecker.check();
+                check();
             }
         });
         if (options.checkInterval !== undefined) {
-            setInterval(() => VersionChecker.check(), options.checkInterval);
+            setInterval(() => check(), options.checkInterval);
         }
+    },
+
+    async reload(): Promise<void> {
+        await fetch(window.location.href, {cache: "reload"}).catch(() => undefined);
+        window.location.reload();
+    },
+};
+
+function check(): Promise<void> {
+    return readVersion()
+        .then(applyVersion)
+        .catch(() => undefined);
+}
+
+async function readVersion(): Promise<string | null> {
+    const response = await fetch(VERSION_URL, {
+        method: "GET",
+        credentials: "same-origin",
+        cache: "no-store",
+    });
+    if (!response.ok) {
+        return null;
     }
+    const body: {version?: unknown} | null = await response.json();
+    return typeof body?.version === "string" ? body.version : null;
+}
 
-    public static async reload(): Promise<void> {
-        await fetch(location.href, {cache: "reload"}).catch(() => undefined);
-        location.reload();
+function applyVersion(version: string | null): void {
+    if (version === null || version === currentVersion) {
+        return;
     }
-
-    private static async check(): Promise<void> {
-        try {
-            const response = await fetch(VERSION_URL, {
-                method: "GET",
-                credentials: "same-origin",
-                cache: "no-store",
-            });
-            if (!response.ok) return;
-
-            const body: {version?: unknown} | null = await response.json();
-            const version = body?.version;
-            if (typeof version !== "string") return;
-            if (VersionChecker.currentVersion === null) {
-                VersionChecker.currentVersion = version;
-                return;
-            }
-            if (version === VersionChecker.currentVersion) return;
-
-            VersionChecker.onUpdated?.();
-        } catch {
-            return;
-        }
+    if (currentVersion === null) {
+        currentVersion = version;
+        return;
     }
+    onUpdated?.();
 }

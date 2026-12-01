@@ -1,34 +1,33 @@
-import {afterEach, describe, expect, it} from "vitest";
 import {createRouter, type RouteSectionProps, useNavigate} from "@solidjs/router";
-import {render} from "@solidjs/web";
+import {type JSX, render} from "@solidjs/web";
 import {flush} from "solid-js";
-
-import {async, AsyncContent} from "../../src/solid/async";
+import {describe, expect, it, onTestFinished} from "vitest";
+import {AsyncContent, async} from "../../src/solid/async";
 
 let dispose: (() => void) | undefined;
 let navigate: ((path: string) => void) | undefined;
 
-function Home() {
+function Home(): JSX.Element {
     return <p>home page</p>;
 }
 
-function Account() {
+function Account(): JSX.Element {
     return <p>account page</p>;
 }
 
-function AccountCenter(props: {id: string}) {
+function AccountCenter(props: {id: string}): JSX.Element {
     return <p>center {props.id}</p>;
 }
 
-function defer<T>() {
-    let resolve: (value: T) => void = () => {};
+function defer<T>(): {promise: Promise<T>; resolve: (value: T) => void} {
+    let resolve: (value: T) => void = () => undefined;
     const promise = new Promise<T>(done => {
         resolve = done;
     });
     return {promise, resolve};
 }
 
-function Layout(props: RouteSectionProps) {
+function Layout(props: RouteSectionProps): JSX.Element {
     navigate = useNavigate();
     return (
         <div>
@@ -66,20 +65,25 @@ function chrome(root: HTMLElement): HTMLElement | undefined {
     return [...root.querySelectorAll("p")].find(element => element.textContent === "chrome");
 }
 
-async function settle() {
-    await new Promise(resolve => setTimeout(resolve, 20));
+async function settle(): Promise<void> {
+    await new Promise(resolve => {
+        setTimeout(resolve, 20);
+    });
     flush();
 }
 
-afterEach(() => {
-    dispose?.();
-    dispose = undefined;
-    navigate = undefined;
-    window.history.pushState({}, "", "/");
-});
+function setup(): void {
+    onTestFinished(() => {
+        dispose?.();
+        dispose = undefined;
+        navigate = undefined;
+        window.history.pushState({}, "", "/");
+    });
+}
 
-describe("async", () => {
+describe(async, () => {
     it("shows the loading overlay for the outlet and keeps the chrome until the named page loads", async () => {
+        setup();
         const home = defer<typeof Home>();
         const root = mount(
             "/",
@@ -101,6 +105,7 @@ describe("async", () => {
     });
 
     it("keeps the current page, dims the outlet, and shows the loading overlay on a later navigation", async () => {
+        setup();
         const home = defer<typeof Home>();
         const account = defer<typeof Account>();
         const root = mount(
@@ -122,7 +127,8 @@ describe("async", () => {
         expect(root.textContent).not.toContain("account page");
         expect(faded?.textContent).toContain("home page");
         expect(faded?.style.pointerEvents).toBe("none");
-        expect(faded?.contains(chrome(root)!)).toBe(false);
+        const chromeNode = chrome(root);
+        expect(chromeNode !== undefined && faded?.contains(chromeNode)).toBe(false);
         expect(faded?.parentElement?.getAttribute("aria-busy")).toBe("true");
 
         account.resolve(Account);
@@ -137,6 +143,7 @@ describe("async", () => {
     });
 
     it("shows a ready outlet and keeps the chrome", async () => {
+        setup();
         const root = mount(
             "/account",
             () => Promise.resolve(Home),
@@ -150,6 +157,7 @@ describe("async", () => {
     });
 
     it("renders a named page that receives props", async () => {
+        setup();
         const Center = async(() => Promise.resolve(AccountCenter));
         window.history.pushState({}, "", "/");
         const Router = createRouter({

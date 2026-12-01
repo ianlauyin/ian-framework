@@ -5,8 +5,8 @@ export interface ErrorBody {
 }
 
 export class ApiError extends Error {
-    public readonly code: number;
-    public readonly requestURL: string;
+    readonly code: number;
+    readonly requestURL: string;
 
     constructor(code: number, errorBody: ErrorBody | null, requestURL = "") {
         super(typeof errorBody?.message === "string" ? errorBody.message : "Unknown error");
@@ -16,7 +16,7 @@ export class ApiError extends Error {
 }
 
 export class NetworkConnectionException extends Error {
-    public readonly requestURL: string;
+    readonly requestURL: string;
 
     constructor(message: string, requestURL: string) {
         super(message);
@@ -29,7 +29,9 @@ export function networkError(error: unknown, requestURL: string): NetworkConnect
 }
 
 export function responseError(status: number, body: string, requestURL: string): ApiError | NetworkConnectionException {
-    if (NETWORK_ERROR_STATUS_CODES.includes(status)) return new NetworkConnectionException(`HTTP ${status}`, requestURL);
+    if (NETWORK_ERROR_STATUS_CODES.includes(status)) {
+        return new NetworkConnectionException(`HTTP ${status}`, requestURL);
+    }
     return new ApiError(status, parseErrorBody(body), requestURL);
 }
 

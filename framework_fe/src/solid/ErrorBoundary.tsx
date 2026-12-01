@@ -1,7 +1,6 @@
+import {type Accessor, type Component, Errored} from "solid-js";
+import {Logger} from "../logger/logger";
 import type {JSX} from "@solidjs/web";
-import {Errored, type Component} from "solid-js";
-
-import {Logger} from "../logger";
 
 export interface ErrorBoundaryProps {
     children: JSX.Element;
@@ -11,7 +10,7 @@ export interface ErrorBoundaryProps {
 export function ErrorBoundary(props: ErrorBoundaryProps): JSX.Element {
     return (
         <Errored
-            fallback={(error, reset) => {
+            fallback={(error: Accessor<unknown>, reset: () => void): JSX.Element => {
                 const caught = error();
                 const logged = caught instanceof Error ? caught : new Error(String(caught));
                 Logger.error("ERROR-BOUNDARY/caughtError", logged);

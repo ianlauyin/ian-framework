@@ -1,5 +1,4 @@
 import {describe, expect, it} from "vitest";
-
 import {createLocale, type Locales} from "../../src/solid/locale";
 
 interface TestDictionary {
@@ -12,7 +11,7 @@ const locales: Locales<"en" | "zh-Hant", TestDictionary> = {
     "zh-Hant": {action: {save: "儲存", cancel: "取消"}, state: {loading: "載入中"}},
 };
 
-describe("createLocale", () => {
+describe(createLocale, () => {
     it("starts with the initial locale", () => {
         const state = createLocale(locales, "en");
         expect(state.locale()).toBe("en");

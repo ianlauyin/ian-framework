@@ -19,7 +19,9 @@ export function watchWindowError(report: (action: string, error: Error) => void)
 }
 
 function domSourceMessage(target: EventTarget | null): string | null {
-    if (typeof Element === "undefined" || !(target instanceof Element)) return null;
+    if (typeof Element === "undefined" || !(target instanceof Element)) {
+        return null;
+    }
     const source = target.getAttribute("src") ?? target.getAttribute("href") ?? "";
     return `DOM source error: <${target.tagName.toLowerCase()}> ${source}`.trim();
 }

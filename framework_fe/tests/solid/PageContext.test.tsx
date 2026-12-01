@@ -1,30 +1,30 @@
-import {afterEach, describe, expect, expectTypeOf, it, vi} from "vitest";
-import {render} from "@solidjs/web";
+import {type JSX, render} from "@solidjs/web";
 import {flush} from "solid-js";
-import {Logger} from "../../src/logger";
-import {PageContext, type PageAction, type PageData, registerPage} from "../../src/solid/PageContext";
+import {describe, expect, expectTypeOf, it, onTestFinished, vi} from "vitest";
+import {Logger} from "../../src/logger/logger";
+import {type PageAction, PageContext, type PageData, registerPage} from "../../src/solid/PageContext";
 
 class TestPage extends PageContext<{name: string}> {
     constructor(name: string) {
         super({name});
     }
 
-    get name() {
+    get name(): string {
         return this.state.name;
     }
 
-    label() {
+    label(): string {
         return `name ${this.state.name}`;
     }
 
-    rename(name: string) {
+    rename(name: string): void {
         this.setState(state => {
             state.name = name;
         });
     }
 }
 
-function Name(props: {page: TestPage}) {
+function Name(props: {page: TestPage}): JSX.Element {
     const page = props.page.action;
     return <p>{page.label()}</p>;
 }
@@ -38,20 +38,23 @@ class LifecyclePage extends PageContext<{events: string[]}> {
         this.tickInterval = tickInterval;
     }
 
-    protected override async onEnter() {
+    protected override onEnter(): Promise<void> {
         this.events.push("enter");
+        return Promise.resolve();
     }
 
-    protected override async onTick() {
+    protected override onTick(): Promise<void> {
         this.events.push("tick");
+        return Promise.resolve();
     }
 
-    protected override async onLeave() {
+    protected override onLeave(): Promise<void> {
         this.events.push("leave");
+        return Promise.resolve();
     }
 }
 
-class DefaultTickPage extends PageContext<{}> {
+class DefaultTickPage extends PageContext<object> {
     protected readonly name = "default";
     ticks = 0;
 
@@ -59,22 +62,23 @@ class DefaultTickPage extends PageContext<{}> {
         super({});
     }
 
-    protected override async onTick() {
+    protected override onTick(): Promise<void> {
         this.ticks++;
-        throw new Error("tick failed");
+        return Promise.reject(new Error("tick failed"));
     }
 }
 
 let dispose: (() => void) | undefined;
 
-afterEach(() => {
-    dispose?.();
-    dispose = undefined;
-    vi.useRealTimers();
-    vi.restoreAllMocks();
-});
+function setup(): void {
+    onTestFinished(() => {
+        dispose?.();
+        dispose = undefined;
+        vi.useRealTimers();
+    });
+}
 
-class LoadingPage extends PageContext<{}> {
+class LoadingPage extends PageContext<object> {
     protected readonly name = "loading";
     seen: boolean[] = [];
 
@@ -82,27 +86,28 @@ class LoadingPage extends PageContext<{}> {
         super({});
     }
 
-    load(fail: boolean) {
-        return this.withLoading(async () => {
+    load(isFail: boolean): Promise<number> {
+        return this.withLoading(() => {
             flush();
             this.seen.push(this.loading);
-            if (fail) throw new Error("load failed");
-            return 1;
+            return isFail ? Promise.reject(new Error("load failed")) : Promise.resolve(1);
         });
     }
 }
 
-describe("PageContext", () => {
+describe(PageContext, () => {
     it("sets loading while the work runs and clears it after", async () => {
+        setup();
         const page = new LoadingPage();
         await expect(page.load(false)).resolves.toBe(1);
         await expect(page.load(true)).rejects.toThrow("load failed");
         flush();
-        expect(page.seen).toEqual([true, true]);
+        expect(page.seen).toStrictEqual([true, true]);
         expect(page.loading).toBe(false);
     });
 
     it("gives the page to the children and shows a write", () => {
+        setup();
         const page = new TestPage("first");
         const root = document.createElement("div");
         dispose = render(() => page.provide(() => <Name page={page} />), root);
@@ -114,6 +119,7 @@ describe("PageContext", () => {
     });
 
     it("gives the outer page in a nested page", () => {
+        setup();
         const outer = new TestPage("outer");
         const inner = new TestPage("inner");
         const root = document.createElement("div");
@@ -134,6 +140,7 @@ describe("PageContext", () => {
     });
 
     it("throws when the reader is not in the page", () => {
+        setup();
         const page = new TestPage("first");
         const other = new TestPage("other");
         const root = document.createElement("div");
@@ -143,8 +150,9 @@ describe("PageContext", () => {
     });
 
     it("gives the page through registerPage", () => {
+        setup();
         const page = registerPage(new TestPage("first"));
-        function RegisteredName() {
+        function RegisteredName(): JSX.Element {
             const action = page.action;
             return (
                 <p>
@@ -160,43 +168,48 @@ describe("PageContext", () => {
     });
 
     it("gives data outside the page", () => {
+        setup();
         const page = registerPage(new TestPage("first"));
         expect(page.data.name).toBe("first");
     });
 
     it("puts each method in action and each getter in data", () => {
+        setup();
         expectTypeOf<PageAction<TestPage>>().toEqualTypeOf<{label: () => string; rename: (name: string) => void}>();
         expectTypeOf<PageData<TestPage>>().toEqualTypeOf<{name: string}>();
     });
 
     it("calls onTick each tickInterval", () => {
+        setup();
         vi.useFakeTimers();
         const page = new LifecyclePage(500);
         const root = document.createElement("div");
         dispose = render(() => page.provide(() => <p />), root);
         flush();
         vi.advanceTimersByTime(1000);
-        expect(page.events).toEqual(["enter", "tick", "tick"]);
+        expect(page.events).toStrictEqual(["enter", "tick", "tick"]);
     });
 
     it("calls onEnter, onTick each second, and onLeave", () => {
+        setup();
         vi.useFakeTimers();
         const page = new LifecyclePage();
         const root = document.createElement("div");
         dispose = render(() => page.provide(() => <p />), root);
         flush();
-        expect(page.events).toEqual(["enter"]);
+        expect(page.events).toStrictEqual(["enter"]);
 
         vi.advanceTimersByTime(2000);
-        expect(page.events).toEqual(["enter", "tick", "tick"]);
+        expect(page.events).toStrictEqual(["enter", "tick", "tick"]);
 
         dispose();
         dispose = undefined;
         vi.advanceTimersByTime(1000);
-        expect(page.events).toEqual(["enter", "tick", "tick", "leave"]);
+        expect(page.events).toStrictEqual(["enter", "tick", "tick", "leave"]);
     });
 
     it("logs each hook with the page name", () => {
+        setup();
         vi.useFakeTimers();
         const capture = vi.spyOn(Logger, "capture");
         const page = new LifecyclePage();
@@ -207,10 +220,11 @@ describe("PageContext", () => {
         dispose();
         dispose = undefined;
 
-        expect(capture.mock.calls.map(call => call[0])).toEqual(["lifecycle.onEnter", "lifecycle.onTick", "lifecycle.onLeave"]);
+        expect(capture.mock.calls.map(call => call[0])).toStrictEqual(["lifecycle.onEnter", "lifecycle.onTick", "lifecycle.onLeave"]);
     });
 
     it("calls onTick each minute by default and catches a hook error after the log", async () => {
+        setup();
         vi.useFakeTimers();
         const page = new DefaultTickPage();
         const root = document.createElement("div");
@@ -223,6 +237,8 @@ describe("PageContext", () => {
         expect(page.ticks).toBe(1);
 
         vi.useRealTimers();
-        await new Promise(resolve => setTimeout(resolve, 0));
+        await new Promise(resolve => {
+            setTimeout(resolve, 0);
+        });
     });
 });

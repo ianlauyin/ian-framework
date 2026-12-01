@@ -1,4 +1,4 @@
-import {afterEach, beforeEach, describe, expect, it, vi} from "vitest";
+import {describe, expect, it, onTestFinished, vi} from "vitest";
 
 interface FakeDocument {
     visibilityState: DocumentVisibilityState;
@@ -15,41 +15,44 @@ function respondWith(version: string): void {
 
 function showPage(): void {
     fakeDocument.visibilityState = "visible";
-    fakeDocument.listeners.forEach(listener => {
+    for (const listener of fakeDocument.listeners) {
         listener();
-    });
+    }
 }
 
 async function flush(): Promise<void> {
-    await new Promise(resolve => setTimeout(resolve, 0));
+    await new Promise(resolve => {
+        setTimeout(resolve, 0);
+    });
 }
 
-async function loadChecker() {
+async function loadChecker(): Promise<typeof import("../src/version").VersionChecker> {
     const {VersionChecker} = await import("../src/version");
     return VersionChecker;
 }
 
-beforeEach(() => {
+function setup(): void {
     vi.resetModules();
     fakeDocument = {
         visibilityState: "visible",
         listeners: [],
-        addEventListener(type, listener) {
-            if (type === "visibilitychange") fakeDocument.listeners.push(listener);
+        addEventListener(type: string, listener: () => void): void {
+            if (type === "visibilitychange") {
+                fakeDocument.listeners.push(listener);
+            }
         },
     };
     fetchMock = vi.fn();
     vi.stubGlobal("document", fakeDocument);
     vi.stubGlobal("fetch", fetchMock);
-});
-
-afterEach(() => {
-    vi.useRealTimers();
-    vi.unstubAllGlobals();
-});
+    onTestFinished(() => {
+        vi.useRealTimers();
+    });
+}
 
 describe("VersionChecker", () => {
     it("calls the handler when the version changes", async () => {
+        setup();
         const VersionChecker = await loadChecker();
         const handler = vi.fn();
 
@@ -74,6 +77,7 @@ describe("VersionChecker", () => {
     });
 
     it("calls the handler on each check that gets a new version", async () => {
+        setup();
         const VersionChecker = await loadChecker();
         const handler = vi.fn();
 
@@ -90,6 +94,7 @@ describe("VersionChecker", () => {
     });
 
     it("ignores a body that has no version text", async () => {
+        setup();
         const VersionChecker = await loadChecker();
         const handler = vi.fn();
 
@@ -113,6 +118,7 @@ describe("VersionChecker", () => {
     });
 
     it("throws when init is called twice", async () => {
+        setup();
         const VersionChecker = await loadChecker();
         respondWith("a");
         VersionChecker.init({onUpdated: vi.fn()});
@@ -121,6 +127,7 @@ describe("VersionChecker", () => {
     });
 
     it("checks only when the page becomes visible", async () => {
+        setup();
         const VersionChecker = await loadChecker();
         respondWith("a");
         VersionChecker.init({onUpdated: vi.fn()});
@@ -128,14 +135,15 @@ describe("VersionChecker", () => {
         expect(fetchMock).toHaveBeenCalledTimes(1);
 
         fakeDocument.visibilityState = "hidden";
-        fakeDocument.listeners.forEach(listener => {
+        for (const listener of fakeDocument.listeners) {
             listener();
-        });
+        }
         await flush();
         expect(fetchMock).toHaveBeenCalledTimes(1);
     });
 
     it("ignores failed checks", async () => {
+        setup();
         const VersionChecker = await loadChecker();
         const handler = vi.fn();
 
@@ -153,6 +161,7 @@ describe("VersionChecker", () => {
     });
 
     it("checks on the interval when the page is hidden", async () => {
+        setup();
         vi.useFakeTimers();
         const VersionChecker = await loadChecker();
         const handler = vi.fn();
@@ -174,6 +183,7 @@ describe("VersionChecker", () => {
     });
 
     it("does not check on a timer without an interval", async () => {
+        setup();
         vi.useFakeTimers();
         const VersionChecker = await loadChecker();
 
@@ -184,9 +194,10 @@ describe("VersionChecker", () => {
     });
 
     it("reload bypasses the cache before it reloads", async () => {
+        setup();
         const VersionChecker = await loadChecker();
         const reload = vi.fn();
-        vi.stubGlobal("location", {href: "/folder?x=1", reload});
+        vi.stubGlobal("window", {location: {href: "/folder?x=1", reload}});
 
         fetchMock.mockRejectedValueOnce(new Error("offline"));
         await VersionChecker.reload();

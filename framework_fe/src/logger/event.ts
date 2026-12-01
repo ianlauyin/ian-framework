@@ -34,12 +34,14 @@ export function toError(value: unknown): Error {
 
 export function errorWithoutStack(message: string): Error {
     const error = new Error(message);
-    delete error.stack;
+    error.stack = undefined;
     return error;
 }
 
 function errorMessage(mask: Mask, level: LogLevel, error: Error): string {
-    if (level === "error" && error.message.trim() === "") return UNKNOWN_ERROR;
+    if (level === "error" && error.message.trim() === "") {
+        return UNKNOWN_ERROR;
+    }
     return mask.text(error.message);
 }
 
@@ -48,9 +50,13 @@ function errorName(error: Error): string | null {
 }
 
 function stack(mask: Mask, error: Error): string | null {
-    if (error.stack === undefined) return null;
+    if (error.stack === undefined) {
+        return null;
+    }
     const header = `${error.name}: ${error.message}\n`;
     const frames = error.stack.startsWith(header) ? error.stack.slice(header.length) : error.stack;
-    if (frames.trim() === "") return null;
+    if (frames.trim() === "") {
+        return null;
+    }
     return mask.text(frames).slice(0, MAX_STACK_CHARS);
 }

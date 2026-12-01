@@ -1,6 +1,6 @@
-import {describe, expect, it} from "vitest";
 import {flush} from "solid-js";
-import {Module, PageContext, registerModule} from "../../src/index";
+import {describe, expect, it} from "vitest";
+import {Module, PageContext, registerModule} from "../../src";
 
 class CounterModule extends Module<{count: number}, "counter"> {
     readonly events: string[] = [];
@@ -9,69 +9,70 @@ class CounterModule extends Module<{count: number}, "counter"> {
         super({count: 0});
     }
 
-    add() {
+    add(): void {
         this.setState(state => {
             state.count += 1;
         });
     }
 
-    override async onInit() {
+    override onInit(): Promise<void> {
         this.events.push("init");
+        return Promise.resolve();
     }
 
-    readsItself() {
+    readsItself(): false {
         const modules = this.modules;
         const readsItself: "counter" extends keyof typeof modules ? true : false = false;
         return readsItself;
     }
 }
 
-class NamedReaderModule extends Module<{}, "counter"> {
+class NamedReaderModule extends Module<object, "counter"> {
     constructor() {
         super({});
     }
 
-    get count() {
+    get count(): number {
         return 0;
     }
 }
 
-class ReaderModule extends Module<{}, "toString"> {
+class ReaderModule extends Module<object, "toString"> {
     constructor() {
         super({});
     }
 
-    get count() {
+    get count(): number {
         return this.modules.counter.state.count;
     }
 }
 
-declare module "../../src/index" {
+declare module "../../src" {
     interface ModuleMap {
         counter: CounterModule;
         toString: ReaderModule;
     }
 }
 
-class CounterPage extends PageContext<{}> {
+class CounterPage extends PageContext<object> {
     protected readonly name = "counter";
 
     constructor() {
         super({});
     }
 
-    get count() {
+    get count(): number {
         return this.modules.counter.state.count;
     }
 
-    add() {
+    add(): void {
         this.modules.counter.add();
     }
 }
 
 const counter = new CounterModule();
 
-describe("Module", () => {
+describe(Module, () => {
     it("throws when the page reads a module that is not registered", () => {
         const page = new CounterPage();
         expect(() => page.count).toThrow();
@@ -79,7 +80,7 @@ describe("Module", () => {
 
     it("calls onInit when the module is registered", () => {
         registerModule("counter", counter);
-        expect(counter.events).toEqual(["init"]);
+        expect(counter.events).toStrictEqual(["init"]);
     });
 
     it("throws when a name is registered again", () => {

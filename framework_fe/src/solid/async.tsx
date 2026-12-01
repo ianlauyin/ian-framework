@@ -1,6 +1,6 @@
 import {useIsRouting} from "@solidjs/router";
-import type {JSX} from "@solidjs/web";
 import {type Component, lazy, Loading as Suspense} from "solid-js";
+import type {JSX} from "@solidjs/web";
 
 export interface AsyncContentProps {
     children?: JSX.Element;
@@ -13,19 +13,19 @@ export function async<T extends Component<any>>(load: () => Promise<T>): T {
 
 export function AsyncContent(props: AsyncContentProps): JSX.Element {
     const isRouting = useIsRouting();
-    const pending = () => isRouting();
+    const isPending = (): boolean => isRouting();
     return (
         <Suspense fallback={props.loadingOverlay}>
-            <div style={{position: "relative"}} aria-busy={pending() ? "true" : "false"}>
+            <div style={{position: "relative"}} aria-busy={isPending() ? "true" : "false"}>
                 <div
                     style={{
-                        opacity: pending() ? 0.5 : 1,
-                        "pointer-events": pending() ? "none" : undefined,
+                        opacity: isPending() ? 0.5 : 1,
+                        "pointer-events": isPending() ? "none" : undefined,
                     }}
                 >
                     {props.children}
                 </div>
-                {pending() ? (
+                {isPending() ? (
                     <div
                         style={{
                             position: "absolute",

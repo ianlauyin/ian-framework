@@ -5,9 +5,11 @@ const modules: Partial<ModuleMap> = {};
 export interface ModuleMap {}
 
 export function registerModule<K extends keyof ModuleMap>(name: K, module: ModuleMap[K]): void {
-    if (Object.hasOwn(modules, name)) throw new Error(`module ${String(name)} is already registered`);
+    if (Object.hasOwn(modules, name)) {
+        throw new Error(`module ${String(name)} is already registered`);
+    }
     modules[name] = module;
-    void (module as Module<object, any>).onInit();
+    (module as Module<object, any>).onInit();
 }
 
 export function moduleMap(): ModuleMap {
@@ -26,5 +28,7 @@ export abstract class Module<State extends object, Name extends keyof ModuleMap>
         return moduleMap();
     }
 
-    async onInit(): Promise<void> {}
+    onInit(): Promise<void> {
+        return Promise.resolve();
+    }
 }

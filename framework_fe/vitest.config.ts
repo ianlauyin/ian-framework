@@ -4,6 +4,8 @@ import {defineConfig} from "vitest/config";
 export default defineConfig({
     plugins: [solidPlugin({ssr: false})],
     test: {
+        unstubGlobals: true,
+        restoreMocks: true,
         projects: [
             {
                 extends: true,

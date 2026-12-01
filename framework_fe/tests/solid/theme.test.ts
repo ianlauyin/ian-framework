@@ -1,8 +1,7 @@
 import {describe, expect, it, vi} from "vitest";
-
 import {createTheme} from "../../src/solid/theme";
 
-describe("createTheme", () => {
+describe(createTheme, () => {
     it("starts with the initial theme", () => {
         const state = createTheme<"light" | "dark">("light");
         expect(state.current()).toBe("light");

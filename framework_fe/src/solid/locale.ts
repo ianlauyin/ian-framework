@@ -13,9 +13,13 @@ export function createLocale<Locale extends string, Dictionary extends object>(l
     return {
         locale: () => current.locale,
         dict: () => locales[current.locale],
-        setLocale(locale) {
-            if (!(locale in locales)) return;
-            if (locale === untrack(() => current.locale)) return;
+        setLocale(locale: Locale): void {
+            if (!(locale in locales)) {
+                return;
+            }
+            if (locale === untrack(() => current.locale)) {
+                return;
+            }
             setCurrent(state => {
                 state.locale = locale;
             });

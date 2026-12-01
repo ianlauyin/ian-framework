@@ -1,4 +1,4 @@
-import {afterEach, beforeEach, describe, expect, it, vi} from "vitest";
+import {describe, expect, it, onTestFinished, vi} from "vitest";
 
 interface FakeDocument {
     visibilityState: DocumentVisibilityState;
@@ -11,54 +11,58 @@ let sendBeacon: ReturnType<typeof vi.fn>;
 
 function hidePage(): void {
     fakeDocument.visibilityState = "hidden";
-    fakeDocument.listeners.forEach(listener => {
+    for (const listener of fakeDocument.listeners) {
         listener();
-    });
+    }
 }
 
-function sentEvents(call: number) {
+function sentEvents(call: number): any {
     return JSON.parse(sendBeacon.mock.calls[call][1].parts[0]).events;
 }
 
-async function loadLogger() {
+async function loadLogger(): Promise<typeof import("../../src").Logger> {
     const {Logger} = await import("../../src/logger/logger");
     return Logger;
 }
 
-beforeEach(() => {
+function setup(): void {
     vi.resetModules();
     vi.useFakeTimers();
     vi.setSystemTime(new Date("2026-10-25T12:00:00Z"));
     fakeDocument = {
         visibilityState: "visible",
         listeners: [],
-        addEventListener(type, listener) {
-            if (type === "visibilitychange") fakeDocument.listeners.push(listener);
+        addEventListener(type: string, listener: () => void): void {
+            if (type === "visibilitychange") {
+                fakeDocument.listeners.push(listener);
+            }
         },
     };
     sendBeacon = vi.fn().mockReturnValue(true);
     vi.stubGlobal("document", fakeDocument);
-    vi.stubGlobal("window", {addEventListener() {}});
+    vi.stubGlobal("window", {addEventListener: (): void => undefined});
     vi.stubGlobal("location", {pathname: "/home", href: "https://app.example/home?a=1"});
     vi.stubGlobal("navigator", {sendBeacon});
     vi.stubGlobal(
         "Blob",
         class {
-            constructor(
-                public parts: string[],
-                public options: {type: string}
-            ) {}
+            readonly parts: string[];
+            readonly options: {type: string};
+
+            constructor(parts: string[], options: {type: string}) {
+                this.parts = parts;
+                this.options = options;
+            }
         }
     );
-});
-
-afterEach(() => {
-    vi.useRealTimers();
-    vi.unstubAllGlobals();
-});
+    onTestFinished(() => {
+        vi.useRealTimers();
+    });
+}
 
 describe("Logger", () => {
     it("sends the queued events as one batch on each 1 minute interval", async () => {
+        setup();
         const Logger = await loadLogger();
         Logger.init({maskPatterns: []});
         Logger.info("started");
@@ -69,8 +73,8 @@ describe("Logger", () => {
         await vi.advanceTimersByTimeAsync(1);
         expect(sendBeacon).toHaveBeenCalledTimes(1);
         expect(sendBeacon.mock.calls[0][0]).toBe("/log");
-        expect(sendBeacon.mock.calls[0][1].options).toEqual({type: "application/json"});
-        expect(sentEvents(0)).toEqual([
+        expect(sendBeacon.mock.calls[0][1].options).toStrictEqual({type: "application/json"});
+        expect(sentEvents(0)).toStrictEqual([
             {
                 ts: "2026-10-25T12:00:00.000Z",
                 action: "started",
@@ -101,6 +105,7 @@ describe("Logger", () => {
     });
 
     it("sends on the interval that the options give", async () => {
+        setup();
         const Logger = await loadLogger();
         Logger.init({maskPatterns: [], sendInterval: 5000});
         Logger.info("started");
@@ -111,6 +116,7 @@ describe("Logger", () => {
     });
 
     it("throws and does not start when the interval is less than 1 second", async () => {
+        setup();
         const Logger = await loadLogger();
         for (const sendInterval of [999, 0, Number.NaN]) {
             expect(() => Logger.init({maskPatterns: [], sendInterval})).toThrow("sendInterval must be 1000 or more");
@@ -119,6 +125,7 @@ describe("Logger", () => {
     });
 
     it("sends the queue when the page is hidden", async () => {
+        setup();
         const Logger = await loadLogger();
         Logger.init({maskPatterns: []});
         Logger.warn("leaving");
@@ -130,8 +137,9 @@ describe("Logger", () => {
     });
 
     it("masks the value of a matching extra key and each match in a string value", async () => {
+        setup();
         const Logger = await loadLogger();
-        Logger.init({maskPatterns: [/^(password|token)$/i, /secret=\S+/]});
+        Logger.init({maskPatterns: [/^(password|token)$/iu, /secret=\S+/u]});
         Logger.info("login secret=keep", {
             password: "hunter2",
             TOKEN: 1234,
@@ -141,7 +149,7 @@ describe("Logger", () => {
         hidePage();
         const [event] = sentEvents(0);
         expect(event.action).toBe("login secret=keep");
-        expect(event.extra).toEqual({
+        expect(event.extra).toStrictEqual({
             password: "***",
             TOKEN: "***",
             note: "a *** and ***",
@@ -150,24 +158,27 @@ describe("Logger", () => {
     });
 
     it("keeps the extra values when no mask pattern is set", async () => {
+        setup();
         const Logger = await loadLogger();
         Logger.init({maskPatterns: []});
         Logger.info("login", {password: "hunter2"});
         hidePage();
-        expect(sentEvents(0)[0].extra).toEqual({password: "hunter2"});
+        expect(sentEvents(0)[0].extra).toStrictEqual({password: "hunter2"});
     });
 
     it("keeps the extra of an event when the caller changes the object later", async () => {
+        setup();
         const Logger = await loadLogger();
         Logger.init({maskPatterns: []});
         const extra = {step: 1};
         Logger.info("login", extra);
         extra.step = 2;
         hidePage();
-        expect(sentEvents(0)[0].extra).toEqual({step: 1});
+        expect(sentEvents(0)[0].extra).toStrictEqual({step: 1});
     });
 
     it("sends the events again after a refused beacon, before the newer events", async () => {
+        setup();
         const Logger = await loadLogger();
         Logger.init({maskPatterns: []});
         sendBeacon.mockReturnValueOnce(false);
@@ -176,40 +187,47 @@ describe("Logger", () => {
         Logger.info("second");
         await vi.advanceTimersByTimeAsync(60_000);
         expect(sendBeacon).toHaveBeenCalledTimes(2);
-        expect(sentEvents(1).map((event: {action: string}) => event.action)).toEqual(["first", "second"]);
+        expect(sentEvents(1).map((event: {action: string}) => event.action)).toStrictEqual(["first", "second"]);
     });
 
     it("sends a large queue in batches that are each below the beacon limit", async () => {
+        setup();
         const Logger = await loadLogger();
         Logger.init({maskPatterns: []});
-        for (let index = 0; index < 30; index += 1) Logger.info(`event-${index}`, {text: "é".repeat(2000)});
+        for (let index = 0; index < 30; index += 1) {
+            Logger.info(`event-${index}`, {text: "é".repeat(2000)});
+        }
         hidePage();
 
         expect(sendBeacon.mock.calls.length).toBeGreaterThan(1);
         const actions: string[] = [];
-        sendBeacon.mock.calls.forEach((call, index) => {
+        for (const [index, call] of sendBeacon.mock.calls.entries()) {
             expect(new TextEncoder().encode(call[1].parts[0]).length).toBeLessThanOrEqual(60_000);
             actions.push(...sentEvents(index).map((event: {action: string}) => event.action));
-        });
-        expect(actions).toEqual(Array.from({length: 30}, (_, index) => `event-${index}`));
+        }
+        expect(actions).toStrictEqual(Array.from({length: 30}, (_, index) => `event-${index}`));
     });
 
     it("drops an event that is larger than the beacon limit and sends the other events", async () => {
+        setup();
         const Logger = await loadLogger();
         Logger.init({maskPatterns: []});
         Logger.info("large", {text: "x".repeat(70_000)});
         Logger.info("small");
         hidePage();
 
-        expect(sendBeacon).toHaveBeenCalledOnce();
-        expect(sentEvents(0).map((event: {action: string}) => event.action)).toEqual(["small"]);
+        expect(sendBeacon).toHaveBeenCalledTimes(1);
+        expect(sentEvents(0).map((event: {action: string}) => event.action)).toStrictEqual(["small"]);
     });
 
     it("drops the oldest events when the queue is full", async () => {
+        setup();
         const Logger = await loadLogger();
         Logger.init({maskPatterns: []});
         sendBeacon.mockReturnValue(false);
-        for (let index = 0; index < 1001; index += 1) Logger.info(`event-${index}`);
+        for (let index = 0; index < 1001; index += 1) {
+            Logger.info(`event-${index}`);
+        }
         hidePage();
         sendBeacon.mockReturnValue(true);
         hidePage();
@@ -221,15 +239,17 @@ describe("Logger", () => {
     });
 
     it("throws when init is called twice", async () => {
+        setup();
         const Logger = await loadLogger();
         Logger.init({maskPatterns: []});
         expect(() => Logger.init({maskPatterns: []})).toThrow("called twice");
     });
 
     it("sends the queue on pagehide", async () => {
+        setup();
         const windowListeners: Record<string, () => void> = {};
         vi.stubGlobal("window", {
-            addEventListener(type: string, listener: () => void) {
+            addEventListener(type: string, listener: () => void): void {
                 windowListeners[type] = listener;
             },
         });
@@ -237,16 +257,17 @@ describe("Logger", () => {
         Logger.init({maskPatterns: []});
         Logger.info("started");
         windowListeners.pagehide();
-        expect(sendBeacon).toHaveBeenCalledOnce();
+        expect(sendBeacon).toHaveBeenCalledTimes(1);
         expect(sentEvents(0)).toHaveLength(1);
         windowListeners.pagehide();
-        expect(sendBeacon).toHaveBeenCalledOnce();
+        expect(sendBeacon).toHaveBeenCalledTimes(1);
     });
 
     it("records a window error and an unhandled rejection as error events", async () => {
+        setup();
         const windowListeners: Record<string, (event: unknown) => void> = {};
         vi.stubGlobal("window", {
-            addEventListener(type: string, listener: (event: unknown) => void) {
+            addEventListener(type: string, listener: (event: unknown) => void): void {
                 windowListeners[type] = listener;
             },
         });
@@ -258,7 +279,7 @@ describe("Logger", () => {
         windowListeners.unhandledrejection({reason: 42});
         hidePage();
         const sent = sentEvents(0).map((event: {level: string; action: string; errorMessage: string}) => [event.level, event.action, event.errorMessage]);
-        expect(sent).toEqual([
+        expect(sent).toStrictEqual([
             ["error", "WINDOW/error", "boom"],
             ["error", "WINDOW/error", "window error"],
             ["error", "WINDOW/unhandledrejection", "rejected"],
@@ -267,16 +288,17 @@ describe("Logger", () => {
     });
 
     it("records a failed resource load with the tag and the source", async () => {
+        setup();
         const windowListeners: Record<string, (event: unknown) => void> = {};
         class FakeElement {
             tagName = "SCRIPT";
-            getAttribute(name: string) {
+            getAttribute(name: string): "/assets/app.js" | null {
                 return name === "src" ? "/assets/app.js" : null;
             }
         }
         vi.stubGlobal("Element", FakeElement);
         vi.stubGlobal("window", {
-            addEventListener(type: string, listener: (event: unknown) => void) {
+            addEventListener(type: string, listener: (event: unknown) => void): void {
                 windowListeners[type] = listener;
             },
         });
@@ -288,14 +310,15 @@ describe("Logger", () => {
     });
 
     it("keeps a long window error message out of the action and masks it", async () => {
+        setup();
         const windowListeners: Record<string, (event: unknown) => void> = {};
         vi.stubGlobal("window", {
-            addEventListener(type: string, listener: (event: unknown) => void) {
+            addEventListener(type: string, listener: (event: unknown) => void): void {
                 windowListeners[type] = listener;
             },
         });
         const Logger = await loadLogger();
-        Logger.init({maskPatterns: [/secret-\d+/]});
+        Logger.init({maskPatterns: [/secret-\d+/u]});
         windowListeners.error({message: `bad secret-42 ${"x".repeat(5000)}`});
         hidePage();
         const [event] = sentEvents(0);
@@ -305,28 +328,31 @@ describe("Logger", () => {
     });
 
     it("records warn with the error text and masks the call extra", async () => {
+        setup();
         const Logger = await loadLogger();
-        Logger.init({maskPatterns: [/^token$/]});
+        Logger.init({maskPatterns: [/^token$/u]});
         Logger.warn("slow", new Error("timeout"), {token: "abc", step: 1});
         Logger.warn("odd", new Error("plain"));
         Logger.warn("none");
         hidePage();
         const [first, second, third] = sentEvents(0);
         expect(first).toMatchObject({level: "warn", errorMessage: "timeout"});
-        expect(first.extra).toEqual({token: "***", step: 1});
+        expect(first.extra).toStrictEqual({token: "***", step: 1});
         expect(second.errorMessage).toBe("plain");
         expect(third.errorMessage).toBeNull();
     });
 
     it("sends a fallback error message when the message is empty", async () => {
+        setup();
         const Logger = await loadLogger();
         Logger.init({maskPatterns: []});
-        Logger.error("a", new Error(""));
-        Logger.error("b", new Error("   "));
-        Logger.error("c", new Error(""));
+        const empty = "";
+        Logger.error("a", new Error(empty));
+        Logger.error("b", new Error(`${empty}   `));
+        Logger.error("c", new Error(empty));
         hidePage();
         const events = sentEvents(0);
-        expect(events.map((event: {errorMessage: string}) => event.errorMessage)).toEqual(["unknown error", "unknown error", "unknown error"]);
+        expect(events.map((event: {errorMessage: string}) => event.errorMessage)).toStrictEqual(["unknown error", "unknown error", "unknown error"]);
     });
 
     describe("trackNavigation", () => {
@@ -337,7 +363,7 @@ describe("Logger", () => {
             location.href = `https://app.example${url}`;
         }
 
-        beforeEach(() => {
+        function setup2(): void {
             popstate = undefined;
             location = {href: "https://app.example/home?a=1"};
             vi.stubGlobal("window", {
@@ -346,19 +372,23 @@ describe("Logger", () => {
                     pushState: (_data: unknown, _unused: string, url: string) => go(url),
                     replaceState: (_data: unknown, _unused: string, url: string) => go(url),
                 },
-                addEventListener(type: string, listener: () => void) {
-                    if (type === "popstate") popstate = listener;
+                addEventListener(type: string, listener: () => void): void {
+                    if (type === "popstate") {
+                        popstate = listener;
+                    }
                 },
             });
-        });
+        }
 
-        async function requestUrl(Logger: Awaited<ReturnType<typeof loadLogger>>, call: number): Promise<string> {
+        function requestUrl(Logger: Awaited<ReturnType<typeof loadLogger>>, call: number): string {
             Logger.info("later");
             hidePage();
             return sentEvents(call)[0].context.requestUrl;
         }
 
         it("stores the page URL and records no event", async () => {
+            setup();
+            setup2();
             const Logger = await loadLogger();
             Logger.init({maskPatterns: []});
             Logger.trackNavigation();
@@ -366,33 +396,39 @@ describe("Logger", () => {
             Logger.info("later");
             hidePage();
 
-            expect(sentEvents(0).map((event: {action: string}) => event.action)).toEqual(["later"]);
+            expect(sentEvents(0).map((event: {action: string}) => event.action)).toStrictEqual(["later"]);
         });
 
         it("stores the new page URL after pushState, replaceState and popstate", async () => {
+            setup();
+            setup2();
             const Logger = await loadLogger();
             Logger.init({maskPatterns: []});
             Logger.trackNavigation();
-            expect(await requestUrl(Logger, 0)).toBe("https://app.example/home?a=1");
+            expect(requestUrl(Logger, 0)).toBe("https://app.example/home?a=1");
             window.history.pushState({}, "", "/next");
-            expect(await requestUrl(Logger, 1)).toBe("https://app.example/next");
+            expect(requestUrl(Logger, 1)).toBe("https://app.example/next");
             window.history.replaceState({}, "", "/other");
-            expect(await requestUrl(Logger, 2)).toBe("https://app.example/other");
+            expect(requestUrl(Logger, 2)).toBe("https://app.example/other");
             go("/home");
             popstate?.();
-            expect(await requestUrl(Logger, 3)).toBe("https://app.example/home");
+            expect(requestUrl(Logger, 3)).toBe("https://app.example/home");
         });
 
         it("masks the value of a secret parameter in the page URL", async () => {
+            setup();
+            setup2();
             go("/home?token=abc");
             const Logger = await loadLogger();
-            Logger.init({maskPatterns: [/token/i]});
+            Logger.init({maskPatterns: [/token/iu]});
             Logger.trackNavigation();
 
-            expect(await requestUrl(Logger, 0)).toBe("https://app.example/home?token=***");
+            expect(requestUrl(Logger, 0)).toBe("https://app.example/home?token=***");
         });
 
         it("wraps history one time when it is called two times", async () => {
+            setup();
+            setup2();
             const Logger = await loadLogger();
             Logger.init({maskPatterns: []});
             Logger.trackNavigation();
@@ -405,10 +441,13 @@ describe("Logger", () => {
 
     describe("capture", () => {
         it("records an info event with the latency and returns the output", async () => {
+            setup();
             const Logger = await loadLogger();
             Logger.init({maskPatterns: []});
             const pending = Logger.capture("cart/count", async extra => {
-                await new Promise(resolve => setTimeout(resolve, 25));
+                await new Promise(resolve => {
+                    setTimeout(resolve, 25);
+                });
                 extra.count = 7;
                 return 7;
             });
@@ -419,10 +458,11 @@ describe("Logger", () => {
             const events = sentEvents(0);
             expect(events).toHaveLength(1);
             expect(events[0]).toMatchObject({action: "cart/count", level: "info", latencyMs: 25, errorMessage: null});
-            expect(events[0].extra).toEqual({count: 7});
+            expect(events[0].extra).toStrictEqual({count: 7});
         });
 
         it("takes a sync work and records its output or its thrown error", async () => {
+            setup();
             const Logger = await loadLogger();
             Logger.init({maskPatterns: []});
             expect(
@@ -439,19 +479,22 @@ describe("Logger", () => {
             hidePage();
             const events = sentEvents(0);
             expect(events[0]).toMatchObject({action: "sum", level: "info", errorMessage: null});
-            expect(events[0].extra).toEqual({total: 3});
+            expect(events[0].extra).toStrictEqual({total: 3});
             expect(events[1]).toMatchObject({action: "parse", level: "error", errorMessage: "bad input"});
         });
 
         it("records an error event and rethrows when the work rejects", async () => {
+            setup();
             const Logger = await loadLogger();
             Logger.init({maskPatterns: []});
             await expect(Logger.capture("save", () => Promise.reject(new Error("denied")))).rejects.toThrow("denied");
-            await expect(Logger.capture("save", () => Promise.reject(new Error("")))).rejects.toThrow();
-            await expect(Logger.capture("save", () => Promise.reject("text reason"))).rejects.toBe("text reason");
+            const empty = "";
+            await expect(Logger.capture("save", () => Promise.reject(new Error(empty)))).rejects.toThrow();
+            const textReason: unknown = "text reason";
+            await expect(Logger.capture("save", () => Promise.reject(textReason))).rejects.toBe("text reason");
             hidePage();
             const events = sentEvents(0);
-            expect(events.map((event: {level: string; errorMessage: string}) => [event.level, event.errorMessage])).toEqual([
+            expect(events.map((event: {level: string; errorMessage: string}) => [event.level, event.errorMessage])).toStrictEqual([
                 ["error", "denied"],
                 ["error", "unknown error"],
                 ["error", "text reason"],
@@ -461,6 +504,7 @@ describe("Logger", () => {
 
     describe("context", () => {
         it("puts the added context in each later event", async () => {
+            setup();
             const Logger = await loadLogger();
             Logger.init({maskPatterns: []});
             Logger.info("before");
@@ -471,11 +515,12 @@ describe("Logger", () => {
             vi.advanceTimersByTime(60_000);
 
             const events = sentEvents(0);
-            expect(events[0].context).toEqual({});
-            expect(events[1].context).toEqual({user: "u2", beta: "on"});
+            expect(events[0].context).toStrictEqual({});
+            expect(events[1].context).toStrictEqual({user: "u2", beta: "on"});
         });
 
         it("removes the named keys", async () => {
+            setup();
             const Logger = await loadLogger();
             Logger.init({maskPatterns: []});
             Logger.addContext("user", "u1");
@@ -484,13 +529,14 @@ describe("Logger", () => {
             Logger.info("after");
             vi.advanceTimersByTime(60_000);
 
-            expect(sentEvents(0)[0].context).toEqual({beta: "on"});
+            expect(sentEvents(0)[0].context).toStrictEqual({beta: "on"});
         });
     });
 
     it("sends the name and the masked stack of an error, without the header line", async () => {
+        setup();
         const Logger = await loadLogger();
-        Logger.init({maskPatterns: [/secret-\w+/]});
+        Logger.init({maskPatterns: [/secret-\w+/u]});
         const error = new TypeError("it broke");
         error.stack = "TypeError: it broke\n    at load (app.js:1:2)\n    at secret-abc (app.js:3:4)";
         Logger.error("typed", error);
@@ -507,13 +553,11 @@ describe("Logger", () => {
     });
 
     it("sends no stack for a thrown value that is not an Error, and no name or stack without an error", async () => {
+        setup();
+        const thrownText: unknown = "text";
         const Logger = await loadLogger();
         Logger.init({maskPatterns: []});
-        await expect(
-            Logger.capture("work", async () => {
-                throw "text";
-            })
-        ).rejects.toBe("text");
+        await expect(Logger.capture("work", () => Promise.reject(thrownText))).rejects.toBe("text");
         Logger.warn("no error");
         hidePage();
         const [thrown, warned] = sentEvents(0);

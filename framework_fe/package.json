@@ -11,7 +11,7 @@
         "typecheck": "tsc -p tsconfig.json",
         "test": "vitest run",
         "format": "biome format",
-        "lint": "cargo run --manifest-path ../lint/Cargo.toml --quiet -- fe ..",
+        "lint": "biome check && cargo run --manifest-path ../lint/Cargo.toml --quiet -- fe ..",
         "check": "pnpm format && pnpm typecheck && pnpm test && pnpm lint"
     },
     "devDependencies": {

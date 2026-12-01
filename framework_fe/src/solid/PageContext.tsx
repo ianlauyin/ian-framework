@@ -1,7 +1,7 @@
-import type {JSX} from "@solidjs/web";
-import {type Accessor, type Context, createContext, createSignal, createStore, type Setter, onSettled, type Store, type StoreSetter, useContext} from "solid-js";
-import {Logger} from "../logger";
+import {type Accessor, type Context, createContext, createSignal, createStore, onSettled, type Setter, type Store, type StoreSetter, useContext} from "solid-js";
+import {Logger} from "../logger/logger";
 import {type ModuleMap, moduleMap} from "./Module";
+import type {JSX} from "@solidjs/web";
 
 type Fn = (...args: any[]) => any;
 type Own<P> = Exclude<keyof P, "action" | "data" | "provide" | "state" | "loading">;
@@ -23,10 +23,10 @@ export function registerPage<P extends PageContext<any>>(page: P): Page<P> {
         state: page.state,
         data: page as PageData<P>,
         provide: page.provide,
-        get loading() {
+        get loading(): boolean {
             return page.loading;
         },
-        get action() {
+        get action(): PageAction<P> {
             return page.action;
         },
     };
@@ -34,7 +34,7 @@ export function registerPage<P extends PageContext<any>>(page: P): Page<P> {
 
 export abstract class PageContext<State extends object> {
     protected abstract readonly name: string;
-    protected tickInterval: number = 60_000;
+    protected tickInterval = 60_000;
     readonly state: Store<State>;
     protected readonly setState: StoreSetter<State>;
     private readonly loadingSignal: Accessor<boolean>;
@@ -50,11 +50,17 @@ export abstract class PageContext<State extends object> {
         return moduleMap();
     }
 
-    protected async onEnter(): Promise<void> {}
+    protected onEnter(): Promise<void> {
+        return Promise.resolve();
+    }
 
-    protected async onTick(): Promise<void> {}
+    protected onTick(): Promise<void> {
+        return Promise.resolve();
+    }
 
-    protected async onLeave(): Promise<void> {}
+    protected onLeave(): Promise<void> {
+        return Promise.resolve();
+    }
 
     protected async withLoading<T>(work: () => Promise<T>): Promise<T> {
         this.setLoadingSignal(true);
@@ -77,7 +83,7 @@ export abstract class PageContext<State extends object> {
         onSettled(() => {
             this.log("onEnter", () => this.onEnter());
             const id = this.onTick === PageContext.prototype.onTick ? undefined : setInterval(() => this.log("onTick", () => this.onTick()), this.tickInterval);
-            return () => {
+            return (): void => {
                 clearInterval(id);
                 this.log("onLeave", () => this.onLeave());
             };
@@ -87,6 +93,6 @@ export abstract class PageContext<State extends object> {
     };
 
     private log(hook: string, run: () => Promise<void>): void {
-        Logger.capture(`${this.name}.${hook}`, run).catch(() => {});
+        Logger.capture(`${this.name}.${hook}`, run).catch(() => undefined);
     }
 }

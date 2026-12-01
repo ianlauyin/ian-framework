@@ -1,6 +1,6 @@
 import {NetworkConnectionException, networkError, responseError} from "./network";
 
-const ISO_DATE_TIME = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?(Z|[+-]\d{2}:\d{2})$/;
+const ISO_DATE_TIME = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?(Z|[+-]\d{2}:\d{2})$/u;
 
 export async function rawSend(url: string, init: RequestInit): Promise<any> {
     let response: Response;
@@ -12,8 +12,12 @@ export async function rawSend(url: string, init: RequestInit): Promise<any> {
         throw networkError(error, url);
     }
 
-    if (!response.ok) throw responseError(response.status, body, url);
-    if (!body) return null;
+    if (!response.ok) {
+        throw responseError(response.status, body, url);
+    }
+    if (!body) {
+        return null;
+    }
     try {
         return JSON.parse(body, reviveDate);
     } catch {

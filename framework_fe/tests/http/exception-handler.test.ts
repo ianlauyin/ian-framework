@@ -1,35 +1,35 @@
-import {afterEach, beforeEach, describe, expect, it, vi} from "vitest";
+import {describe, expect, it, vi} from "vitest";
 
 let listeners: Record<string, (event: any) => void>;
 
-async function setup(handler: (error: unknown) => void | Promise<void>) {
+async function setup(handler: (error: unknown) => void | Promise<void>): Promise<typeof import("../../src/http/network")> {
     const {setupExceptionHandler} = await import("../../src/http/exception-handler");
     setupExceptionHandler(handler);
     return import("../../src/http/network");
 }
 
-beforeEach(() => {
+function stubWindow(): void {
     vi.resetModules();
     listeners = {};
     vi.stubGlobal("window", {
-        addEventListener(type: string, listener: (event: any) => void) {
+        addEventListener(type: string, listener: (event: any) => void): void {
             listeners[type] = listener;
         },
     });
-});
-
-afterEach(() => {
-    vi.unstubAllGlobals();
-});
+}
 
 describe("setupExceptionHandler", () => {
     it("gives only ApiError and NetworkConnectionException to the handler", async () => {
+        stubWindow();
         const handler = vi.fn();
         const {ApiError, NetworkConnectionException} = await setup(handler);
         const apiError = new ApiError(400, {message: "bad"});
         const networkError = new NetworkConnectionException("down", "/api/item");
 
-        const flush = () => new Promise(resolve => setTimeout(resolve, 0));
+        const flush = (): Promise<unknown> =>
+            new Promise(resolve => {
+                setTimeout(resolve, 0);
+            });
 
         listeners.error({error: apiError});
         await flush();
@@ -38,17 +38,23 @@ describe("setupExceptionHandler", () => {
         listeners.error({error: new Error("other")});
         listeners.unhandledrejection({reason: "text"});
 
-        expect(handler.mock.calls).toEqual([[apiError], [networkError]]);
+        expect(handler.mock.calls).toStrictEqual([[apiError], [networkError]]);
     });
 
     it("ignores an error while the handler is running", async () => {
-        let finish = () => {};
-        const handler = vi.fn(() => new Promise<void>(resolve => (finish = resolve)));
+        stubWindow();
+        let finish = (): void => undefined;
+        const handler = vi.fn(
+            () =>
+                new Promise<void>(resolve => {
+                    finish = resolve;
+                })
+        );
         const {ApiError} = await setup(handler);
 
         listeners.error({error: new ApiError(400, null)});
         listeners.error({error: new ApiError(500, null)});
-        expect(handler).toHaveBeenCalledOnce();
+        expect(handler).toHaveBeenCalledTimes(1);
 
         finish();
         await Promise.resolve();
@@ -58,6 +64,7 @@ describe("setupExceptionHandler", () => {
     });
 
     it("throws when it is called twice", async () => {
+        stubWindow();
         await setup(vi.fn());
         await expect(setup(vi.fn())).rejects.toThrow("called twice");
     });

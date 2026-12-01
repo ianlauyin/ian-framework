@@ -1,26 +1,34 @@
 import {ApiError, NetworkConnectionException} from "./network";
 
-let initialized = false;
-let handlerRunning = false;
+let isInitialized = false;
+let isHandlerRunning = false;
 
 export type ExceptionHandler = (exception: ApiError | NetworkConnectionException) => void | Promise<void>;
 
 export function setupExceptionHandler(handler: ExceptionHandler): void {
-    if (initialized) throw new Error("setupExceptionHandler() is called twice");
-    initialized = true;
+    if (isInitialized) {
+        throw new Error("setupExceptionHandler() is called twice");
+    }
+    isInitialized = true;
 
-    const handle = async (error: unknown) => {
-        if (handlerRunning) return;
-        if (!(error instanceof ApiError) && !(error instanceof NetworkConnectionException)) return;
-
-        handlerRunning = true;
-        try {
-            await handler(error);
-        } finally {
-            handlerRunning = false;
+    const handle = async (error: unknown): Promise<void> => {
+        if (isHandlerRunning) {
+            return;
         }
+        if (!(error instanceof ApiError || error instanceof NetworkConnectionException)) {
+            return;
+        }
+
+        isHandlerRunning = true;
+        await Promise.resolve(handler(error)).finally(() => {
+            isHandlerRunning = false;
+        });
     };
 
-    window.addEventListener("error", event => void handle(event.error));
-    window.addEventListener("unhandledrejection", event => void handle(event.reason));
+    window.addEventListener("error", event => {
+        handle(event.error);
+    });
+    window.addEventListener("unhandledrejection", event => {
+        handle(event.reason);
+    });
 }

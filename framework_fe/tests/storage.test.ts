@@ -1,5 +1,4 @@
-import {afterEach, describe, expect, it, vi} from "vitest";
-
+import {describe, expect, it, vi} from "vitest";
 import {createStorage} from "../src/storage";
 
 interface Schema {
@@ -7,24 +6,34 @@ interface Schema {
     count: number;
 }
 
-function fakeStorage(overrides: Partial<Storage> = {}) {
+function fakeStorage(overrides: Partial<Storage> = {}): {
+    data: Map<string, string>;
+    storage: {
+        length?: number | undefined;
+        clear?: (() => void) | undefined;
+        getItem: (key: string) => string | null;
+        key?: ((index: number) => string | null) | undefined;
+        removeItem: (key: string) => void;
+        setItem: (key: string, value: string) => void;
+    };
+} {
     const data = new Map<string, string>();
     return {
         data,
         storage: {
-            getItem: (key: string) => data.get(key) ?? null,
-            setItem: (key: string, value: string) => void data.set(key, value),
-            removeItem: (key: string) => void data.delete(key),
+            getItem: (key: string): string | null => data.get(key) ?? null,
+            setItem: (key: string, value: string): void => {
+                data.set(key, value);
+            },
+            removeItem: (key: string): void => {
+                data.delete(key);
+            },
             ...overrides,
         },
     };
 }
 
-afterEach(() => {
-    vi.unstubAllGlobals();
-});
-
-describe("createStorage", () => {
+describe(createStorage, () => {
     it("keeps JSON values under the key with the prefix", () => {
         const {data, storage} = fakeStorage();
         vi.stubGlobal("localStorage", storage);
@@ -33,7 +42,7 @@ describe("createStorage", () => {
         store.set("user", {name: "Alice"});
 
         expect(data.get("app:user")).toBe('{"name":"Alice"}');
-        expect(store.get("user")).toEqual({name: "Alice"});
+        expect(store.get("user")).toStrictEqual({name: "Alice"});
         store.remove("user");
         expect(store.get("user")).toBeNull();
     });
@@ -59,7 +68,7 @@ describe("createStorage", () => {
     });
 
     it("does not throw when the browser blocks the storage", () => {
-        const blocked = () => {
+        const blocked = (): never => {
             throw new Error("blocked");
         };
         const {storage} = fakeStorage({getItem: blocked, setItem: blocked, removeItem: blocked});

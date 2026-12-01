@@ -9,8 +9,10 @@ export function createTheme<Theme extends string>(initial: NoInfer<Theme>, onCha
     const [state, setState] = createStore({theme: initial as Theme});
     return {
         current: () => state.theme,
-        set(theme) {
-            if (theme === untrack(() => state.theme)) return;
+        set(theme: Theme): void {
+            if (theme === untrack(() => state.theme)) {
+                return;
+            }
             setState(draft => {
                 draft.theme = theme;
             });

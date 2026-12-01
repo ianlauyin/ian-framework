@@ -1,29 +1,28 @@
-import {afterEach, describe, expect, it} from "vitest";
 import {type RouteSectionProps, useNavigate} from "@solidjs/router";
-import {render} from "@solidjs/web";
+import {type JSX, render} from "@solidjs/web";
 import {createSignal, flush} from "solid-js";
-
+import {describe, expect, it, onTestFinished} from "vitest";
 import {async} from "../../src/solid/async";
 import {KeyedRouter, type KeyedRoutes} from "../../src/solid/KeyedRouter";
 
 let dispose: (() => void) | undefined;
 let navigate: ((path: string) => void) | undefined;
 
-function Home() {
+function Home(): JSX.Element {
     return <p>home page</p>;
 }
 
-function Login() {
+function Login(): JSX.Element {
     navigate = useNavigate();
     return <p>login page</p>;
 }
 
-function Landing() {
+function Landing(): JSX.Element {
     navigate = useNavigate();
     return <p>landing page</p>;
 }
 
-function Layout(props: RouteSectionProps) {
+function Layout(props: RouteSectionProps): JSX.Element {
     return (
         <div>
             <p>layout</p>
@@ -40,51 +39,58 @@ const keyed: KeyedRoutes<Key>[] = [
     {key: "open", routes: [{path: "/landing", component: Landing}]},
 ];
 
-function activeKeys(signedIn: boolean): Key[] {
-    return signedIn ? ["user", "open"] : ["non-user", "open"];
+function activeKeys(isSignedIn: boolean): Key[] {
+    return isSignedIn ? ["user", "open"] : ["non-user", "open"];
 }
 
-function defer<T>() {
-    let resolve: (value: T) => void = () => {};
+function defer<T>(): {promise: Promise<T>; resolve: (value: T) => void} {
+    let resolve: (value: T) => void = () => undefined;
     const promise = new Promise<T>(done => {
         resolve = done;
     });
     return {promise, resolve};
 }
 
-function mount(path: string, signedIn: () => boolean): HTMLElement {
+function mount(path: string, isSignedIn: () => boolean): HTMLElement {
     window.history.pushState({}, "", path);
     const root = document.createElement("div");
-    dispose = render(() => <KeyedRouter loadingOverlay={<p>loading overlay</p>} activeKeys={activeKeys(signedIn())} keyed={keyed} fallbackPath={signedIn() ? "/" : "/landing"} />, root);
+    dispose = render(() => <KeyedRouter loadingOverlay={<p>loading overlay</p>} activeKeys={activeKeys(isSignedIn())} keyed={keyed} fallbackPath={isSignedIn() ? "/" : "/landing"} />, root);
     flush();
     return root;
 }
 
-async function settle() {
-    await new Promise(resolve => setTimeout(resolve, 20));
+async function settle(): Promise<void> {
+    await new Promise(resolve => {
+        setTimeout(resolve, 20);
+    });
     flush();
 }
 
-afterEach(() => {
-    dispose?.();
-    dispose = undefined;
-    navigate = undefined;
-});
+function setup(): void {
+    onTestFinished(() => {
+        dispose?.();
+        dispose = undefined;
+        navigate = undefined;
+    });
+}
 
-describe("KeyedRouter", () => {
+describe(KeyedRouter, () => {
     it("shows a route of an active key", () => {
+        setup();
         const root = mount("/", () => true);
         expect(root.textContent).toContain("layout");
         expect(root.textContent).toContain("home page");
     });
 
     it("shows a route of a key that is active in each state", () => {
+        setup();
         expect(mount("/landing", () => true).textContent).toContain("landing page");
         dispose?.();
         expect(mount("/landing", () => false).textContent).toContain("landing page");
     });
 
     it("goes to the fallback path when the key of the route is not active", async () => {
+        setup();
         const root = mount("/login", () => true);
         await settle();
         expect(window.location.pathname).toBe("/");
@@ -93,6 +99,7 @@ describe("KeyedRouter", () => {
     });
 
     it("goes to the fallback path when no route matches the path", async () => {
+        setup();
         const root = mount("/missing", () => false);
         await settle();
         expect(window.location.pathname).toBe("/landing");
@@ -100,6 +107,7 @@ describe("KeyedRouter", () => {
     });
 
     it("renders nothing when the fallback path has no active route", async () => {
+        setup();
         window.history.pushState({}, "", "/missing");
         const root = document.createElement("div");
         dispose = render(() => <KeyedRouter loadingOverlay={<p>loading overlay</p>} activeKeys={activeKeys(false)} keyed={keyed} fallbackPath="/" />, root);
@@ -109,6 +117,7 @@ describe("KeyedRouter", () => {
     });
 
     it("follows a change of the active keys", async () => {
+        setup();
         const [signedIn, setSignedIn] = createSignal(false);
         const root = mount("/login", signedIn);
         expect(root.textContent).toContain("login page");
@@ -123,6 +132,7 @@ describe("KeyedRouter", () => {
     });
 
     it("renders nothing and goes to the fallback path when no key is active", async () => {
+        setup();
         window.history.pushState({}, "", "/landing");
         const root = document.createElement("div");
         dispose = render(() => <KeyedRouter loadingOverlay={<p>loading overlay</p>} activeKeys={[]} keyed={keyed} fallbackPath="/" />, root);
@@ -132,6 +142,7 @@ describe("KeyedRouter", () => {
     });
 
     it("renders nothing and goes to the fallback path when there is no group", async () => {
+        setup();
         window.history.pushState({}, "", "/landing");
         const root = document.createElement("div");
         dispose = render(() => <KeyedRouter loadingOverlay={<p>loading overlay</p>} activeKeys={[]} keyed={[]} fallbackPath="/" />, root);
@@ -141,6 +152,7 @@ describe("KeyedRouter", () => {
     });
 
     it("keeps the current page in the shared loading boundary across route groups", async () => {
+        setup();
         const landingLoad = defer<typeof Landing>();
         const loginLoad = defer<typeof Login>();
         const lazyKeyed: KeyedRoutes<Key>[] = [
@@ -173,6 +185,7 @@ describe("KeyedRouter", () => {
     });
 
     it("navigates between routes", async () => {
+        setup();
         const root = mount("/login", () => false);
         navigate?.("/landing");
         await settle();

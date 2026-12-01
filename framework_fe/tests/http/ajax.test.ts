@@ -1,14 +1,9 @@
-import {afterEach, describe, expect, it, vi} from "vitest";
-
-import {ajax} from "../../src/http";
+import {describe, expect, it, vi} from "vitest";
+import {ajax} from "../../src";
 
 type Equal<A, B> = (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2 ? true : false;
 
-describe("ajax", () => {
-    afterEach(() => {
-        vi.unstubAllGlobals();
-    });
-
+describe(ajax, () => {
     it("sends GET requests with query parameters", async () => {
         const fetchMock = vi.fn().mockResolvedValue({
             ok: true,

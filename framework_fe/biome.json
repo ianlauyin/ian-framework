@@ -1,6 +1,12 @@
 {
+    "vcs": {
+        "enabled": true,
+        "clientKind": "git",
+        "root": "..",
+        "useIgnoreFile": true
+    },
     "files": {
-        "includes": ["**", "!**/dist"]
+        "includes": ["**", "!pnpm-lock.yaml"]
     },
     "formatter": {
         "indentStyle": "space",
@@ -18,5 +24,324 @@
         "formatter": {
             "bracketSpacing": false
         }
-    }
+    },
+    "assist": {
+        "includes": ["**/*.ts", "**/*.tsx", "!**/*.config.*"],
+        "actions": {
+            "source": {
+                "organizeImports": {
+                    "level": "on",
+                    "options": {
+                        "groups": [
+                            {
+                                "type": false,
+                                "source": ":NODE:"
+                            },
+                            {
+                                "type": false,
+                                "source": [":PACKAGE:", "!asset", "!asset/**", "!component", "!component/**", "!module", "!module/**", "!type", "!type/**", "!util", "!util/**"]
+                            },
+                            {
+                                "type": false,
+                                "source": ["asset", "asset/**", "component", "component/**", "module", "module/**", "type", "type/**", "util", "util/**"]
+                            },
+                            {
+                                "type": false,
+                                "source": "../**"
+                            },
+                            {
+                                "type": false,
+                                "source": ["./**", "!./index", "!./index.*"]
+                            },
+                            {
+                                "type": false,
+                                "source": ["./index", "./index.*"]
+                            },
+                            {
+                                "type": true
+                            }
+                        ]
+                    }
+                }
+            }
+        }
+    },
+    "linter": {
+        "domains": {
+            "next": "none",
+            "qwik": "none",
+            "react": "none",
+            "reactNative": "none",
+            "vue": "none"
+        },
+        "includes": ["**/*.ts", "**/*.tsx", "!**/*.config.*"],
+        "rules": {
+            "preset": "all",
+            "a11y": "off",
+            "complexity": {
+                "noForEach": "off",
+                "useMaxParams": "off",
+                "noExcessiveCognitiveComplexity": "off",
+                "noExcessiveLinesPerFunction": "off",
+                "noUselessSwitchCase": "off"
+            },
+            "correctness": {
+                "noUndeclaredDependencies": "off",
+                "noUnresolvedImports": "off",
+                "useImportExtensions": "off",
+                "noProcessGlobal": "off"
+            },
+            "nursery": "error",
+            "performance": {
+                "useTopLevelRegex": "off",
+                "noAwaitInLoops": "off"
+            },
+            "style": {
+                "useDefaultSwitchClause": "off",
+                "noImplicitBoolean": "off",
+                "useGlobalThis": "off",
+                "useFilenamingConvention": "off",
+                "useNamingConvention": "off",
+                "noRestrictedGlobals": {
+                    "level": "error",
+                    "options": {
+                        "deniedGlobals": {
+                            "addEventListener": "Unexpected use of 'addEventListener'. Use window.addEventListener instead.",
+                            "blur": "Unexpected use of 'blur'. Use window.blur instead.",
+                            "close": "Unexpected use of 'close'. Use window.close instead.",
+                            "closed": "Unexpected use of 'closed'. Use window.closed instead.",
+                            "confirm": "Unexpected use of 'confirm'. Use window.confirm instead.",
+                            "defaultStatus": "Unexpected use of 'defaultStatus'. Use window.defaultStatus instead.",
+                            "defaultstatus": "Unexpected use of 'defaultstatus'. Use window.defaultstatus instead.",
+                            "event": "Unexpected use of 'event'. Use window.event instead.",
+                            "external": "Unexpected use of 'external'. Use window.external instead.",
+                            "find": "Unexpected use of 'find'. Use window.find instead.",
+                            "focus": "Unexpected use of 'focus'. Use window.focus instead.",
+                            "frameElement": "Unexpected use of 'frameElement'. Use window.frameElement instead.",
+                            "frames": "Unexpected use of 'frames'. Use window.frames instead.",
+                            "history": "Unexpected use of 'history'. Use window.history instead.",
+                            "innerHeight": "Unexpected use of 'innerHeight'. Use window.innerHeight instead.",
+                            "innerWidth": "Unexpected use of 'innerWidth'. Use window.innerWidth instead.",
+                            "length": "Unexpected use of 'length'. Use window.length instead.",
+                            "location": "Unexpected use of 'location'. Use window.location instead.",
+                            "locationbar": "Unexpected use of 'locationbar'. Use window.locationbar instead.",
+                            "menubar": "Unexpected use of 'menubar'. Use window.menubar instead.",
+                            "moveBy": "Unexpected use of 'moveBy'. Use window.moveBy instead.",
+                            "moveTo": "Unexpected use of 'moveTo'. Use window.moveTo instead.",
+                            "name": "Unexpected use of 'name'. Use window.name instead.",
+                            "onblur": "Unexpected use of 'onblur'. Use window.onblur instead.",
+                            "onerror": "Unexpected use of 'onerror'. Use window.onerror instead.",
+                            "onfocus": "Unexpected use of 'onfocus'. Use window.onfocus instead.",
+                            "onload": "Unexpected use of 'onload'. Use window.onload instead.",
+                            "onresize": "Unexpected use of 'onresize'. Use window.onresize instead.",
+                            "onunload": "Unexpected use of 'onunload'. Use window.onunload instead.",
+                            "open": "Unexpected use of 'open'. Use window.open instead.",
+                            "opener": "Unexpected use of 'opener'. Use window.opener instead.",
+                            "opera": "Unexpected use of 'opera'. Use window.opera instead.",
+                            "outerHeight": "Unexpected use of 'outerHeight'. Use window.outerHeight instead.",
+                            "outerWidth": "Unexpected use of 'outerWidth'. Use window.outerWidth instead.",
+                            "pageXOffset": "Unexpected use of 'pageXOffset'. Use window.pageXOffset instead.",
+                            "pageYOffset": "Unexpected use of 'pageYOffset'. Use window.pageYOffset instead.",
+                            "parent": "Unexpected use of 'parent'. Use window.parent instead.",
+                            "print": "Unexpected use of 'print'. Use window.print instead.",
+                            "removeEventListener": "Unexpected use of 'removeEventListener'. Use window.removeEventListener instead.",
+                            "resizeBy": "Unexpected use of 'resizeBy'. Use window.resizeBy instead.",
+                            "resizeTo": "Unexpected use of 'resizeTo'. Use window.resizeTo instead.",
+                            "screen": "Unexpected use of 'screen'. Use window.screen instead.",
+                            "screenLeft": "Unexpected use of 'screenLeft'. Use window.screenLeft instead.",
+                            "screenTop": "Unexpected use of 'screenTop'. Use window.screenTop instead.",
+                            "screenX": "Unexpected use of 'screenX'. Use window.screenX instead.",
+                            "screenY": "Unexpected use of 'screenY'. Use window.screenY instead.",
+                            "scroll": "Unexpected use of 'scroll'. Use window.scroll instead.",
+                            "scrollbars": "Unexpected use of 'scrollbars'. Use window.scrollbars instead.",
+                            "scrollBy": "Unexpected use of 'scrollBy'. Use window.scrollBy instead.",
+                            "scrollTo": "Unexpected use of 'scrollTo'. Use window.scrollTo instead.",
+                            "scrollX": "Unexpected use of 'scrollX'. Use window.scrollX instead.",
+                            "scrollY": "Unexpected use of 'scrollY'. Use window.scrollY instead.",
+                            "self": "Unexpected use of 'self'. Use window.self instead.",
+                            "status": "Unexpected use of 'status'. Use window.status instead.",
+                            "statusbar": "Unexpected use of 'statusbar'. Use window.statusbar instead.",
+                            "stop": "Unexpected use of 'stop'. Use window.stop instead.",
+                            "toolbar": "Unexpected use of 'toolbar'. Use window.toolbar instead.",
+                            "top": "Unexpected use of 'top'. Use window.top instead."
+                        }
+                    }
+                },
+                "noRestrictedImports": {
+                    "level": "error",
+                    "options": {
+                        "paths": {
+                            ".": "Import './index' instead of '.'",
+                            "./": "Import './index' instead of './'",
+                            "..": "Import '../index' instead of '..'",
+                            "../": "Import '../index' instead of '../'"
+                        },
+                        "patterns": [
+                            {
+                                "group": ["**/index", "!./index", "!../index", "!../../index"],
+                                "message": "Remove the '/index' at the end of the import path"
+                            },
+                            {
+                                "group": ["../../../**"],
+                                "message": "Do not use '../../../' imports. Import from the src root instead"
+                            }
+                        ]
+                    }
+                },
+                "useConsistentMemberAccessibility": {
+                    "level": "error",
+                    "options": {
+                        "accessibility": "noPublic"
+                    }
+                },
+                "useConsistentObjectDefinitions": {
+                    "level": "error",
+                    "options": {
+                        "syntax": "shorthand"
+                    }
+                },
+                "useImportType": {
+                    "level": "error",
+                    "options": {
+                        "style": "auto"
+                    }
+                },
+                "noExcessiveClassesPerFile": "off",
+                "noExcessiveLinesPerFile": "off",
+                "noIncrementDecrement": "off",
+                "noInlineStyles": "off",
+                "noJsxLiterals": "off",
+                "noMagicNumbers": "off",
+                "noTernary": "off",
+                "useAtIndex": "off",
+                "useConsistentCurlyBraces": "off",
+                "useConsistentMethodSignatures": "off",
+                "useDestructuring": "off",
+                "useDomQuerySelector": "off",
+                "useErrorCause": "off",
+                "useExportsLast": "off",
+                "useForOf": "off",
+                "useNamedCaptureGroup": "off",
+                "useNumericSeparators": "off",
+                "useTemplate": "off",
+                "useThisInClassMethods": "off",
+                "noContinue": "off"
+            },
+            "suspicious": {
+                "noExplicitAny": "off",
+                "noShadow": "off",
+                "noUnnecessaryConditions": "off",
+                "useArraySortCompare": "off",
+                "noConsole": {
+                    "level": "error",
+                    "options": {
+                        "allow": ["info", "warn", "error"]
+                    }
+                },
+                "noDoubleEquals": {
+                    "level": "error",
+                    "options": {
+                        "ignoreNull": true
+                    }
+                },
+                "noAlert": "off",
+                "noBitwiseOperators": "off",
+                "noUnassignedVariables": "off"
+            },
+            "security": {
+                "noSecrets": {
+                    "level": "error",
+                    "options": {
+                        "entropyThreshold": 60
+                    }
+                }
+            }
+        }
+    },
+    "overrides": [
+        {
+            "includes": ["**"],
+            "linter": {
+                "rules": {
+                    "nursery": {
+                        "noBaseToString": "off",
+                        "noExcessiveStatementsPerFunction": "off",
+                        "noFloatingPromises": "off",
+                        "noMeaninglessVoidOperator": "off",
+                        "noMisleadingReturnType": "off",
+                        "noMisusedPromises": "off",
+                        "noNestedSwitch": "off",
+                        "noNestedTemplateLiterals": "off",
+                        "noNull": "off",
+                        "noReactObjectTypeAsDefaultProp": "off",
+                        "noSelfImport": "off",
+                        "noTailwindArbitraryValue": "off",
+                        "noTailwindLegacyUtilities": "off",
+                        "noTailwindRawColors": "off",
+                        "noTailwindRestyledComponents": "off",
+                        "noUndeclaredClasses": "off",
+                        "noUndeclaredCustomProperties": "off",
+                        "noUnreadableForOfExpression": "off",
+                        "noUnsafePlusOperands": "off",
+                        "noUnsafeTypeAssertion": "off",
+                        "noUnsafeReturn": "off",
+                        "noUnsafeUnaryMinus": "off",
+                        "noUnusedClasses": "off",
+                        "noUselessTypeConversion": "off",
+                        "useAwaitThenable": "off",
+                        "useCapitalizedConstructors": "off",
+                        "useConsistentFunctionStyle": "off",
+                        "useControlLabel": "off",
+                        "useDisposables": "off",
+                        "useExhaustiveSwitchCases": "off",
+                        "useExpectToContain": "off",
+                        "useIncludes": "off",
+                        "useLowercaseTestTitle": "off",
+                        "useMatchingFunctionName": "off",
+                        "useNullishCoalescing": "off",
+                        "useReactCompiler": "off",
+                        "useReactFunctionComponentDefinition": "off",
+                        "useReactNamingConvention": "off",
+                        "useRegexpExec": "off",
+                        "useStrictBooleanExpressions": "off",
+                        "useStringStartsEndsWith": "off",
+                        "useTailwindShorthandClasses": "off",
+                        "useTailwindSortedClasses": "off",
+                        "useTailwindStaticClassStrings": "off",
+                        "useValidTestTitle": "off"
+                    }
+                }
+            }
+        },
+        {
+            "includes": ["src/index.ts"],
+            "linter": {
+                "rules": {
+                    "performance": {
+                        "noBarrelFile": "off"
+                    }
+                }
+            }
+        },
+        {
+            "includes": ["src/solid/Module.ts"],
+            "linter": {
+                "rules": {
+                    "suspicious": {
+                        "noEmptyInterface": "off"
+                    }
+                }
+            }
+        },
+        {
+            "includes": ["src/solid/Module.ts", "src/solid/PageContext.tsx"],
+            "linter": {
+                "rules": {
+                    "complexity": {
+                        "noBannedTypes": "off"
+                    }
+                }
+            }
+        }
+    ]
 }

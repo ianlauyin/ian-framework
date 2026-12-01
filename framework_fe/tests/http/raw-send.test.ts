@@ -1,13 +1,8 @@
-import {afterEach, describe, expect, it, vi} from "vitest";
-
+import {describe, expect, it, vi} from "vitest";
 import {type ApiError, NetworkConnectionException} from "../../src/http/network";
 import {rawSend} from "../../src/http/raw-send";
 
-describe("rawSend", () => {
-    afterEach(() => {
-        vi.unstubAllGlobals();
-    });
-
+describe(rawSend, () => {
     it("throws ApiError when the response is not ok", async () => {
         vi.stubGlobal(
             "fetch",
@@ -177,8 +172,8 @@ describe("rawSend", () => {
 
         const result: any = await rawSend("/item", {method: "GET"});
 
-        expect(result.at).toEqual(new Date("2026-10-25T12:00:00Z"));
+        expect(result.at).toStrictEqual(new Date("2026-10-25T12:00:00Z"));
         expect(result.day).toBe("2026-10-25");
-        expect(result.nested[0].at).toEqual(new Date("2026-10-25T12:00:00.123Z"));
+        expect(result.nested[0].at).toStrictEqual(new Date("2026-10-25T12:00:00.123Z"));
     });
 });

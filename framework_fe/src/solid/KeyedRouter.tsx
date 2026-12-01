@@ -1,7 +1,7 @@
 import {createRouter, type RouteDefinition, type RouteSectionProps, useLocation, useNavigate} from "@solidjs/router";
-import type {JSX} from "@solidjs/web";
 import {createEffect, createMemo, Show} from "solid-js";
 import {AsyncContent} from "./async";
+import type {JSX} from "@solidjs/web";
 
 export interface KeyedRoutes<Key extends string> {
     key: Key;
@@ -16,12 +16,12 @@ export interface KeyedRouterProps<Key extends string> {
 }
 
 export function KeyedRouter<Key extends string>(props: KeyedRouterProps<Key>): JSX.Element {
-    const activeGroups = createMemo(() => props.keyed.filter(group => props.activeKeys.includes(group.key)), {equals: sameKeys});
+    const activeGroups = createMemo(() => props.keyed.filter(group => props.activeKeys.includes(group.key)), {equals: hasSameKeys});
 
     return (
         <Show when={activeGroups()} keyed>
-            {groups => {
-                const Layout = (layoutProps: RouteSectionProps) => <AsyncContent loadingOverlay={props.loadingOverlay}>{layoutProps.children}</AsyncContent>;
+            {(groups: KeyedRoutes<Key>[]): JSX.Element => {
+                const Layout = (layoutProps: RouteSectionProps): JSX.Element => <AsyncContent loadingOverlay={props.loadingOverlay}>{layoutProps.children}</AsyncContent>;
                 const Router = createRouter({
                     routes: [
                         {
@@ -37,7 +37,7 @@ export function KeyedRouter<Key extends string>(props: KeyedRouterProps<Key>): J
     );
 }
 
-function sameKeys<Key extends string>(previous: readonly KeyedRoutes<Key>[], next: readonly KeyedRoutes<Key>[]): boolean {
+function hasSameKeys<Key extends string>(previous: readonly KeyedRoutes<Key>[], next: readonly KeyedRoutes<Key>[]): boolean {
     return previous.length === next.length && previous.every((group, index) => group.key === next[index].key);
 }
 
@@ -47,7 +47,9 @@ function Fallback(props: {path: string}): JSX.Element {
     createEffect(
         () => [location.pathname, props.path] as const,
         ([pathname, path]) => {
-            if (pathname === path) return;
+            if (pathname === path) {
+                return;
+            }
             navigate(path, {replace: true});
         }
     );
