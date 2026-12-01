@@ -52,3 +52,9 @@ impl ShutdownReceiver {
         });
     }
 }
+
+impl Default for ShutdownReceiver {
+    fn default() -> Self {
+        Self::new()
+    }
+}

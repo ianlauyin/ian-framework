@@ -7,8 +7,6 @@ mod with_log;
 
 use std::sync::{Mutex, Once};
 
-use axum;
-
 use ian_framework_rs::http::router::ClientLogEvent;
 use ian_framework_rs::logging::{
     DEFAULT_MASK_PATTERNS, HttpLogShipper, LogEvent, LogRequest, Logger,

@@ -23,6 +23,10 @@ impl LogBuffer {
         self.events.len()
     }
 
+    pub fn is_empty(&self) -> bool {
+        self.events.is_empty()
+    }
+
     pub fn push(&mut self, event: LogEvent) {
         while self.events.len() >= CAPACITY {
             self.events.pop_front();
@@ -59,5 +63,11 @@ impl LogBuffer {
 
     fn meets_capacity_warn(&self) -> bool {
         (self.events.len() as u128) * 5 >= (CAPACITY as u128) * 4
+    }
+}
+
+impl Default for LogBuffer {
+    fn default() -> Self {
+        Self::new()
     }
 }

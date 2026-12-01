@@ -53,6 +53,8 @@ google-cloud-secretmanager-v1 = { version = "2", optional = true }
 google-cloud-storage = { version = "1", optional = true }
 google-cloud-wkt = { version = "1", optional = true }
 redis = { version = "1", features = ["connection-manager", "tokio-comp"], optional = true }
+
+[target.'cfg(target_os = "linux")'.dependencies]
 rustix = { version = "1", features = ["fs"], optional = true }
 
 [dev-dependencies]

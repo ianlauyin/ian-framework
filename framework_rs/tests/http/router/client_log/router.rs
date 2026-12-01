@@ -3,7 +3,6 @@ use axum::body::Body;
 use axum::extract::Request;
 use axum::http::StatusCode;
 use axum::middleware::from_fn;
-use serde_json;
 use tower::ServiceExt;
 
 use ian_framework_rs::http::middleware::access_log;
