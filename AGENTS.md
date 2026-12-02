@@ -20,6 +20,9 @@ Before you read or change a file in `lint/`, read `catalog/lint.md`.
 
 Always value performance/efficiency/simplicity over strict correctness/defensive design, let me know if there is any trade off to make.
 
+- Keep comments minimal and focused on intent or non-obvious behaviour
+- Prefer straightforward code over unnecessary encapsulation and abstraction
+
 ### framework_fe
 
 - After a refactor:
