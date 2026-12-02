@@ -1,5 +1,7 @@
 # Framework
 
+Write all text in ASD-STE100 (Simplified Technical English).
+
 This repository is the framework.
 Do not put business logic in this repository.
 
@@ -7,19 +9,13 @@ Before you read or change a file in `framework_rs/`, read `catalog/framework_rs.
 Before you read or change a file in `framework_fe/`, read `catalog/framework_fe.md`.
 Before you read or change a file in `lint/`, read `catalog/lint.md`.
 
-## Rules
+## Debugging
 
-| File | When to read |
-| --- | --- |
-| `rules/lint-crate.md` | Before the first edit in `lint/` |
-| `rules/debugging.md` | Before you fix a bug or find the cause of an error |
-| `rules/git-convention.md` | Before you make a git commit |
-| `rules/writing.md` | Before you write or update a markdown file |
+When you fix a bug or find the cause of an error, give evidence for each claim.
 
 ## Coding style
 
-Always value performance/efficiency/simplicity over strict correctness/defensive design, let me know if there is any trade off to make.
-
+- Always value performance/efficiency/simplicity over strict correctness/defensive design, let me know if there is any trade off to make.
 - Keep comments minimal and focused on intent or non-obvious behaviour
 - Prefer straightforward code over unnecessary encapsulation and abstraction
 
@@ -37,4 +33,10 @@ Always value performance/efficiency/simplicity over strict correctness/defensive
 - After a refactor:
   1. cd to `framework_rs/`.
   2. Run `cargo fmt`, `cargo clippy` and `cargo test`, fix all the errors that they show.
-  3. Run `cargo run --manifest-path ../lint/Cargo.toml --quiet -- be ..`, fix all the errors that it
+  3. Run `cargo run --manifest-path ../lint/Cargo.toml --quiet -- be ..`, fix all the errors that it shows.
+
+### lint
+
+- After a refactor:
+  1. cd to `lint/`.
+  2. Run `cargo fmt`, `cargo clippy` and `cargo test`, fix all the errors that they show.
