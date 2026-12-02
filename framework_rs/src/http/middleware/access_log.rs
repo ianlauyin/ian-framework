@@ -1,7 +1,7 @@
 use std::collections::BTreeMap;
 use std::convert::Infallible;
 use std::mem;
-use std::sync::{Arc, Mutex, MutexGuard};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Instant;
 
 use axum::extract::{FromRequestParts, MatchedPath, Request};
@@ -13,7 +13,6 @@ use crate::exception::Exception;
 use crate::http::headers::client::{client_ip, user_agent};
 use crate::logging::record;
 use crate::logging::{LogEvent, LogValue};
-use crate::mutex;
 
 pub const CANCELLED: &str = "request was cancelled";
 
@@ -32,7 +31,7 @@ impl AccessLog {
     }
 
     fn lock(&self) -> MutexGuard<'_, Fields> {
-        mutex::lock(&self.fields)
+        self.fields.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
     fn take(&self) -> Fields {

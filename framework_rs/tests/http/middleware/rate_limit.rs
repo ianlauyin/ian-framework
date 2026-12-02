@@ -11,7 +11,6 @@ use axum::routing::get;
 use tower::ServiceExt as _;
 
 use ian_framework_rs::http::middleware::rate_limit::*;
-use ian_framework_rs::mutex;
 
 const PRUNE_AT: usize = 100;
 
@@ -103,7 +102,7 @@ fn prunes_full_buckets_when_the_map_is_large() {
     }
     let later = now + Duration::from_secs(10);
     limiter.check(None, later).unwrap();
-    assert_eq!(mutex::lock(&limiter.buckets).len(), 1);
+    assert_eq!(limiter.buckets.lock().unwrap().len(), 1);
 }
 
 #[test]
@@ -117,7 +116,7 @@ fn evicts_the_oldest_buckets_when_no_bucket_is_full() {
     let at = now + Duration::from_millis(PRUNE_AT as u64);
     limiter.check(None, at).unwrap();
     let evict_count = limiter.evict_count();
-    let buckets = mutex::lock(&limiter.buckets);
+    let buckets = limiter.buckets.lock().unwrap();
     assert_eq!(buckets.len(), PRUNE_AT - evict_count + 1);
     assert!(!buckets.contains_key(&Some(key(0))));
     assert!(!buckets.contains_key(&Some(key(evict_count - 1))));
@@ -141,7 +140,7 @@ fn a_prune_at_of_one_keeps_only_the_newest_key() {
     let now = Instant::now();
     limiter.check(Some(key(1)), now).unwrap();
     limiter.check(Some(key(2)), now).unwrap();
-    let buckets = mutex::lock(&limiter.buckets);
+    let buckets = limiter.buckets.lock().unwrap();
     assert_eq!(buckets.len(), 1);
     assert!(buckets.contains_key(&Some(key(2))));
 }

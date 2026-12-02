@@ -22,7 +22,6 @@ use tracing::subscriber;
 use ian_framework_rs::exception::Exception;
 use ian_framework_rs::logging::logger::log_buffer::{CAPACITY, CAPACITY_WARN_NOTE, SHIP_CHUNK};
 use ian_framework_rs::logging::{HttpLogShipper, LogEvent, LogRequest, LogShipper, Logger};
-use ian_framework_rs::mutex;
 use ian_framework_rs::shutdown::ShutdownReceiver;
 
 use crate::logging::{
@@ -50,7 +49,7 @@ impl LogShipper for MemoryShipper {
         events: &'a [LogEvent],
     ) -> Pin<Box<dyn Future<Output = Result<(), Exception>> + Send + 'a>> {
         Box::pin(async move {
-            mutex::lock(&self.shipped).extend_from_slice(events);
+            self.shipped.lock().unwrap().extend_from_slice(events);
             Ok(())
         })
     }
@@ -70,7 +69,7 @@ async fn a_project_shipper_gets_the_masked_batch() {
     shipper.record(LogEvent::info("two"));
     assert_eq!(shipper.send_buffer().await.unwrap(), 2);
     assert_eq!(shipper.buffered_len(), 0);
-    let shipped = mutex::lock(&shipped);
+    let shipped = shipped.lock().unwrap();
     assert_eq!(shipped.len(), 2);
     assert_eq!(shipped[0].action, "one");
     assert_eq!(shipped[0].extra["password"], "***");
@@ -265,7 +264,7 @@ async fn shutdown_flush_stops_after_three_failed_retries() {
         .unwrap()
         .unwrap();
     assert_eq!(buffered_events(&shipper)[0].action, "keep");
-    let reports = mutex::lock(&traced);
+    let reports = traced.lock().unwrap();
     assert!(reports.iter().any(|report| {
         report.message == "cannot flush buffered log events before shutdown"
             && report.buffered == Some(1)
@@ -479,7 +478,7 @@ impl tracing::Subscriber for FlushReport {
             message: String::new(),
         };
         event.record(&mut traced);
-        mutex::lock(&self.events).push(traced);
+        self.events.lock().unwrap().push(traced);
     }
 
     fn enter(&self, _: &Id) {}

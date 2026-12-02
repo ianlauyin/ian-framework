@@ -1,18 +1,17 @@
 use std::env;
 use std::ffi::OsStr;
 use std::os::unix::ffi::OsStrExt as _;
-use std::sync::{Mutex, MutexGuard};
+use std::sync::{Mutex, MutexGuard, PoisonError};
 
 use ian_framework_rs::env::*;
 use ian_framework_rs::exception::Exception;
-use ian_framework_rs::mutex;
 
 const OPTIONAL_NAME: &str = "MY_APP_OPTIONAL";
 const REQUIRED_NAME: &str = "MY_APP_REQUIRED";
 
 pub(crate) fn env_lock() -> MutexGuard<'static, ()> {
     static LOCK: Mutex<()> = Mutex::new(());
-    mutex::lock(&LOCK)
+    LOCK.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
 pub(crate) fn not_unicode() -> &'static OsStr {

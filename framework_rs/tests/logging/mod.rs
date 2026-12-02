@@ -21,7 +21,6 @@ use ian_framework_rs::http::router::ClientLogEvent;
 use ian_framework_rs::logging::{
     DEFAULT_MASK_PATTERNS, HttpLogShipper, LogEvent, LogRequest, Logger,
 };
-use ian_framework_rs::mutex;
 
 static GLOBAL_LOGGER: Once = Once::new();
 static SHIPPED: Mutex<Vec<Vec<LogEvent>>> = Mutex::new(Vec::new());
@@ -89,7 +88,9 @@ pub(crate) async fn wait_for(done: impl Fn() -> bool) {
 }
 
 pub(crate) fn shipped_batches(action: &str) -> Vec<Vec<LogEvent>> {
-    mutex::lock(&SHIPPED)
+    SHIPPED
+        .lock()
+        .unwrap()
         .iter()
         .filter(|batch| batch.iter().any(|event| event.action == action))
         .cloned()
@@ -122,7 +123,7 @@ async fn receive_batch(
         .events
         .iter()
         .any(|event| event.action == REFUSED_ACTION);
-    mutex::lock(&SHIPPED).push(log.events);
+    SHIPPED.lock().unwrap().push(log.events);
     let status = if refused {
         StatusCode::SERVICE_UNAVAILABLE
     } else {

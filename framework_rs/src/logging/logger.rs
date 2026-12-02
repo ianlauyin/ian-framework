@@ -9,7 +9,6 @@ use crate::exception::Exception;
 use crate::logging::LogEvent;
 use crate::logging::log_shipper::LogShipper;
 use crate::logging::mask::Masks;
-use crate::mutex;
 use crate::shutdown::ShutdownReceiver;
 
 pub mod installed;
@@ -85,7 +84,10 @@ impl Logger {
     }
 
     pub fn lock_buffer(&self) -> sync::MutexGuard<'_, log_buffer::LogBuffer> {
-        mutex::lock(&self.inner.buffer)
+        self.inner
+            .buffer
+            .lock()
+            .unwrap_or_else(sync::PoisonError::into_inner)
     }
 
     pub fn buffered_len(&self) -> usize {

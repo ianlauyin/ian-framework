@@ -1,4 +1,4 @@
-use ian_framework_rs::token::is_token68;
+use ian_framework_rs::validation::token::is_token68;
 
 #[test]
 fn only_a_token68_text_is_accepted() {

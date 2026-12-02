@@ -1,6 +1,6 @@
 use std::collections::HashMap;
 use std::net::{IpAddr, Ipv6Addr};
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
 use axum::extract::{Request, State};
@@ -14,7 +14,6 @@ use crate::http::error_code;
 use crate::http::headers::client_ip;
 use crate::logging::LogEvent;
 use crate::logging::record;
-use crate::mutex;
 
 pub const RATE_LIMIT_PRUNE_AT_INVALID: &str = "RATE_LIMIT_PRUNE_AT_INVALID";
 
@@ -45,7 +44,7 @@ impl RateLimiter {
     }
 
     pub fn check(&self, key: Option<IpAddr>, now: Instant) -> Result<(), Exception> {
-        let mut buckets = mutex::lock(&self.buckets);
+        let mut buckets = self.buckets.lock().unwrap_or_else(PoisonError::into_inner);
         self.make_room(&mut buckets, key, now);
         let bucket = buckets.entry(key).or_insert(Bucket {
             tokens: self.capacity,
@@ -67,7 +66,7 @@ impl RateLimiter {
         if self.refill_per_sec <= 0.0 {
             return UNKNOWN_WAIT;
         }
-        let buckets = mutex::lock(&self.buckets);
+        let buckets = self.buckets.lock().unwrap_or_else(PoisonError::into_inner);
         let Some(bucket) = buckets.get(&key) else {
             return UNKNOWN_WAIT;
         };
