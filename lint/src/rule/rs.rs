@@ -10,7 +10,6 @@ pub mod impl_order;
 pub mod import_order;
 pub mod inherent_impl;
 pub mod json_camel_case;
-pub mod mutex_lock;
 pub mod no_comments;
 pub mod no_framework_alias;
 pub mod no_nested_import;

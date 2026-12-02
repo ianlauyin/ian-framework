@@ -7,7 +7,6 @@ mod impl_order;
 mod import_order;
 mod inherent_impl;
 mod json_camel_case;
-mod mutex_lock;
 mod no_comments;
 mod no_framework_alias;
 mod no_nested_import;
