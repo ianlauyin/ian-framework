@@ -326,7 +326,7 @@ async fn db_ops_in_a_request_aggregate_fast_successes_and_link_errors() {
                 let db = ok_db.clone();
                 async move {
                     let rows: &[Row] = &[];
-                    let _ = db::insert_batch(&db, rows).await;
+                    let _ = db::insert_batch!(&db, rows).await;
                     StatusCode::OK
                 }
             }),
@@ -337,7 +337,7 @@ async fn db_ops_in_a_request_aggregate_fast_successes_and_link_errors() {
                 let db = err_db.clone();
                 async move {
                     let empty: Vec<Condition<'_, Row>> = Vec::new();
-                    db::delete(&db, empty).await.map(|_| StatusCode::OK)
+                    db::delete!(&db, empty).await.map(|_| StatusCode::OK)
                 }
             }),
         )

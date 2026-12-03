@@ -82,16 +82,16 @@ fn model_metadata_and_column_constants_work() {
 async fn update_and_delete_reject_empty_conditions_or_assignments() {
     let db = lazy_db();
     let empty_conds: Vec<Condition<'_, User>> = Vec::new();
-    let err = db::delete(&db, empty_conds).await.unwrap_err();
+    let err = db::delete!(&db, empty_conds).await.unwrap_err();
     assert_eq!(err.code(), DB_INVALID_QUERY);
 
     let empty_conds: Vec<Condition<'_, User>> = Vec::new();
-    let err = db::update(&db, empty_conds, User::name.set("x"))
+    let err = db::update!(&db, empty_conds, User::name.set("x"))
         .await
         .unwrap_err();
     assert_eq!(err.code(), DB_INVALID_QUERY);
 
-    let err = db::update(&db, User::id.eq(1), []).await.unwrap_err();
+    let err = db::update!(&db, User::id.eq(1), []).await.unwrap_err();
     assert_eq!(err.code(), DB_INVALID_QUERY);
 }
 
@@ -121,10 +121,10 @@ async fn json_encoding_errors_return_invalid_query_instead_of_panicking() {
         payload: FailingJson,
     };
 
-    let insert_err = db::insert(&db, &row).await.unwrap_err();
+    let insert_err = db::insert!(&db, &row).await.unwrap_err();
     assert_eq!(insert_err.code(), DB_INVALID_QUERY);
 
-    let update_err = db::update(
+    let update_err = db::update!(
         &db,
         BadJsonRow::id.eq(1),
         BadJsonRow::payload.set(Json(&row.payload)),
@@ -133,7 +133,7 @@ async fn json_encoding_errors_return_invalid_query_instead_of_panicking() {
     .unwrap_err();
     assert_eq!(update_err.code(), DB_INVALID_QUERY);
 
-    let select_err = db::select_one(&db, BadJsonRow::payload.eq(Json(&row.payload)))
+    let select_err = db::select_one!(&db, BadJsonRow::payload.eq(Json(&row.payload)))
         .await
         .unwrap_err();
     assert_eq!(select_err.code(), DB_INVALID_QUERY);
@@ -163,9 +163,9 @@ async fn query_futures_are_send() {
     let profiles = vec![profile.clone()];
 
     assert_send(async move {
-        let _ = db::select_one(&db, User::id.eq(1)).await;
+        let _ = db::select_one!(&db, User::id.eq(1)).await;
         if let Ok(mut tx) = db.begin().await {
-            let _ = db::select_one_for_update(&mut tx, User::id.eq(1)).await;
+            let _ = db::select_one_for_update!(&mut tx, User::id.eq(1)).await;
         }
         let _ = db::select_all!(&db, User::id.eq(1)).await;
         let _ = db::select_all!(
@@ -175,11 +175,11 @@ async fn query_futures_are_send() {
             limit = 10,
         )
         .await;
-        let _ = db::insert(&db, &profile).await;
-        let _ = db::insert_or_ignore(&db, &profile).await;
-        let _ = db::insert_batch(&db, &profiles).await;
-        let _ = db::update(&db, User::id.eq(1), User::name.set("x")).await;
-        let _ = db::delete(&db, User::id.eq(1)).await;
+        let _ = db::insert!(&db, &profile).await;
+        let _ = db::insert_or_ignore!(&db, &profile).await;
+        let _ = db::insert_batch!(&db, &profiles).await;
+        let _ = db::update!(&db, User::id.eq(1), User::name.set("x")).await;
+        let _ = db::delete!(&db, User::id.eq(1)).await;
         let _ = db::sql!("SELECT $1", 1_i32).execute(&db).await;
         let _ = db::sql!("SELECT $1", 1_i32)
             .fetch_scalar::<_, i32>(&db)

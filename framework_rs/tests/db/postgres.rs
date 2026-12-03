@@ -105,13 +105,13 @@ async fn verify_insert_and_select(db: &Db) -> Account {
         },
         created_at: Utc::now(),
     };
-    let alice = db::insert(db, &alice_in).await.unwrap();
+    let alice = db::insert!(db, &alice_in).await.unwrap();
     assert!(alice.id > 0);
     assert_eq!(alice.email, "alice@example.com");
     assert_eq!(alice.team.as_deref(), Some("core"));
     assert_eq!(alice.meta, alice_in.meta);
 
-    let duplicate = db::insert(db, &alice_in).await.unwrap_err();
+    let duplicate = db::insert!(db, &alice_in).await.unwrap_err();
     assert_eq!(duplicate.code(), DB_UNIQUE_VIOLATION);
 
     let bob_in = Account {
@@ -135,18 +135,18 @@ async fn verify_insert_and_select(db: &Db) -> Account {
         },
         ..bob_in.clone()
     };
-    let batch = db::insert_batch(db, &[bob_in, carol_in]).await.unwrap();
+    let batch = db::insert_batch!(db, &[bob_in, carol_in]).await.unwrap();
     assert_eq!(batch, 2);
     let empty: &[Account] = &[];
-    assert_eq!(db::insert_batch(db, empty).await.unwrap(), 0);
+    assert_eq!(db::insert_batch!(db, empty).await.unwrap(), 0);
 
-    let found_one = db::select_one(db, Account::id.eq(alice.id))
+    let found_one = db::select_one!(db, Account::id.eq(alice.id))
         .await
         .unwrap()
         .unwrap();
     assert_eq!(found_one, alice);
 
-    let found_multi = db::select_one(
+    let found_multi = db::select_one!(
         db,
         [
             Account::email.eq("alice@example.com"),
@@ -158,7 +158,7 @@ async fn verify_insert_and_select(db: &Db) -> Account {
     .unwrap();
     assert_eq!(found_multi.id, alice.id);
 
-    let missing = db::select_one(db, Account::id.eq(999_999)).await.unwrap();
+    let missing = db::select_one!(db, Account::id.eq(999_999)).await.unwrap();
     assert!(missing.is_none());
 
     let core_team = db::select_all!(db, Account::team.eq("core")).await.unwrap();
@@ -206,7 +206,7 @@ async fn verify_insert_and_select(db: &Db) -> Account {
 }
 
 async fn verify_insert_or_ignore(db: &Db, alice: &Account) {
-    let ignored = db::insert_or_ignore(db, alice).await.unwrap();
+    let ignored = db::insert_or_ignore!(db, alice).await.unwrap();
     assert!(ignored.is_none());
 
     let dave_in = Account {
@@ -215,13 +215,13 @@ async fn verify_insert_or_ignore(db: &Db, alice: &Account) {
         team: Some("ops".to_owned()),
         ..alice.clone()
     };
-    let dave = db::insert_or_ignore(db, &dave_in).await.unwrap().unwrap();
+    let dave = db::insert_or_ignore!(db, &dave_in).await.unwrap().unwrap();
     assert!(dave.id > alice.id);
     assert_eq!(dave.email, "dave@example.com");
 }
 
 async fn verify_update_delete_constraints_and_tx(db: &Db, alice: &Account) {
-    let updated = db::update(
+    let updated = db::update!(
         db,
         Account::id.eq(alice.id),
         [
@@ -237,7 +237,7 @@ async fn verify_update_delete_constraints_and_tx(db: &Db, alice: &Account) {
     .unwrap();
     assert_eq!(updated, 1);
 
-    let reloaded = db::select_one(db, Account::id.eq(alice.id))
+    let reloaded = db::select_one!(db, Account::id.eq(alice.id))
         .await
         .unwrap()
         .unwrap();
@@ -247,7 +247,7 @@ async fn verify_update_delete_constraints_and_tx(db: &Db, alice: &Account) {
 
     verify_typed_helpers_and_for_update(db, alice, &reloaded).await;
 
-    let check_err = db::update(db, Account::id.eq(alice.id), Account::name.set(""))
+    let check_err = db::update!(db, Account::id.eq(alice.id), Account::name.set(""))
         .await
         .unwrap_err();
     assert_eq!(check_err.code(), DB_CHECK_VIOLATION);
@@ -266,7 +266,7 @@ async fn verify_update_delete_constraints_and_tx(db: &Db, alice: &Account) {
         code: "bad".to_owned(),
         label: "Bad".to_owned(),
     };
-    let fk_err = db::insert(db, &bad_item).await.unwrap_err();
+    let fk_err = db::insert!(db, &bad_item).await.unwrap_err();
     assert_eq!(fk_err.code(), DB_FOREIGN_KEY_VIOLATION);
 
     let item = Item {
@@ -274,10 +274,10 @@ async fn verify_update_delete_constraints_and_tx(db: &Db, alice: &Account) {
         code: "p1".to_owned(),
         label: "Plan 1".to_owned(),
     };
-    let inserted_item = db::insert(db, &item).await.unwrap();
+    let inserted_item = db::insert!(db, &item).await.unwrap();
     assert_eq!(inserted_item, item);
 
-    let loaded_item = db::select_one(db, [Item::account_id.eq(alice.id), Item::code.eq("p1")])
+    let loaded_item = db::select_one!(db, [Item::account_id.eq(alice.id), Item::code.eq("p1")])
         .await
         .unwrap()
         .unwrap();
@@ -285,7 +285,7 @@ async fn verify_update_delete_constraints_and_tx(db: &Db, alice: &Account) {
 
     let tx_err = db
         .transaction(async |tx| {
-            let affected = db::update(
+            let affected = db::update!(
                 &mut *tx,
                 Account::id.eq(alice.id),
                 Account::name.set("Rolled"),
@@ -298,7 +298,7 @@ async fn verify_update_delete_constraints_and_tx(db: &Db, alice: &Account) {
         .unwrap_err();
     assert_eq!(tx_err.code(), TEST_ERR);
 
-    let after_rollback = db::select_one(db, Account::id.eq(alice.id))
+    let after_rollback = db::select_one!(db, Account::id.eq(alice.id))
         .await
         .unwrap()
         .unwrap();
@@ -316,19 +316,19 @@ async fn verify_update_delete_constraints_and_tx(db: &Db, alice: &Account) {
     .unwrap();
     assert_eq!(count, 1);
 
-    let deleted_items = db::delete(db, [Item::account_id.eq(alice.id), Item::code.eq("p1")])
+    let deleted_items = db::delete!(db, [Item::account_id.eq(alice.id), Item::code.eq("p1")])
         .await
         .unwrap();
     assert_eq!(deleted_items, 1);
 
     verify_large_insert_batch(db, alice).await;
 
-    let deleted_accounts = db::delete(db, Account::id.eq(alice.id)).await.unwrap();
+    let deleted_accounts = db::delete!(db, Account::id.eq(alice.id)).await.unwrap();
     assert_eq!(deleted_accounts, 1);
 }
 
 async fn verify_typed_helpers_and_for_update(db: &Db, alice: &Account, reloaded: &Account) {
-    let typed_updated = db::update(
+    let typed_updated = db::update!(
         db,
         Account::id.eq(alice.id),
         [Account::points.add(5), Account::created_at.set_now()],
@@ -336,7 +336,7 @@ async fn verify_typed_helpers_and_for_update(db: &Db, alice: &Account, reloaded:
     .await
     .unwrap();
     assert_eq!(typed_updated, 1);
-    let after_add = db::select_one(db, Account::id.eq(alice.id))
+    let after_add = db::select_one!(db, Account::id.eq(alice.id))
         .await
         .unwrap()
         .unwrap();
@@ -346,20 +346,20 @@ async fn verify_typed_helpers_and_for_update(db: &Db, alice: &Account, reloaded:
     let locked = db
         .transaction(async |tx| {
             let row: Option<Account> =
-                db::select_one_for_update(tx, Account::id.eq(alice.id)).await?;
+                db::select_one_for_update!(tx, Account::id.eq(alice.id)).await?;
             let missing = db::sql!("SELECT id FROM orm_accounts WHERE id = $1", -1_i64)
                 .fetch_scalar::<_, i64>(&mut *tx)
                 .await
                 .unwrap_err();
             assert_eq!(missing.code(), DB_NOT_FOUND);
-            db::update(tx, Account::id.eq(alice.id), Account::points.add(-3)).await?;
+            db::update!(tx, Account::id.eq(alice.id), Account::points.add(-3)).await?;
             Ok(row)
         })
         .await
         .unwrap()
         .unwrap();
     assert_eq!(locked.id, alice.id);
-    let after_lock = db::select_one(db, Account::id.eq(alice.id))
+    let after_lock = db::select_one!(db, Account::id.eq(alice.id))
         .await
         .unwrap()
         .unwrap();
@@ -375,29 +375,31 @@ async fn verify_large_insert_batch(db: &Db, alice: &Account) {
             label: "batch".to_owned(),
         })
         .collect();
-    let inserted = db::insert_batch(db, &items).await.unwrap();
+    let inserted = db::insert_batch!(db, &items).await.unwrap();
     assert_eq!(inserted, total as u64);
 
-    let deleted = db::delete(db, Item::account_id.eq(alice.id)).await.unwrap();
+    let deleted = db::delete!(db, Item::account_id.eq(alice.id))
+        .await
+        .unwrap();
     assert_eq!(deleted, total as u64);
 }
 
 async fn verify_aborted_tx_commit_fails(db: &Db, alice: &Account) {
     let mut tx = db.begin().await.unwrap();
-    db::update(
+    db::update!(
         &mut tx,
         Account::id.eq(alice.id),
         Account::name.set("Lost Write"),
     )
     .await
     .unwrap();
-    let dup = db::insert(&mut tx, alice).await.unwrap_err();
+    let dup = db::insert!(&mut tx, alice).await.unwrap_err();
     assert_eq!(dup.code(), DB_UNIQUE_VIOLATION);
 
     let commit_err = tx.commit().await.unwrap_err();
     assert_eq!(commit_err.code(), DB_QUERY_FAILED);
 
-    let still = db::select_one(db, Account::id.eq(alice.id))
+    let still = db::select_one!(db, Account::id.eq(alice.id))
         .await
         .unwrap()
         .unwrap();
@@ -406,7 +408,7 @@ async fn verify_aborted_tx_commit_fails(db: &Db, alice: &Account) {
 
 async fn verify_handled_errors_keep_tx(db: &Db, alice: &Account) {
     let mut tx = db.begin().await.unwrap();
-    db::update(&mut tx, Account::id.eq(alice.id), Account::points.add(1))
+    db::update!(&mut tx, Account::id.eq(alice.id), Account::points.add(1))
         .await
         .unwrap();
 
@@ -424,11 +426,11 @@ async fn verify_handled_errors_keep_tx(db: &Db, alice: &Account) {
         })
         .collect();
     items.push(items[0].clone());
-    let batch_err = db::insert_batch(&mut tx, &items).await.unwrap_err();
+    let batch_err = db::insert_batch!(&mut tx, &items).await.unwrap_err();
     assert_eq!(batch_err.code(), DB_UNIQUE_VIOLATION);
 
     tx.commit().await.unwrap();
-    let kept = db::select_one(db, Account::id.eq(alice.id))
+    let kept = db::select_one!(db, Account::id.eq(alice.id))
         .await
         .unwrap()
         .unwrap();
