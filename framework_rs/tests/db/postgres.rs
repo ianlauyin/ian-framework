@@ -367,21 +367,21 @@ async fn verify_typed_helpers_and_for_update(db: &Db, alice: &Account, reloaded:
 }
 
 async fn verify_large_insert_batch(db: &Db, alice: &Account) {
-    let total = 22_000_usize;
-    let items: Vec<Item> = (0..total)
+    let items: Vec<Item> = (0..22_000)
         .map(|index| Item {
             account_id: alice.id,
             code: format!("b{index}"),
             label: "batch".to_owned(),
         })
         .collect();
-    let inserted = db::insert_batch!(db, &items).await.unwrap();
-    assert_eq!(inserted, total as u64);
+    let err = db::insert_batch!(db, &items).await.unwrap_err();
+    assert_eq!(err.code(), DB_INVALID_QUERY);
 
-    let deleted = db::delete!(db, Item::account_id.eq(alice.id))
+    let rows: i64 = db::sql!("SELECT COUNT(*) FROM orm_items WHERE label = 'batch'")
+        .fetch_scalar(db)
         .await
         .unwrap();
-    assert_eq!(deleted, total as u64);
+    assert_eq!(rows, 0);
 }
 
 async fn verify_aborted_tx_commit_fails(db: &Db, alice: &Account) {
@@ -418,16 +418,15 @@ async fn verify_handled_errors_keep_tx(db: &Db, alice: &Account) {
         .unwrap_err();
     assert_eq!(decode_err.code(), DB_INVALID_QUERY);
 
-    let mut items: Vec<Item> = (0..22_000)
+    let items: Vec<Item> = (0..22_000)
         .map(|index| Item {
             account_id: alice.id,
             code: format!("s{index}"),
-            label: "savepoint".to_owned(),
+            label: "too_large".to_owned(),
         })
         .collect();
-    items.push(items[0].clone());
     let batch_err = db::insert_batch!(&mut tx, &items).await.unwrap_err();
-    assert_eq!(batch_err.code(), DB_UNIQUE_VIOLATION);
+    assert_eq!(batch_err.code(), DB_INVALID_QUERY);
 
     tx.commit().await.unwrap();
     let kept = db::select_one!(db, Account::id.eq(alice.id))
@@ -435,9 +434,4 @@ async fn verify_handled_errors_keep_tx(db: &Db, alice: &Account) {
         .unwrap()
         .unwrap();
     assert_eq!(kept.points, 13);
-    let batch_rows: i64 = db::sql!("SELECT COUNT(*) FROM orm_items WHERE label = 'savepoint'")
-        .fetch_scalar(db)
-        .await
-        .unwrap();
-    assert_eq!(batch_rows, 0);
 }
