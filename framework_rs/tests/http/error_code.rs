@@ -155,3 +155,67 @@ async fn into_response_encodes_json_strings() {
     assert!(value.get("error").is_none());
     assert_eq!(value.as_object().unwrap().len(), 1);
 }
+
+#[cfg(feature = "db")]
+#[tokio::test]
+async fn db_client_error_codes_map_to_http_statuses() {
+    use ian_framework_rs::db;
+
+    for (error, status) in [
+        (
+            exception!(code = db::DB_NOT_FOUND, "database row was not found"),
+            StatusCode::NOT_FOUND,
+        ),
+        (
+            exception!(
+                code = db::DB_UNIQUE_VIOLATION,
+                "database unique constraint violation",
+            ),
+            StatusCode::CONFLICT,
+        ),
+        (
+            exception!(
+                code = db::DB_FOREIGN_KEY_VIOLATION,
+                "database foreign key constraint violation",
+            ),
+            StatusCode::CONFLICT,
+        ),
+        (
+            exception!(
+                code = db::DB_NOT_NULL_VIOLATION,
+                "database not-null constraint violation",
+            ),
+            StatusCode::BAD_REQUEST,
+        ),
+        (
+            exception!(
+                code = db::DB_CHECK_VIOLATION,
+                "database check constraint violation",
+            ),
+            StatusCode::BAD_REQUEST,
+        ),
+    ] {
+        let text = error.message().to_owned();
+        let response = error.into_response();
+        assert_eq!(response.status(), status);
+        assert_eq!(message(response).await, text);
+    }
+}
+
+#[cfg(feature = "db")]
+#[tokio::test]
+async fn db_internal_error_codes_remain_hidden_500() {
+    use ian_framework_rs::db;
+
+    for error in [
+        exception!(code = db::DB_URL_INVALID, "invalid url"),
+        exception!(code = db::DB_CONNECT_FAILED, "cannot connect to postgresql"),
+        exception!(code = db::DB_MIGRATION_FAILED, "database migration failed"),
+        exception!(code = db::DB_QUERY_FAILED, "database query failed"),
+        exception!(code = db::DB_INVALID_QUERY, "invalid query"),
+    ] {
+        let response = error.into_response();
+        assert_eq!(response.status(), StatusCode::INTERNAL_SERVER_ERROR);
+        assert_eq!(message(response).await, "internal server error");
+    }
+}

@@ -7,6 +7,8 @@ use axum::http::header;
 use axum::response::IntoResponse;
 use axum::response::Response;
 
+#[cfg(feature = "db")]
+use crate::db::error as db_error;
 use crate::exception::Exception;
 
 pub const VALIDATION_ERROR: &str = "VALIDATION_ERROR";
@@ -26,11 +28,21 @@ impl IntoResponse for Exception {
     fn into_response(self) -> Response {
         let status = match self.code() {
             VALIDATION_ERROR | BAD_REQUEST => Some(StatusCode::BAD_REQUEST),
+            #[cfg(feature = "db")]
+            db_error::DB_NOT_NULL_VIOLATION | db_error::DB_CHECK_VIOLATION => {
+                Some(StatusCode::BAD_REQUEST)
+            }
             UNAUTHORIZED => Some(StatusCode::UNAUTHORIZED),
             FORBIDDEN => Some(StatusCode::FORBIDDEN),
             NOT_FOUND => Some(StatusCode::NOT_FOUND),
+            #[cfg(feature = "db")]
+            db_error::DB_NOT_FOUND => Some(StatusCode::NOT_FOUND),
             REQUEST_TIMEOUT => Some(StatusCode::REQUEST_TIMEOUT),
             CONFLICT => Some(StatusCode::CONFLICT),
+            #[cfg(feature = "db")]
+            db_error::DB_UNIQUE_VIOLATION | db_error::DB_FOREIGN_KEY_VIOLATION => {
+                Some(StatusCode::CONFLICT)
+            }
             PAYLOAD_TOO_LARGE => Some(StatusCode::PAYLOAD_TOO_LARGE),
             RANGE_NOT_SATISFIABLE => Some(StatusCode::RANGE_NOT_SATISFIABLE),
             TOO_MANY_REQUESTS => Some(StatusCode::TOO_MANY_REQUESTS),
