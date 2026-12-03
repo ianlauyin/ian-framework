@@ -216,9 +216,11 @@ fn update_and_delete_sql_generation() {
 
     let delete_sql = User::delete()
         .filter(User::COL.id.not_any(&[1_i64, 2][..]))
+        .filter(Condition::raw("team_name = 'guest' OR team_name = 'trial'"))
         .to_sql();
     assert_eq!(
         delete_sql,
-        "DELETE FROM \"users\" WHERE NOT (\"id\" = ANY($1))"
+        "DELETE FROM \"users\" WHERE NOT (\"id\" = ANY($1)) \
+         AND (team_name = 'guest' OR team_name = 'trial')"
     );
 }

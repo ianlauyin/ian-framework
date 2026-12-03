@@ -342,7 +342,9 @@ impl<'a> Condition<'a> {
 
     pub fn raw(sql: &'a str) -> Self {
         Self::new(move |builder| {
+            builder.push("(");
             builder.push(sql);
+            builder.push(")");
         })
     }
 
