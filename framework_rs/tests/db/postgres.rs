@@ -5,8 +5,9 @@ use serde::{Deserialize, Serialize};
 
 use ian_framework_rs::db;
 use ian_framework_rs::db::{
-    DB_CHECK_VIOLATION, DB_FOREIGN_KEY_VIOLATION, DB_NOT_FOUND, DB_NOT_NULL_VIOLATION,
-    DB_QUERY_FAILED, DB_UNIQUE_VIOLATION, Db, Json, Migration, Model, PgPoolOptions,
+    DB_CHECK_VIOLATION, DB_FOREIGN_KEY_VIOLATION, DB_INVALID_QUERY, DB_NOT_FOUND,
+    DB_NOT_NULL_VIOLATION, DB_QUERY_FAILED, DB_UNIQUE_VIOLATION, Db, Json, Migration, Model,
+    PgPoolOptions,
 };
 use ian_framework_rs::exception;
 
@@ -304,6 +305,7 @@ async fn verify_update_delete_constraints_and_tx(db: &Db, alice: &Account) {
     assert_eq!(after_rollback.name, "Alice Updated");
 
     verify_aborted_tx_commit_fails(db, alice).await;
+    verify_handled_errors_keep_tx(db, alice).await;
 
     let count: i64 = db::sql!(
         "SELECT COUNT(*) FROM orm_items WHERE account_id = $1",
@@ -400,4 +402,40 @@ async fn verify_aborted_tx_commit_fails(db: &Db, alice: &Account) {
         .unwrap()
         .unwrap();
     assert_eq!(still.name, "Alice Updated");
+}
+
+async fn verify_handled_errors_keep_tx(db: &Db, alice: &Account) {
+    let mut tx = db.begin().await.unwrap();
+    db::update(&mut tx, Account::id.eq(alice.id), Account::points.add(1))
+        .await
+        .unwrap();
+
+    let decode_err = db::sql!("SELECT 'x'::text")
+        .fetch_scalar::<_, i64>(&mut tx)
+        .await
+        .unwrap_err();
+    assert_eq!(decode_err.code(), DB_INVALID_QUERY);
+
+    let mut items: Vec<Item> = (0..22_000)
+        .map(|index| Item {
+            account_id: alice.id,
+            code: format!("s{index}"),
+            label: "savepoint".to_owned(),
+        })
+        .collect();
+    items.push(items[0].clone());
+    let batch_err = db::insert_batch(&mut tx, &items).await.unwrap_err();
+    assert_eq!(batch_err.code(), DB_UNIQUE_VIOLATION);
+
+    tx.commit().await.unwrap();
+    let kept = db::select_one(db, Account::id.eq(alice.id))
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(kept.points, 13);
+    let batch_rows: i64 = db::sql!("SELECT COUNT(*) FROM orm_items WHERE label = 'savepoint'")
+        .fetch_scalar(db)
+        .await
+        .unwrap();
+    assert_eq!(batch_rows, 0);
 }
