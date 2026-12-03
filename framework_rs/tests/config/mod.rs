@@ -8,6 +8,7 @@ use crate::env::with_vars;
 
 const A: &str = "MY_APP_CONFIG_A";
 const B: &str = "MY_APP_CONFIG_B";
+const C: &str = "MY_APP_CONFIG_C";
 
 #[derive(Config, Debug, PartialEq)]
 struct TestConfig {
@@ -15,6 +16,8 @@ struct TestConfig {
     a: String,
     #[config(env = "MY_APP_CONFIG_B")]
     b: String,
+    #[config(env = "MY_APP_CONFIG_C")]
+    c: Option<String>,
 }
 
 #[cfg(feature = "gcp")]
@@ -22,12 +25,26 @@ struct TestConfig {
 struct _SecretConfig {
     #[config(secret = "MY_APP_CONFIG_SECRET")]
     _key: String,
+    #[config(secret = "MY_APP_CONFIG_OPTIONAL_SECRET")]
+    _optional_key: Option<String>,
     #[config(env = "MY_APP_CONFIG_A")]
     _a: String,
 }
 
 fn load(a: Option<&str>, b: Option<&str>) -> (Option<TestConfig>, Vec<String>) {
-    let vars = [(A, a.map(OsStr::new)), (B, b.map(OsStr::new))];
+    load_with(a, b, None)
+}
+
+fn load_with(
+    a: Option<&str>,
+    b: Option<&str>,
+    c: Option<&str>,
+) -> (Option<TestConfig>, Vec<String>) {
+    let vars = [
+        (A, a.map(OsStr::new)),
+        (B, b.map(OsStr::new)),
+        (C, c.map(OsStr::new)),
+    ];
     with_vars(&vars, || {
         Builder::new_current_thread()
             .build()
@@ -47,9 +64,19 @@ fn load_gives_each_field_from_its_env_var() {
     let expected = TestConfig {
         a: "one".to_owned(),
         b: "two".to_owned(),
+        c: None,
     };
     assert_eq!(config, Some(expected));
     assert!(errors.is_empty());
+}
+
+#[test]
+fn an_optional_field_is_none_when_missing_or_blank() {
+    for (value, expected) in [(None, None), (Some(" "), None), (Some(" c "), Some("c"))] {
+        let (config, errors) = load_with(Some("one"), Some("two"), value);
+        assert_eq!(config.unwrap().c.as_deref(), expected);
+        assert!(errors.is_empty());
+    }
 }
 
 #[test]
