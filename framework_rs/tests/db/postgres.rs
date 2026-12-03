@@ -84,6 +84,7 @@ async fn postgres_crud_transactions_and_error_codes() {
     };
 
     let alice = verify_insert_and_select(&db).await;
+    verify_insert_or_ignore(&db, &alice).await;
     verify_update_delete_constraints_and_tx(&db, &alice).await;
 
     db.close().await;
@@ -133,7 +134,9 @@ async fn verify_insert_and_select(db: &Db) -> Account {
         created_at: Utc::now(),
     };
     let batch = db::insert_batch!(db, &[bob_in, carol_in]).await.unwrap();
-    assert_eq!(batch.len(), 2);
+    assert_eq!(batch, 2);
+    let empty: &[Account] = &[];
+    assert_eq!(db::insert_batch!(db, empty).await.unwrap(), 0);
 
     let found_one = db::select_one!(db, Account::id.eq(alice.id))
         .await
@@ -170,10 +173,49 @@ async fn verify_insert_and_select(db: &Db) -> Account {
     .unwrap();
     assert_eq!(filtered.len(), 2);
 
+    let newest = db::select_all!(
+        db,
+        &[Account::team.eq("core")],
+        order_by = &[Account::id.desc()],
+        limit = 1,
+    )
+    .await
+    .unwrap();
+    assert_eq!(newest.len(), 1);
+    assert_eq!(newest[0].email, "carol@example.com");
+
+    let by_name = db::select_all!(db, &[], order_by = &[Account::name.asc()])
+        .await
+        .unwrap();
+    let names: Vec<&str> = by_name.iter().map(|a| a.name.as_str()).collect();
+    let mut sorted = names.clone();
+    sorted.sort_unstable();
+    assert_eq!(names, sorted);
+
+    let limited = db::select_all!(db, Account::team.eq("core"), limit = 1)
+        .await
+        .unwrap();
+    assert_eq!(limited.len(), 1);
+
     let null_team = db::select_all!(db, Account::team.is_null()).await.unwrap();
     assert_eq!(null_team.len(), 1);
 
     alice
+}
+
+async fn verify_insert_or_ignore(db: &Db, alice: &Account) {
+    let ignored = db::insert_or_ignore!(db, alice).await.unwrap();
+    assert!(ignored.is_none());
+
+    let dave_in = Account {
+        email: "dave@example.com".to_owned(),
+        name: "Dave".to_owned(),
+        team: Some("ops".to_owned()),
+        ..alice.clone()
+    };
+    let dave = db::insert_or_ignore!(db, &dave_in).await.unwrap().unwrap();
+    assert!(dave.id > alice.id);
+    assert_eq!(dave.email, "dave@example.com");
 }
 
 async fn verify_update_delete_constraints_and_tx(db: &Db, alice: &Account) {

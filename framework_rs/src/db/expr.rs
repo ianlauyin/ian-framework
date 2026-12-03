@@ -253,6 +253,14 @@ impl<M, V> Column<M, V> {
         Assignment::bind(self.name, value)
     }
 
+    pub const fn asc(self) -> Order<M> {
+        Order::new(self.name, false)
+    }
+
+    pub const fn desc(self) -> Order<M> {
+        Order::new(self.name, true)
+    }
+
     fn binary_op<'a, U>(self, op: &'static str, value: U) -> Condition<'a, M>
     where
         U: ColumnValue<'a, V> + Send + 'a,
@@ -368,6 +376,29 @@ impl<'a, M> Condition<'a, M> {
 
     pub(crate) fn push_into(self, builder: &mut PgQueryBuilder) {
         (self.push)(builder);
+    }
+}
+
+pub struct Order<M> {
+    column: &'static str,
+    desc: bool,
+    marker: PhantomData<fn() -> M>,
+}
+
+impl<M> Order<M> {
+    const fn new(column: &'static str, desc: bool) -> Self {
+        Self {
+            column,
+            desc,
+            marker: PhantomData,
+        }
+    }
+
+    pub(crate) fn push_into(&self, builder: &mut PgQueryBuilder) {
+        push_ident(builder, self.column);
+        if self.desc {
+            builder.push(" DESC");
+        }
     }
 }
 

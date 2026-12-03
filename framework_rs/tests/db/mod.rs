@@ -165,7 +165,15 @@ async fn query_futures_are_send() {
     assert_send(async move {
         let _ = db::select_one!(&db, User::id.eq(1)).await;
         let _ = db::select_all!(&db, User::id.eq(1)).await;
+        let _ = db::select_all!(
+            &db,
+            User::id.gt(1),
+            order_by = &[User::name.asc(), User::id.desc()],
+            limit = 10,
+        )
+        .await;
         let _ = db::insert!(&db, &profile).await;
+        let _ = db::insert_or_ignore!(&db, &profile).await;
         let _ = db::insert_batch!(&db, &profiles).await;
         let _ = db::update!(&db, User::id.eq(1), User::name.set("x")).await;
         let _ = db::delete!(&db, User::id.eq(1)).await;

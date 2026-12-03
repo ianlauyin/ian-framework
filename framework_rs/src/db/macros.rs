@@ -10,11 +10,39 @@ macro_rules! select_one {
 
 #[macro_export]
 macro_rules! select_all {
-    ($exec:expr, &[$($cond:expr),* $(,)?] $(,)?) => {
-        $crate::db::__private::select_all($exec, [$($cond),*])
+    (@limit) => {
+        ::core::option::Option::None
     };
-    ($exec:expr, $cond:expr $(,)?) => {
-        $crate::db::__private::select_all($exec, $cond)
+    (@limit $limit:expr) => {
+        ::core::option::Option::Some($limit)
+    };
+    (
+        $exec:expr,
+        &[$($cond:expr),* $(,)?]
+        $(, order_by = &[$($order:expr),* $(,)?])?
+        $(, limit = $limit:expr)?
+        $(,)?
+    ) => {
+        $crate::db::__private::select_all(
+            $exec,
+            [$($cond),*],
+            [$($($order),*)?],
+            $crate::select_all!(@limit $($limit)?),
+        )
+    };
+    (
+        $exec:expr,
+        $cond:expr
+        $(, order_by = &[$($order:expr),* $(,)?])?
+        $(, limit = $limit:expr)?
+        $(,)?
+    ) => {
+        $crate::db::__private::select_all(
+            $exec,
+            $cond,
+            [$($($order),*)?],
+            $crate::select_all!(@limit $($limit)?),
+        )
     };
 }
 
@@ -22,6 +50,13 @@ macro_rules! select_all {
 macro_rules! insert {
     ($exec:expr, $model:expr $(,)?) => {
         $crate::db::__private::insert($exec, $model)
+    };
+}
+
+#[macro_export]
+macro_rules! insert_or_ignore {
+    ($exec:expr, $model:expr $(,)?) => {
+        $crate::db::__private::insert_or_ignore($exec, $model)
     };
 }
 

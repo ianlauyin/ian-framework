@@ -21,14 +21,16 @@ pub use error::{
     DB_URL_INVALID,
 };
 pub use executor::Executor;
-pub use expr::{Assignment, Column, Condition};
+pub use expr::{Assignment, Column, Condition, Order};
 pub use migration::Migration;
 pub use model::Model;
 pub use pool::{Db, parse_url};
 pub use raw::RawQuery;
 pub use tx::Tx;
 
-pub use crate::{delete, insert, insert_batch, select_all, select_one, sql, update};
+pub use crate::{
+    delete, insert, insert_batch, insert_or_ignore, select_all, select_one, sql, update,
+};
 
 #[doc(hidden)]
 pub mod __private {
@@ -38,6 +40,8 @@ pub mod __private {
     pub type PgQueryBuilder = super::builder::PgQueryBuilder;
     pub type Separated<'qb> = super::builder::Separated<'qb>;
 
-    pub use super::ops::{delete, insert, insert_batch, select_all, select_one, update};
+    pub use super::ops::{
+        delete, insert, insert_batch, insert_or_ignore, select_all, select_one, update,
+    };
     pub use super::raw::raw;
 }

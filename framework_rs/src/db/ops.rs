@@ -2,7 +2,7 @@ use super::builder::PgQueryBuilder;
 use super::error::{invalid_query, map_query_error};
 use super::executor::Executor;
 use super::expr::{
-    Assignment, Condition, IntoAssignments, IntoConditions, push_columns, push_ident,
+    Assignment, Condition, IntoAssignments, IntoConditions, Order, push_columns, push_ident,
 };
 use super::model::Model;
 use crate::exception::Exception;
@@ -16,7 +16,7 @@ where
     M: Model + 'e,
     C: IntoConditions<'a, M>,
 {
-    let query = build_select::<M>(conditions.into_conditions(), Some(1)).build_query_as::<M>();
+    let query = build_select::<M>(conditions.into_conditions(), &[], Some(1)).build_query_as::<M>();
     let pg_exec = exec.into_pg_executor();
     async move {
         query?
@@ -26,16 +26,19 @@ where
     }
 }
 
-pub fn select_all<'e, 'a, E, M, C>(
+pub fn select_all<'e, 'a, E, M, C, const N: usize>(
     exec: E,
     conditions: C,
+    orders: [Order<M>; N],
+    limit: Option<i64>,
 ) -> impl Future<Output = Result<Vec<M>, Exception>> + Send + 'e
 where
     E: Executor<'e> + 'e,
     M: Model + 'e,
     C: IntoConditions<'a, M>,
 {
-    let query = build_select::<M>(conditions.into_conditions(), None).build_query_as::<M>();
+    let query =
+        build_select::<M>(conditions.into_conditions(), &orders, limit).build_query_as::<M>();
     let pg_exec = exec.into_pg_executor();
     async move { query?.fetch_all(pg_exec).await.map_err(map_query_error) }
 }
@@ -48,32 +51,51 @@ where
     E: Executor<'e> + 'e,
     M: Model + 'e,
 {
-    let query = build_insert(model).build_query_as::<M>();
+    let query = build_insert(model, false).build_query_as::<M>();
     let pg_exec = exec.into_pg_executor();
     async move { query?.fetch_one(pg_exec).await.map_err(map_query_error) }
+}
+
+pub fn insert_or_ignore<'e, E, M>(
+    exec: E,
+    model: &M,
+) -> impl Future<Output = Result<Option<M>, Exception>> + Send + 'e
+where
+    E: Executor<'e> + 'e,
+    M: Model + 'e,
+{
+    let query = build_insert(model, true).build_query_as::<M>();
+    let pg_exec = exec.into_pg_executor();
+    async move {
+        query?
+            .fetch_optional(pg_exec)
+            .await
+            .map_err(map_query_error)
+    }
 }
 
 pub fn insert_batch<'e, E, M>(
     exec: E,
     models: &[M],
-) -> impl Future<Output = Result<Vec<M>, Exception>> + Send + 'e
+) -> impl Future<Output = Result<u64, Exception>> + Send + 'e
 where
     E: Executor<'e> + 'e,
-    M: Model + 'e,
+    M: Model,
 {
     let query = if models.is_empty() {
         Ok(None)
     } else {
         build_insert_batch(models)
-            .and_then(PgQueryBuilder::build_query_as::<M>)
+            .and_then(PgQueryBuilder::build)
             .map(Some)
     };
     let pg_exec = exec.into_pg_executor();
     async move {
         let Some(query) = query? else {
-            return Ok(Vec::new());
+            return Ok(0);
         };
-        query.fetch_all(pg_exec).await.map_err(map_query_error)
+        let result = query.execute(pg_exec).await.map_err(map_query_error)?;
+        Ok(result.rows_affected())
     }
 }
 
@@ -114,12 +136,20 @@ where
     }
 }
 
-fn build_select<M: Model>(filters: Vec<Condition<'_, M>>, limit: Option<i64>) -> PgQueryBuilder {
+fn build_select<M: Model>(
+    filters: Vec<Condition<'_, M>>,
+    orders: &[Order<M>],
+    limit: Option<i64>,
+) -> PgQueryBuilder {
     let mut builder = PgQueryBuilder::new("SELECT ");
     push_columns(&mut builder, M::COLUMNS);
     builder.push(" FROM ");
     push_ident(&mut builder, M::TABLE);
     push_where(&mut builder, filters);
+    for (index, order) in orders.iter().enumerate() {
+        builder.push(if index == 0 { " ORDER BY " } else { ", " });
+        order.push_into(&mut builder);
+    }
     if let Some(limit) = limit {
         builder.push(" LIMIT ");
         builder.push_bind(limit);
@@ -127,7 +157,7 @@ fn build_select<M: Model>(filters: Vec<Condition<'_, M>>, limit: Option<i64>) ->
     builder
 }
 
-fn build_insert<M: Model>(model: &M) -> PgQueryBuilder {
+fn build_insert<M: Model>(model: &M, ignore_conflict: bool) -> PgQueryBuilder {
     let mut builder = PgQueryBuilder::new("INSERT INTO ");
     push_ident(&mut builder, M::TABLE);
     if M::INSERT_COLUMNS.is_empty() {
@@ -139,6 +169,9 @@ fn build_insert<M: Model>(model: &M) -> PgQueryBuilder {
         let mut separated = builder.separated(", ");
         model.push_insert_values(&mut separated);
         builder.push(")");
+    }
+    if ignore_conflict {
+        builder.push(" ON CONFLICT DO NOTHING");
     }
     builder.push(" RETURNING ");
     push_columns(&mut builder, M::COLUMNS);
@@ -165,8 +198,6 @@ fn build_insert_batch<M: Model>(models: &[M]) -> Result<PgQueryBuilder, Exceptio
         model.push_insert_values(&mut separated);
         builder.push(")");
     }
-    builder.push(" RETURNING ");
-    push_columns(&mut builder, M::COLUMNS);
     Ok(builder)
 }
 
