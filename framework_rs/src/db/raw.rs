@@ -33,88 +33,127 @@ impl<'a> RawQuery<'a> {
         self
     }
 
-    pub async fn execute<'e, E>(self, exec: E) -> Result<u64, Exception>
+    pub fn execute<'e, E>(self, exec: E) -> impl Future<Output = Result<u64, Exception>> + Send + 'e
     where
-        E: Executor<'e>,
+        'a: 'e,
+        E: Executor<'e> + 'e,
     {
-        if let Some(err) = self.encode_error {
-            return Err(map_query_error(sqlx::Error::Encode(err)));
+        let pg_exec = exec.into_pg_executor();
+        async move {
+            if let Some(err) = self.encode_error {
+                return Err(map_query_error(sqlx::Error::Encode(err)));
+            }
+            let result = sqlx::query_with(AssertSqlSafe(self.sql), self.args)
+                .execute(pg_exec)
+                .await
+                .map_err(map_query_error)?;
+            Ok(result.rows_affected())
         }
-        let result = sqlx::query_with(AssertSqlSafe(self.sql), self.args)
-            .execute(exec.into_pg_executor())
-            .await
-            .map_err(map_query_error)?;
-        Ok(result.rows_affected())
     }
 
-    pub async fn fetch_all<'e, E, T>(self, exec: E) -> Result<Vec<T>, Exception>
+    pub fn fetch_all<'e, E, T>(
+        self,
+        exec: E,
+    ) -> impl Future<Output = Result<Vec<T>, Exception>> + Send + 'e
     where
-        E: Executor<'e>,
-        T: for<'r> FromRow<'r, PgRow> + Send + Unpin,
+        'a: 'e,
+        E: Executor<'e> + 'e,
+        T: for<'r> FromRow<'r, PgRow> + Send + Unpin + 'e,
     {
-        if let Some(err) = self.encode_error {
-            return Err(map_query_error(sqlx::Error::Encode(err)));
+        let pg_exec = exec.into_pg_executor();
+        async move {
+            if let Some(err) = self.encode_error {
+                return Err(map_query_error(sqlx::Error::Encode(err)));
+            }
+            sqlx::query_as_with::<Postgres, T, _>(AssertSqlSafe(self.sql), self.args)
+                .fetch_all(pg_exec)
+                .await
+                .map_err(map_query_error)
         }
-        sqlx::query_as_with::<Postgres, T, _>(AssertSqlSafe(self.sql), self.args)
-            .fetch_all(exec.into_pg_executor())
-            .await
-            .map_err(map_query_error)
     }
 
-    pub async fn fetch_one<'e, E, T>(self, exec: E) -> Result<T, Exception>
+    pub fn fetch_one<'e, E, T>(
+        self,
+        exec: E,
+    ) -> impl Future<Output = Result<T, Exception>> + Send + 'e
     where
-        E: Executor<'e>,
-        T: for<'r> FromRow<'r, PgRow> + Send + Unpin,
+        'a: 'e,
+        E: Executor<'e> + 'e,
+        T: for<'r> FromRow<'r, PgRow> + Send + Unpin + 'e,
     {
-        if let Some(err) = self.encode_error {
-            return Err(map_query_error(sqlx::Error::Encode(err)));
+        let pg_exec = exec.into_pg_executor();
+        async move {
+            if let Some(err) = self.encode_error {
+                return Err(map_query_error(sqlx::Error::Encode(err)));
+            }
+            sqlx::query_as_with::<Postgres, T, _>(AssertSqlSafe(self.sql), self.args)
+                .fetch_one(pg_exec)
+                .await
+                .map_err(map_query_error)
         }
-        sqlx::query_as_with::<Postgres, T, _>(AssertSqlSafe(self.sql), self.args)
-            .fetch_one(exec.into_pg_executor())
-            .await
-            .map_err(map_query_error)
     }
 
-    pub async fn fetch_optional<'e, E, T>(self, exec: E) -> Result<Option<T>, Exception>
+    pub fn fetch_optional<'e, E, T>(
+        self,
+        exec: E,
+    ) -> impl Future<Output = Result<Option<T>, Exception>> + Send + 'e
     where
-        E: Executor<'e>,
-        T: for<'r> FromRow<'r, PgRow> + Send + Unpin,
+        'a: 'e,
+        E: Executor<'e> + 'e,
+        T: for<'r> FromRow<'r, PgRow> + Send + Unpin + 'e,
     {
-        if let Some(err) = self.encode_error {
-            return Err(map_query_error(sqlx::Error::Encode(err)));
+        let pg_exec = exec.into_pg_executor();
+        async move {
+            if let Some(err) = self.encode_error {
+                return Err(map_query_error(sqlx::Error::Encode(err)));
+            }
+            sqlx::query_as_with::<Postgres, T, _>(AssertSqlSafe(self.sql), self.args)
+                .fetch_optional(pg_exec)
+                .await
+                .map_err(map_query_error)
         }
-        sqlx::query_as_with::<Postgres, T, _>(AssertSqlSafe(self.sql), self.args)
-            .fetch_optional(exec.into_pg_executor())
-            .await
-            .map_err(map_query_error)
     }
 
-    pub async fn fetch_scalar<'e, E, T>(self, exec: E) -> Result<T, Exception>
+    pub fn fetch_scalar<'e, E, T>(
+        self,
+        exec: E,
+    ) -> impl Future<Output = Result<T, Exception>> + Send + 'e
     where
-        E: Executor<'e>,
-        T: for<'r> Decode<'r, Postgres> + Type<Postgres> + Send + Unpin,
+        'a: 'e,
+        E: Executor<'e> + 'e,
+        T: for<'r> Decode<'r, Postgres> + Type<Postgres> + Send + Unpin + 'e,
     {
-        if let Some(err) = self.encode_error {
-            return Err(map_query_error(sqlx::Error::Encode(err)));
+        let pg_exec = exec.into_pg_executor();
+        async move {
+            if let Some(err) = self.encode_error {
+                return Err(map_query_error(sqlx::Error::Encode(err)));
+            }
+            sqlx::query_scalar_with::<Postgres, T, _>(AssertSqlSafe(self.sql), self.args)
+                .fetch_one(pg_exec)
+                .await
+                .map_err(map_query_error)
         }
-        sqlx::query_scalar_with::<Postgres, T, _>(AssertSqlSafe(self.sql), self.args)
-            .fetch_one(exec.into_pg_executor())
-            .await
-            .map_err(map_query_error)
     }
 
-    pub async fn fetch_scalar_optional<'e, E, T>(self, exec: E) -> Result<Option<T>, Exception>
+    pub fn fetch_scalar_optional<'e, E, T>(
+        self,
+        exec: E,
+    ) -> impl Future<Output = Result<Option<T>, Exception>> + Send + 'e
     where
-        E: Executor<'e>,
-        T: for<'r> Decode<'r, Postgres> + Type<Postgres> + Send + Unpin,
+        'a: 'e,
+        E: Executor<'e> + 'e,
+        T: for<'r> Decode<'r, Postgres> + Type<Postgres> + Send + Unpin + 'e,
     {
-        if let Some(err) = self.encode_error {
-            return Err(map_query_error(sqlx::Error::Encode(err)));
+        let pg_exec = exec.into_pg_executor();
+        async move {
+            if let Some(err) = self.encode_error {
+                return Err(map_query_error(sqlx::Error::Encode(err)));
+            }
+            sqlx::query_scalar_with::<Postgres, T, _>(AssertSqlSafe(self.sql), self.args)
+                .fetch_optional(pg_exec)
+                .await
+                .map_err(map_query_error)
         }
-        sqlx::query_scalar_with::<Postgres, T, _>(AssertSqlSafe(self.sql), self.args)
-            .fetch_optional(exec.into_pg_executor())
-            .await
-            .map_err(map_query_error)
     }
 }
 

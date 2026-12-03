@@ -1,4 +1,5 @@
-use redis::aio::{ConnectionManager, ConnectionManagerConfig};
+use redis::aio::ConnectionManager;
+pub use redis::aio::ConnectionManagerConfig;
 
 use crate::exception;
 use crate::exception::Exception;
