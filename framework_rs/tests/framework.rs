@@ -1,5 +1,7 @@
+mod app;
 #[cfg(feature = "auth")]
 mod auth;
+mod config;
 #[cfg(feature = "db")]
 mod db;
 mod env;
