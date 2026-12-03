@@ -1,36 +1,22 @@
-use redis::aio::ConnectionManager;
-pub use redis::aio::ConnectionManagerConfig;
+mod client;
+mod error;
+mod macros;
+mod ops;
+mod script;
 
-use crate::exception;
-use crate::exception::Exception;
+pub use redis::ConnectionInfo;
+pub use redis::aio::{ConnectionManager, ConnectionManagerConfig};
 
-pub const REDIS_UNREACHABLE: &str = "REDIS_UNREACHABLE";
-pub const REDIS_URL_INVALID: &str = "REDIS_URL_INVALID";
+pub use client::{Redis, parse_url};
+pub use error::{REDIS_COMMAND_FAILED, REDIS_UNREACHABLE, REDIS_URL_INVALID, REDIS_VALUE_INVALID};
+pub use script::{Script, script};
 
-pub async fn connect(
-    url: &str,
-    config: ConnectionManagerConfig,
-) -> Result<ConnectionManager, Exception> {
-    let client = redis::Client::open(url).map_err(|err| {
-        exception!(
-            code = REDIS_URL_INVALID,
-            "redis url is not valid",
-            source = err
-        )
-    })?;
-    let mut conn = ConnectionManager::new_with_config(client, config)
-        .await
-        .map_err(unreachable)?;
-    let pong: String = redis::cmd("PING")
-        .query_async(&mut conn)
-        .await
-        .map_err(unreachable)?;
-    if pong != "PONG" {
-        return Err(exception!(code = REDIS_UNREACHABLE, "cannot reach redis"));
-    }
-    Ok(conn)
-}
+pub use crate::{
+    redis_add as add, redis_contains as contains, redis_delete as delete, redis_get as get,
+    redis_members as members, redis_remove as remove, redis_set as set,
+};
 
-fn unreachable(err: redis::RedisError) -> Exception {
-    exception!(code = REDIS_UNREACHABLE, "cannot reach redis", source = err)
+#[doc(hidden)]
+pub mod __private {
+    pub use super::ops::{add, contains, delete, get, members, remove, set};
 }

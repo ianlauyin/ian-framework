@@ -3,7 +3,8 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use ian_framework_rs::auth::session::config::SessionConfig;
 use ian_framework_rs::auth::session::store::*;
 
-use crate::auth::{LIMIT, connection, store_or_skip};
+use crate::auth::{LIMIT, store_or_skip};
+use crate::redis::connection;
 
 async fn subject_of(store: &SessionStore, token: &str) -> Option<String> {
     store
@@ -350,13 +351,13 @@ async fn debug_shows_only_the_config() {
 
 #[tokio::test]
 async fn bad_config_is_refused_before_connecting() {
-    let Some(conn) = connection().await else {
+    let Some(redis) = connection().await else {
         return;
     };
     let config = SessionConfig {
         ttl_secs: 0,
         ..SessionConfig::default()
     };
-    let err = SessionStore::new(conn, config).unwrap_err();
+    let err = SessionStore::new(redis, config).unwrap_err();
     assert_eq!(err.code(), "SESSION_CONFIG_INVALID");
 }

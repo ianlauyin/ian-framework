@@ -38,14 +38,6 @@ impl Db {
         &self.pool
     }
 
-    pub async fn ping(&self) -> Result<(), Exception> {
-        let _: i32 = sqlx::query_scalar("SELECT 1")
-            .fetch_one(&self.pool)
-            .await
-            .map_err(map_connect_error)?;
-        Ok(())
-    }
-
     pub async fn begin(&self) -> Result<Tx<'_>, Exception> {
         let inner = self.pool.begin().await.map_err(map_query_error)?;
         Ok(Tx::new(inner))

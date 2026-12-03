@@ -67,7 +67,6 @@ async fn connect_test_db() -> Option<Db> {
     let db = Db::connect(&url, PgPoolOptions::new().max_connections(4))
         .await
         .unwrap();
-    db.ping().await.unwrap();
     db::sql!("DROP TABLE IF EXISTS orm_items, orm_accounts, schema_migrations")
         .execute(&db)
         .await

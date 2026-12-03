@@ -1,4 +1,3 @@
-use redis::aio::ConnectionManager;
 use serde::Deserialize;
 use sha2::{Digest as _, Sha256};
 use std::fmt;
@@ -9,6 +8,7 @@ use crate::auth::session::cookie::SessionCookie;
 use crate::auth::session::{Session, token};
 use crate::exception;
 use crate::exception::Exception;
+use crate::redis::{ConnectionManager, Redis, script};
 use crate::time::hkt_now;
 
 pub const SESSION_STORE_COMMAND_FAILED: &str = "SESSION_STORE_COMMAND_FAILED";
@@ -58,12 +58,12 @@ pub struct SessionStore {
 }
 
 impl SessionStore {
-    pub fn new(conn: ConnectionManager, config: SessionConfig) -> Result<Self, Exception> {
+    pub fn new(redis: Redis, config: SessionConfig) -> Result<Self, Exception> {
         config.check()?;
         let cookie = SessionCookie::new(config.cookie_name.clone(), config.ttl_secs);
         Ok(Self {
             inner: Arc::new(Inner {
-                conn,
+                redis,
                 config,
                 cookie,
             }),
@@ -76,15 +76,15 @@ impl SessionStore {
             subject: subject.to_owned(),
             expires_at: now_secs().saturating_add(self.inner.config.absolute_ttl_secs),
         };
-        redis::Script::new(CREATE_SCRIPT)
-            .key(self.key(&token))
-            .key(self.subject_key(subject))
+        script(CREATE_SCRIPT)
+            .key(&self.key(&token))
+            .key(&self.subject_key(subject))
             .arg(stored.encode())
             .arg(self.inner.config.ttl_secs)
             .arg(self.inner.config.max_sessions_per_subject)
-            .invoke_async::<()>(&mut self.conn())
+            .invoke::<()>(&self.inner.redis)
             .await
-            .map_err(store_err)?;
+            .map_err(|err| err.with_code(SESSION_STORE_COMMAND_FAILED))?;
         Ok(Session {
             token,
             subject: stored.subject,
@@ -184,7 +184,7 @@ impl SessionStore {
     }
 
     pub fn conn(&self) -> ConnectionManager {
-        self.inner.conn.clone()
+        self.inner.redis.conn()
     }
 
     pub fn key(&self, token: &str) -> String {
@@ -202,12 +202,12 @@ impl SessionStore {
         subject: &str,
         keep_key: Option<&str>,
     ) -> Result<(), Exception> {
-        redis::Script::new(REMOVE_SUBJECT_SCRIPT)
-            .key(self.subject_key(subject))
+        script(REMOVE_SUBJECT_SCRIPT)
+            .key(&self.subject_key(subject))
             .arg(keep_key.unwrap_or_default())
-            .invoke_async::<()>(&mut self.conn())
+            .invoke::<()>(&self.inner.redis)
             .await
-            .map_err(store_err)
+            .map_err(|err| err.with_code(SESSION_STORE_COMMAND_FAILED))
     }
 }
 
@@ -222,7 +222,7 @@ impl fmt::Debug for SessionStore {
 }
 
 struct Inner {
-    conn: ConnectionManager,
+    redis: Redis,
     config: SessionConfig,
     cookie: SessionCookie,
 }
