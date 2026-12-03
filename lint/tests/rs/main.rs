@@ -16,7 +16,6 @@ mod ops_import;
 mod private_static;
 mod result_type;
 pub(crate) mod source;
-mod sqlx_import;
 mod std_env;
 mod super_path;
 mod test_attr;
