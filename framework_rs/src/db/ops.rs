@@ -1,7 +1,5 @@
 use std::time::{Duration, Instant};
 
-use sqlx::Acquire as _;
-
 use super::builder::PgQueryBuilder;
 use super::error::{DB_INVALID_QUERY, DB_NOT_FOUND, to_exception};
 use super::executor::Executor;
@@ -125,44 +123,25 @@ pub fn insert_batch<'e, E, M>(
 ) -> impl Future<Output = Result<u64, Exception>> + Send + 'e
 where
     E: Executor<'e> + 'e,
-    E::Inner: Send,
     M: Model,
 {
-    let rows_per_query = MAX_BINDS / M::INSERT_COLUMNS.len().max(1);
-    let queries = models
-        .chunks(rows_per_query)
-        .map(|chunk| build_insert_batch(chunk).and_then(PgQueryBuilder::build))
-        .collect::<Result<Vec<_>, _>>();
+    let query = if models.is_empty() {
+        Ok(None)
+    } else {
+        build_insert_batch(models)
+            .and_then(PgQueryBuilder::build)
+            .map(Some)
+    };
     let (pg_exec, aborted) = exec.into_pg_executor();
-    let aborted = aborted.filter(|_| models.len() <= rows_per_query);
     with_db_op("DB/insert_batch", Some(M::TABLE), aborted, async move {
-        let mut queries = queries?;
-        let Some(last) = queries.pop() else {
+        let Some(query) = query? else {
             return Ok(0);
         };
-        if queries.is_empty() {
-            let result = last
-                .execute(pg_exec)
-                .await
-                .map_err(|err| to_exception("insert rows failed", err))?;
-            return Ok(result.rows_affected());
-        }
-        let mut tx = pg_exec
-            .begin()
+        let result = query
+            .execute(pg_exec)
             .await
-            .map_err(|err| to_exception("begin transaction failed", err))?;
-        let mut rows = 0;
-        for query in queries.into_iter().chain([last]) {
-            let result = query
-                .execute(&mut *tx)
-                .await
-                .map_err(|err| to_exception("insert rows failed", err))?;
-            rows += result.rows_affected();
-        }
-        tx.commit()
-            .await
-            .map_err(|err| to_exception("commit transaction failed", err))?;
-        Ok(rows)
+            .map_err(|err| to_exception("insert rows failed", err))?;
+        Ok(result.rows_affected())
     })
 }
 
@@ -293,6 +272,12 @@ fn build_insert_batch<M: Model>(models: &[M]) -> Result<PgQueryBuilder, Exceptio
         return Err(exception!(
             code = DB_INVALID_QUERY,
             "insert_batch requires at least one non-generated column"
+        ));
+    }
+    if models.len() * M::INSERT_COLUMNS.len() > MAX_BINDS {
+        return Err(exception!(
+            code = DB_INVALID_QUERY,
+            "insert_batch exceeds the PostgreSQL bind limit"
         ));
     }
     let mut builder = PgQueryBuilder::new("INSERT INTO ");
