@@ -299,7 +299,7 @@ async fn a_cancelled_request_is_recorded_as_a_warning() {
 
 #[cfg(feature = "db")]
 #[tokio::test]
-async fn db_ops_in_a_request_aggregate_fast_successes_and_link_errors() {
+async fn each_db_op_in_a_request_writes_a_linked_event_and_adds_to_the_totals() {
     use ian_framework_rs::db;
     use ian_framework_rs::db::{Condition, DB_INVALID_QUERY, Db, Model, PgPoolOptions};
     use ian_framework_rs::logging::LogValue;
@@ -357,7 +357,13 @@ async fn db_ops_in_a_request_aggregate_fast_successes_and_link_errors() {
                 .is_some_and(|id| *id == ok_event.id.as_str())
         })
         .collect();
-    assert!(ok_op_events.is_empty());
+    assert_eq!(ok_op_events.len(), 1);
+    assert_eq!(ok_op_events[0].action, "DB/insert_batch");
+    assert_eq!(ok_op_events[0].level, LogLevel::Info);
+    assert_eq!(
+        ok_op_events[0].extra.get("table"),
+        Some(&LogValue::from("scope_test_rows"))
+    );
 
     let response = send(app, "/db-err?case=scope-err").await;
     assert_eq!(response.status(), StatusCode::INTERNAL_SERVER_ERROR);
