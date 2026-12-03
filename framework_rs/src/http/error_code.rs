@@ -9,6 +9,8 @@ use axum::response::Response;
 
 #[cfg(feature = "db")]
 use crate::db::error as db_error;
+#[cfg(feature = "db")]
+use crate::exception;
 use crate::exception::Exception;
 
 pub const VALIDATION_ERROR: &str = "VALIDATION_ERROR";
@@ -24,25 +26,29 @@ pub const TOO_MANY_REQUESTS: &str = "TOO_MANY_REQUESTS";
 pub const INTERNAL_ERROR: &str = "INTERNAL_ERROR";
 pub const BAD_GATEWAY: &str = "BAD_GATEWAY";
 
+#[cfg(feature = "db")]
+pub fn from_db_error(err: Exception) -> Exception {
+    match err.code() {
+        db_error::DB_NOT_FOUND => exception!(code = NOT_FOUND, "not found", source = err),
+        db_error::DB_UNIQUE_VIOLATION | db_error::DB_FOREIGN_KEY_VIOLATION => {
+            exception!(code = CONFLICT, "conflict", source = err)
+        }
+        db_error::DB_NOT_NULL_VIOLATION | db_error::DB_CHECK_VIOLATION => {
+            exception!(code = BAD_REQUEST, "bad request", source = err)
+        }
+        _ => exception!(code = INTERNAL_ERROR, "internal server error", source = err),
+    }
+}
+
 impl IntoResponse for Exception {
     fn into_response(self) -> Response {
         let status = match self.code() {
             VALIDATION_ERROR | BAD_REQUEST => Some(StatusCode::BAD_REQUEST),
-            #[cfg(feature = "db")]
-            db_error::DB_NOT_NULL_VIOLATION | db_error::DB_CHECK_VIOLATION => {
-                Some(StatusCode::BAD_REQUEST)
-            }
             UNAUTHORIZED => Some(StatusCode::UNAUTHORIZED),
             FORBIDDEN => Some(StatusCode::FORBIDDEN),
             NOT_FOUND => Some(StatusCode::NOT_FOUND),
-            #[cfg(feature = "db")]
-            db_error::DB_NOT_FOUND => Some(StatusCode::NOT_FOUND),
             REQUEST_TIMEOUT => Some(StatusCode::REQUEST_TIMEOUT),
             CONFLICT => Some(StatusCode::CONFLICT),
-            #[cfg(feature = "db")]
-            db_error::DB_UNIQUE_VIOLATION | db_error::DB_FOREIGN_KEY_VIOLATION => {
-                Some(StatusCode::CONFLICT)
-            }
             PAYLOAD_TOO_LARGE => Some(StatusCode::PAYLOAD_TOO_LARGE),
             RANGE_NOT_SATISFIABLE => Some(StatusCode::RANGE_NOT_SATISFIABLE),
             TOO_MANY_REQUESTS => Some(StatusCode::TOO_MANY_REQUESTS),

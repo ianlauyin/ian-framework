@@ -158,64 +158,81 @@ async fn into_response_encodes_json_strings() {
 
 #[cfg(feature = "db")]
 #[tokio::test]
-async fn db_client_error_codes_map_to_http_statuses() {
+async fn from_db_error_maps_client_codes_without_exposing_db_details() {
     use ian_framework_rs::db;
 
-    for (error, status) in [
+    for (db_code, expected_code, expected_status, expected_message) in [
         (
-            exception!(code = db::DB_NOT_FOUND, "database row was not found"),
+            db::DB_NOT_FOUND,
+            error_code::NOT_FOUND,
             StatusCode::NOT_FOUND,
+            "not found",
         ),
         (
-            exception!(
-                code = db::DB_UNIQUE_VIOLATION,
-                "database unique constraint violation",
-            ),
+            db::DB_UNIQUE_VIOLATION,
+            error_code::CONFLICT,
             StatusCode::CONFLICT,
+            "conflict",
         ),
         (
-            exception!(
-                code = db::DB_FOREIGN_KEY_VIOLATION,
-                "database foreign key constraint violation",
-            ),
+            db::DB_FOREIGN_KEY_VIOLATION,
+            error_code::CONFLICT,
             StatusCode::CONFLICT,
+            "conflict",
         ),
         (
-            exception!(
-                code = db::DB_NOT_NULL_VIOLATION,
-                "database not-null constraint violation",
-            ),
+            db::DB_NOT_NULL_VIOLATION,
+            error_code::BAD_REQUEST,
             StatusCode::BAD_REQUEST,
+            "bad request",
         ),
         (
-            exception!(
-                code = db::DB_CHECK_VIOLATION,
-                "database check constraint violation",
-            ),
+            db::DB_CHECK_VIOLATION,
+            error_code::BAD_REQUEST,
             StatusCode::BAD_REQUEST,
+            "bad request",
         ),
     ] {
-        let text = error.message().to_owned();
-        let response = error.into_response();
-        assert_eq!(response.status(), status);
-        assert_eq!(message(response).await, text);
+        let db_err = exception!(code = db_code, "database detail");
+        let mapped = error_code::from_db_error(db_err);
+        assert_eq!(mapped.code(), expected_code);
+        assert_eq!(mapped.source_exception().unwrap().code(), db_code);
+
+        let response = mapped.into_response();
+        assert_eq!(response.status(), expected_status);
+        assert_eq!(message(response).await, expected_message);
     }
 }
 
 #[cfg(feature = "db")]
 #[tokio::test]
-async fn db_internal_error_codes_remain_hidden_500() {
+async fn from_db_error_maps_internal_db_codes_to_hidden_500() {
     use ian_framework_rs::db;
 
-    for error in [
-        exception!(code = db::DB_URL_INVALID, "invalid url"),
-        exception!(code = db::DB_CONNECT_FAILED, "cannot connect to postgresql"),
-        exception!(code = db::DB_MIGRATION_FAILED, "database migration failed"),
-        exception!(code = db::DB_QUERY_FAILED, "database query failed"),
-        exception!(code = db::DB_INVALID_QUERY, "invalid query"),
+    for db_code in [
+        db::DB_URL_INVALID,
+        db::DB_CONNECT_FAILED,
+        db::DB_MIGRATION_FAILED,
+        db::DB_QUERY_FAILED,
+        db::DB_INVALID_QUERY,
     ] {
-        let response = error.into_response();
+        let db_err = exception!(code = db_code, "database detail");
+        let mapped = error_code::from_db_error(db_err);
+        assert_eq!(mapped.code(), error_code::INTERNAL_ERROR);
+        assert_eq!(mapped.source_exception().unwrap().code(), db_code);
+
+        let response = mapped.into_response();
         assert_eq!(response.status(), StatusCode::INTERNAL_SERVER_ERROR);
         assert_eq!(message(response).await, "internal server error");
     }
+}
+
+#[cfg(feature = "db")]
+#[tokio::test]
+async fn raw_db_error_codes_stay_hidden_500_without_from_db_error() {
+    use ian_framework_rs::db;
+
+    let response = exception!(code = db::DB_UNIQUE_VIOLATION, "database detail").into_response();
+    assert_eq!(response.status(), StatusCode::INTERNAL_SERVER_ERROR);
+    assert_eq!(message(response).await, "internal server error");
 }
