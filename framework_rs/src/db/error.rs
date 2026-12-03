@@ -1,5 +1,3 @@
-use std::error::Error;
-
 use crate::exception;
 use crate::exception::Exception;
 
@@ -14,66 +12,29 @@ pub const DB_NOT_NULL_VIOLATION: &str = "DB_NOT_NULL_VIOLATION";
 pub const DB_CHECK_VIOLATION: &str = "DB_CHECK_VIOLATION";
 pub const DB_INVALID_QUERY: &str = "DB_INVALID_QUERY";
 
-pub(crate) fn map_query_error(err: sqlx::Error) -> Exception {
-    match &err {
-        sqlx::Error::RowNotFound => {
-            exception!(
-                code = DB_NOT_FOUND,
-                "database row was not found",
-                source = err
-            )
-        }
+const PG_UNIQUE_VIOLATION: &str = "23505";
+const PG_FOREIGN_KEY_VIOLATION: &str = "23503";
+const PG_NOT_NULL_VIOLATION: &str = "23502";
+const PG_CHECK_VIOLATION: &str = "23514";
+
+pub(crate) fn to_exception(message: &'static str, err: sqlx::Error) -> Exception {
+    exception!(code = error_code(&err), message, source = err)
+}
+
+fn error_code(err: &sqlx::Error) -> &'static str {
+    match err {
+        sqlx::Error::RowNotFound => DB_NOT_FOUND,
         sqlx::Error::Database(db_err) => match db_err.code().as_deref() {
-            Some("23505") => exception!(
-                code = DB_UNIQUE_VIOLATION,
-                "database unique constraint violation",
-                source = err
-            ),
-            Some("23503") => exception!(
-                code = DB_FOREIGN_KEY_VIOLATION,
-                "database foreign key constraint violation",
-                source = err
-            ),
-            Some("23502") => exception!(
-                code = DB_NOT_NULL_VIOLATION,
-                "database not-null constraint violation",
-                source = err
-            ),
-            Some("23514") => exception!(
-                code = DB_CHECK_VIOLATION,
-                "database check constraint violation",
-                source = err
-            ),
-            _ => exception!(
-                code = DB_QUERY_FAILED,
-                "database query failed",
-                source = err
-            ),
+            Some(PG_UNIQUE_VIOLATION) => DB_UNIQUE_VIOLATION,
+            Some(PG_FOREIGN_KEY_VIOLATION) => DB_FOREIGN_KEY_VIOLATION,
+            Some(PG_NOT_NULL_VIOLATION) => DB_NOT_NULL_VIOLATION,
+            Some(PG_CHECK_VIOLATION) => DB_CHECK_VIOLATION,
+            _ => DB_QUERY_FAILED,
         },
-        _ => exception!(
-            code = DB_QUERY_FAILED,
-            "database query failed",
-            source = err
-        ),
+        sqlx::Error::Io(_)
+        | sqlx::Error::Tls(_)
+        | sqlx::Error::PoolTimedOut
+        | sqlx::Error::PoolClosed => DB_CONNECT_FAILED,
+        _ => DB_QUERY_FAILED,
     }
-}
-
-pub(crate) fn map_connect_error(err: sqlx::Error) -> Exception {
-    exception!(
-        code = DB_CONNECT_FAILED,
-        "cannot connect to postgresql",
-        source = err
-    )
-}
-
-pub(crate) fn map_migration_error(err: impl Error + Send + Sync + 'static) -> Exception {
-    exception!(
-        code = DB_MIGRATION_FAILED,
-        "database migration failed",
-        source = err
-    )
-}
-
-pub(crate) fn invalid_query(message: &'static str) -> Exception {
-    exception!(code = DB_INVALID_QUERY, message)
 }

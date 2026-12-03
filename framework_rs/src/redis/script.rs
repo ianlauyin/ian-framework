@@ -1,7 +1,7 @@
 use redis::{FromRedisValue, ToRedisArgs};
 
 use super::client::Redis;
-use super::error::command_failed;
+use super::error::to_exception;
 use crate::exception::Exception;
 
 pub struct Script {
@@ -34,7 +34,7 @@ impl Script {
         invocation
             .invoke_async(&mut redis.conn())
             .await
-            .map_err(command_failed)
+            .map_err(|err| to_exception("redis script failed", err))
     }
 }
 

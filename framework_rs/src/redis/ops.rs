@@ -5,7 +5,8 @@ use serde::Serialize;
 use serde::de::DeserializeOwned;
 
 use super::client::Redis;
-use super::error::{command_failed, value_invalid};
+use super::error::{REDIS_VALUE_INVALID, to_exception};
+use crate::exception;
 use crate::exception::Exception;
 
 pub async fn get<T: DeserializeOwned>(redis: &Redis, key: &str) -> Result<Option<T>, Exception> {
@@ -64,13 +65,25 @@ pub async fn contains<T: Serialize + ?Sized>(
 async fn query<T: FromRedisValue>(redis: &Redis, cmd: &redis::Cmd) -> Result<T, Exception> {
     cmd.query_async(&mut redis.conn())
         .await
-        .map_err(command_failed)
+        .map_err(|err| to_exception("redis command failed", err))
 }
 
 fn encode<T: Serialize + ?Sized>(value: &T) -> Result<Vec<u8>, Exception> {
-    serde_json::to_vec(value).map_err(value_invalid)
+    serde_json::to_vec(value).map_err(|err| {
+        exception!(
+            code = REDIS_VALUE_INVALID,
+            "encode redis value failed",
+            source = err
+        )
+    })
 }
 
 fn decode<T: DeserializeOwned>(raw: &[u8]) -> Result<T, Exception> {
-    serde_json::from_slice(raw).map_err(value_invalid)
+    serde_json::from_slice(raw).map_err(|err| {
+        exception!(
+            code = REDIS_VALUE_INVALID,
+            "decode redis value failed",
+            source = err
+        )
+    })
 }

@@ -1,7 +1,9 @@
+use std::error::Error;
+
 use sqlx::PgPool;
 use sqlx::migrate::Migrator;
 
-use super::error::{DB_MIGRATION_FAILED, map_migration_error};
+use super::error::DB_MIGRATION_FAILED;
 use crate::exception;
 use crate::exception::Exception;
 
@@ -43,30 +45,30 @@ pub(crate) async fn run_migrations(
     )
     .execute(pool)
     .await
-    .map_err(map_migration_error)?;
+    .map_err(migration_failed)?;
 
     let applied: Vec<i64> =
         sqlx::query_scalar("SELECT version FROM schema_migrations ORDER BY version")
             .fetch_all(pool)
             .await
-            .map_err(map_migration_error)?;
+            .map_err(migration_failed)?;
 
     for migration in ordered {
         if applied.binary_search(&migration.version).is_ok() {
             continue;
         }
-        let mut tx = pool.begin().await.map_err(map_migration_error)?;
+        let mut tx = pool.begin().await.map_err(migration_failed)?;
         sqlx::raw_sql(migration.sql)
             .execute(&mut *tx)
             .await
-            .map_err(map_migration_error)?;
+            .map_err(migration_failed)?;
         sqlx::query("INSERT INTO schema_migrations (version, name) VALUES ($1, $2)")
             .bind(migration.version)
             .bind(migration.name)
             .execute(&mut *tx)
             .await
-            .map_err(map_migration_error)?;
-        tx.commit().await.map_err(map_migration_error)?;
+            .map_err(migration_failed)?;
+        tx.commit().await.map_err(migration_failed)?;
     }
 
     Ok(())
@@ -76,5 +78,13 @@ pub(crate) async fn run_sqlx_migrations(
     pool: &PgPool,
     migrator: &Migrator,
 ) -> Result<(), Exception> {
-    migrator.run(pool).await.map_err(map_migration_error)
+    migrator.run(pool).await.map_err(migration_failed)
+}
+
+fn migration_failed(err: impl Error + Send + Sync + 'static) -> Exception {
+    exception!(
+        code = DB_MIGRATION_FAILED,
+        "database migration failed",
+        source = err
+    )
 }

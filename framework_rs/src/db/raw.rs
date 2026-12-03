@@ -2,7 +2,7 @@ use sqlx::error::BoxDynError;
 use sqlx::postgres::{PgArguments, PgRow};
 use sqlx::{Arguments as _, AssertSqlSafe, Decode, Encode, FromRow, Postgres, Type};
 
-use super::error::map_query_error;
+use super::error::to_exception;
 use super::executor::Executor;
 use crate::exception::Exception;
 
@@ -41,12 +41,15 @@ impl<'a> RawQuery<'a> {
         let pg_exec = exec.into_pg_executor();
         async move {
             if let Some(err) = self.encode_error {
-                return Err(map_query_error(sqlx::Error::Encode(err)));
+                return Err(to_exception(
+                    "encode sql argument failed",
+                    sqlx::Error::Encode(err),
+                ));
             }
             let result = sqlx::query_with(AssertSqlSafe(self.sql), self.args)
                 .execute(pg_exec)
                 .await
-                .map_err(map_query_error)?;
+                .map_err(|err| to_exception("run sql failed", err))?;
             Ok(result.rows_affected())
         }
     }
@@ -63,12 +66,15 @@ impl<'a> RawQuery<'a> {
         let pg_exec = exec.into_pg_executor();
         async move {
             if let Some(err) = self.encode_error {
-                return Err(map_query_error(sqlx::Error::Encode(err)));
+                return Err(to_exception(
+                    "encode sql argument failed",
+                    sqlx::Error::Encode(err),
+                ));
             }
             sqlx::query_as_with::<Postgres, T, _>(AssertSqlSafe(self.sql), self.args)
                 .fetch_all(pg_exec)
                 .await
-                .map_err(map_query_error)
+                .map_err(|err| to_exception("run sql failed", err))
         }
     }
 
@@ -84,12 +90,15 @@ impl<'a> RawQuery<'a> {
         let pg_exec = exec.into_pg_executor();
         async move {
             if let Some(err) = self.encode_error {
-                return Err(map_query_error(sqlx::Error::Encode(err)));
+                return Err(to_exception(
+                    "encode sql argument failed",
+                    sqlx::Error::Encode(err),
+                ));
             }
             sqlx::query_as_with::<Postgres, T, _>(AssertSqlSafe(self.sql), self.args)
                 .fetch_one(pg_exec)
                 .await
-                .map_err(map_query_error)
+                .map_err(|err| to_exception("run sql failed", err))
         }
     }
 
@@ -105,12 +114,15 @@ impl<'a> RawQuery<'a> {
         let pg_exec = exec.into_pg_executor();
         async move {
             if let Some(err) = self.encode_error {
-                return Err(map_query_error(sqlx::Error::Encode(err)));
+                return Err(to_exception(
+                    "encode sql argument failed",
+                    sqlx::Error::Encode(err),
+                ));
             }
             sqlx::query_as_with::<Postgres, T, _>(AssertSqlSafe(self.sql), self.args)
                 .fetch_optional(pg_exec)
                 .await
-                .map_err(map_query_error)
+                .map_err(|err| to_exception("run sql failed", err))
         }
     }
 
@@ -126,12 +138,15 @@ impl<'a> RawQuery<'a> {
         let pg_exec = exec.into_pg_executor();
         async move {
             if let Some(err) = self.encode_error {
-                return Err(map_query_error(sqlx::Error::Encode(err)));
+                return Err(to_exception(
+                    "encode sql argument failed",
+                    sqlx::Error::Encode(err),
+                ));
             }
             sqlx::query_scalar_with::<Postgres, T, _>(AssertSqlSafe(self.sql), self.args)
                 .fetch_one(pg_exec)
                 .await
-                .map_err(map_query_error)
+                .map_err(|err| to_exception("run sql failed", err))
         }
     }
 
@@ -147,12 +162,15 @@ impl<'a> RawQuery<'a> {
         let pg_exec = exec.into_pg_executor();
         async move {
             if let Some(err) = self.encode_error {
-                return Err(map_query_error(sqlx::Error::Encode(err)));
+                return Err(to_exception(
+                    "encode sql argument failed",
+                    sqlx::Error::Encode(err),
+                ));
             }
             sqlx::query_scalar_with::<Postgres, T, _>(AssertSqlSafe(self.sql), self.args)
                 .fetch_optional(pg_exec)
                 .await
-                .map_err(map_query_error)
+                .map_err(|err| to_exception("run sql failed", err))
         }
     }
 }

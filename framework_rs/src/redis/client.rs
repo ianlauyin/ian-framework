@@ -2,7 +2,7 @@ use redis::ConnectionInfo;
 use redis::IntoConnectionInfo as _;
 use redis::aio::{ConnectionManager, ConnectionManagerConfig};
 
-use super::error::{unreachable, url_invalid};
+use super::error::to_exception;
 use crate::exception::Exception;
 
 #[derive(Clone)]
@@ -19,10 +19,11 @@ impl Redis {
         info: ConnectionInfo,
         config: ConnectionManagerConfig,
     ) -> Result<Self, Exception> {
-        let client = redis::Client::open(info).map_err(url_invalid)?;
+        let client = redis::Client::open(info)
+            .map_err(|err| to_exception("open redis client failed", err))?;
         let conn = ConnectionManager::new_with_config(client, config)
             .await
-            .map_err(unreachable)?;
+            .map_err(|err| to_exception("connect to redis failed", err))?;
         Ok(Self { conn })
     }
 
@@ -36,5 +37,6 @@ impl Redis {
 }
 
 pub fn parse_url(url: &str) -> Result<ConnectionInfo, Exception> {
-    url.into_connection_info().map_err(url_invalid)
+    url.into_connection_info()
+        .map_err(|err| to_exception("redis url is not valid", err))
 }

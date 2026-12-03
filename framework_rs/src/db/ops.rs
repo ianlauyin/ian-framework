@@ -1,10 +1,11 @@
 use super::builder::PgQueryBuilder;
-use super::error::{invalid_query, map_query_error};
+use super::error::{DB_INVALID_QUERY, to_exception};
 use super::executor::Executor;
 use super::expr::{
     Assignment, Condition, IntoAssignments, IntoConditions, Order, push_columns, push_ident,
 };
 use super::model::Model;
+use crate::exception;
 use crate::exception::Exception;
 
 pub fn select_one<'e, 'a, E, M, C>(
@@ -22,7 +23,7 @@ where
         query?
             .fetch_optional(pg_exec)
             .await
-            .map_err(map_query_error)
+            .map_err(|err| to_exception("select row failed", err))
     }
 }
 
@@ -40,7 +41,12 @@ where
     let query =
         build_select::<M>(conditions.into_conditions(), &orders, limit).build_query_as::<M>();
     let pg_exec = exec.into_pg_executor();
-    async move { query?.fetch_all(pg_exec).await.map_err(map_query_error) }
+    async move {
+        query?
+            .fetch_all(pg_exec)
+            .await
+            .map_err(|err| to_exception("select rows failed", err))
+    }
 }
 
 pub fn insert<'e, E, M>(
@@ -53,7 +59,12 @@ where
 {
     let query = build_insert(model, false).build_query_as::<M>();
     let pg_exec = exec.into_pg_executor();
-    async move { query?.fetch_one(pg_exec).await.map_err(map_query_error) }
+    async move {
+        query?
+            .fetch_one(pg_exec)
+            .await
+            .map_err(|err| to_exception("insert row failed", err))
+    }
 }
 
 pub fn insert_or_ignore<'e, E, M>(
@@ -70,7 +81,7 @@ where
         query?
             .fetch_optional(pg_exec)
             .await
-            .map_err(map_query_error)
+            .map_err(|err| to_exception("insert row failed", err))
     }
 }
 
@@ -94,7 +105,10 @@ where
         let Some(query) = query? else {
             return Ok(0);
         };
-        let result = query.execute(pg_exec).await.map_err(map_query_error)?;
+        let result = query
+            .execute(pg_exec)
+            .await
+            .map_err(|err| to_exception("insert rows failed", err))?;
         Ok(result.rows_affected())
     }
 }
@@ -114,7 +128,10 @@ where
         .and_then(PgQueryBuilder::build);
     let pg_exec = exec.into_pg_executor();
     async move {
-        let result = query?.execute(pg_exec).await.map_err(map_query_error)?;
+        let result = query?
+            .execute(pg_exec)
+            .await
+            .map_err(|err| to_exception("update rows failed", err))?;
         Ok(result.rows_affected())
     }
 }
@@ -131,7 +148,10 @@ where
     let query = build_delete::<M>(conditions.into_conditions()).and_then(PgQueryBuilder::build);
     let pg_exec = exec.into_pg_executor();
     async move {
-        let result = query?.execute(pg_exec).await.map_err(map_query_error)?;
+        let result = query?
+            .execute(pg_exec)
+            .await
+            .map_err(|err| to_exception("delete rows failed", err))?;
         Ok(result.rows_affected())
     }
 }
@@ -180,8 +200,9 @@ fn build_insert<M: Model>(model: &M, ignore_conflict: bool) -> PgQueryBuilder {
 
 fn build_insert_batch<M: Model>(models: &[M]) -> Result<PgQueryBuilder, Exception> {
     if M::INSERT_COLUMNS.is_empty() {
-        return Err(invalid_query(
-            "insert_batch requires at least one non-generated column",
+        return Err(exception!(
+            code = DB_INVALID_QUERY,
+            "insert_batch requires at least one non-generated column"
         ));
     }
     let mut builder = PgQueryBuilder::new("INSERT INTO ");
@@ -206,10 +227,16 @@ fn build_update<M: Model>(
     assignments: Vec<Assignment<'_, M>>,
 ) -> Result<PgQueryBuilder, Exception> {
     if filters.is_empty() {
-        return Err(invalid_query("update requires at least one condition"));
+        return Err(exception!(
+            code = DB_INVALID_QUERY,
+            "update requires at least one condition"
+        ));
     }
     if assignments.is_empty() {
-        return Err(invalid_query("update requires at least one assignment"));
+        return Err(exception!(
+            code = DB_INVALID_QUERY,
+            "update requires at least one assignment"
+        ));
     }
     let mut builder = PgQueryBuilder::new("UPDATE ");
     push_ident(&mut builder, M::TABLE);
@@ -226,7 +253,10 @@ fn build_update<M: Model>(
 
 fn build_delete<M: Model>(filters: Vec<Condition<'_, M>>) -> Result<PgQueryBuilder, Exception> {
     if filters.is_empty() {
-        return Err(invalid_query("delete requires at least one condition"));
+        return Err(exception!(
+            code = DB_INVALID_QUERY,
+            "delete requires at least one condition"
+        ));
     }
     let mut builder = PgQueryBuilder::new("DELETE FROM ");
     push_ident(&mut builder, M::TABLE);

@@ -1,3 +1,5 @@
+use redis::{ErrorKind, RedisError};
+
 use crate::exception;
 use crate::exception::Exception;
 
@@ -6,30 +8,20 @@ pub const REDIS_UNREACHABLE: &str = "REDIS_UNREACHABLE";
 pub const REDIS_URL_INVALID: &str = "REDIS_URL_INVALID";
 pub const REDIS_VALUE_INVALID: &str = "REDIS_VALUE_INVALID";
 
-pub(crate) fn url_invalid(err: redis::RedisError) -> Exception {
-    exception!(
-        code = REDIS_URL_INVALID,
-        "redis url is not valid",
-        source = err
-    )
+pub(crate) fn to_exception(message: &'static str, err: RedisError) -> Exception {
+    exception!(code = error_code(&err), message, source = err)
 }
 
-pub(crate) fn command_failed(err: redis::RedisError) -> Exception {
-    exception!(
-        code = REDIS_COMMAND_FAILED,
-        "redis command failed",
-        source = err
-    )
-}
-
-pub(crate) fn value_invalid(err: serde_json::Error) -> Exception {
-    exception!(
-        code = REDIS_VALUE_INVALID,
-        "redis value is not valid",
-        source = err
-    )
-}
-
-pub(crate) fn unreachable(err: redis::RedisError) -> Exception {
-    exception!(code = REDIS_UNREACHABLE, "cannot reach redis", source = err)
+fn error_code(err: &RedisError) -> &'static str {
+    if err.kind() == ErrorKind::InvalidClientConfig {
+        return REDIS_URL_INVALID;
+    }
+    if err.is_io_error()
+        || err.is_timeout()
+        || err.is_connection_dropped()
+        || err.is_connection_refusal()
+    {
+        return REDIS_UNREACHABLE;
+    }
+    REDIS_COMMAND_FAILED
 }

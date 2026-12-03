@@ -2,7 +2,7 @@ use sqlx::PgPool;
 use sqlx::migrate::Migrator;
 use sqlx::postgres::{PgConnectOptions, PgPoolOptions};
 
-use super::error::{DB_URL_INVALID, map_connect_error, map_query_error};
+use super::error::{DB_CONNECT_FAILED, DB_URL_INVALID, to_exception};
 use super::migration::{Migration, run_migrations, run_sqlx_migrations};
 use super::tx::Tx;
 use crate::exception;
@@ -26,7 +26,13 @@ impl Db {
         let pool = pool_options
             .connect_with(connect_options)
             .await
-            .map_err(map_connect_error)?;
+            .map_err(|err| {
+                exception!(
+                    code = DB_CONNECT_FAILED,
+                    "cannot connect to postgresql",
+                    source = err
+                )
+            })?;
         Ok(Self { pool })
     }
 
@@ -39,7 +45,11 @@ impl Db {
     }
 
     pub async fn begin(&self) -> Result<Tx<'_>, Exception> {
-        let inner = self.pool.begin().await.map_err(map_query_error)?;
+        let inner = self
+            .pool
+            .begin()
+            .await
+            .map_err(|err| to_exception("begin transaction failed", err))?;
         Ok(Tx::new(inner))
     }
 

@@ -1,6 +1,6 @@
 use sqlx::{Executor as _, PgConnection, Postgres, Transaction};
 
-use super::error::map_query_error;
+use super::error::to_exception;
 use crate::exception::Exception;
 
 pub struct Tx<'a> {
@@ -19,12 +19,18 @@ impl<'a> Tx<'a> {
     pub async fn commit(mut self) -> Result<(), Exception> {
         if let Err(err) = (&mut *self.inner).execute("SELECT 1").await {
             let _ = self.inner.rollback().await;
-            return Err(map_query_error(err));
+            return Err(to_exception("check transaction failed", err));
         }
-        self.inner.commit().await.map_err(map_query_error)
+        self.inner
+            .commit()
+            .await
+            .map_err(|err| to_exception("commit transaction failed", err))
     }
 
     pub async fn rollback(self) -> Result<(), Exception> {
-        self.inner.rollback().await.map_err(map_query_error)
+        self.inner
+            .rollback()
+            .await
+            .map_err(|err| to_exception("rollback transaction failed", err))
     }
 }

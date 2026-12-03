@@ -2,7 +2,8 @@ use sqlx::postgres::{PgArguments, PgRow};
 use sqlx::query::{Query, QueryAs, QueryScalar};
 use sqlx::{Arguments as _, AssertSqlSafe, Encode, FromRow, Postgres, Type};
 
-use super::error::invalid_query;
+use super::error::DB_INVALID_QUERY;
+use crate::exception;
 use crate::exception::Exception;
 
 pub struct PgQueryBuilder {
@@ -33,7 +34,10 @@ impl PgQueryBuilder {
             return self;
         }
         if self.args.add(value).is_err() {
-            self.error = Some(invalid_query("failed to encode query parameter"));
+            self.error = Some(exception!(
+                code = DB_INVALID_QUERY,
+                "failed to encode query parameter"
+            ));
             return self;
         }
         let _ = self.args.format_placeholder(&mut self.sql);
