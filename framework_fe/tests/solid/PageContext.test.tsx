@@ -93,6 +93,10 @@ class LoadingPage extends PageContext<object> {
             return isFail ? Promise.reject(new Error("load failed")) : Promise.resolve(1);
         });
     }
+
+    run(work: () => Promise<void>): Promise<void> {
+        return this.withLoading(work);
+    }
 }
 
 describe(PageContext, () => {
@@ -103,6 +107,27 @@ describe(PageContext, () => {
         await expect(page.load(true)).rejects.toThrow("load failed");
         flush();
         expect(page.seen).toStrictEqual([true, true]);
+        expect(page.loading).toBe(false);
+    });
+
+    it("keeps loading until the last overlapping work ends", async () => {
+        setup();
+        const page = new LoadingPage();
+        const first = Promise.withResolvers<void>();
+        const second = Promise.withResolvers<void>();
+        const firstWork = page.run(() => first.promise);
+        const secondWork = page.run(() => second.promise);
+        flush();
+        expect(page.loading).toBe(true);
+
+        first.resolve();
+        await firstWork;
+        flush();
+        expect(page.loading).toBe(true);
+
+        second.reject(new Error("load failed"));
+        await expect(secondWork).rejects.toThrow("load failed");
+        flush();
         expect(page.loading).toBe(false);
     });
 
