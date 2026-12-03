@@ -296,3 +296,101 @@ async fn a_cancelled_request_is_recorded_as_a_warning() {
     assert_eq!(event.extra["step"], "started");
     assert_eq!(event.context["ip"], "-");
 }
+
+#[cfg(feature = "db")]
+#[tokio::test]
+async fn db_ops_in_a_request_aggregate_fast_successes_and_link_errors() {
+    use ian_framework_rs::db;
+    use ian_framework_rs::db::{Condition, DB_INVALID_QUERY, Db, Model, PgPoolOptions};
+    use ian_framework_rs::logging::LogValue;
+
+    #[derive(Model)]
+    #[model(table = "scope_test_rows")]
+    struct Row {
+        #[model(pk)]
+        id: i64,
+    }
+
+    global_logger();
+    let pool = PgPoolOptions::new()
+        .connect_lazy("postgres://postgres:postgres@127.0.0.1:1/postgres")
+        .unwrap();
+    let db = Db::from_pool(pool);
+
+    let ok_db = db.clone();
+    let err_db = db.clone();
+    let app = axum::Router::new()
+        .route(
+            "/db-ok",
+            get(move || {
+                let db = ok_db.clone();
+                async move {
+                    let rows: &[Row] = &[];
+                    let _ = db::insert_batch(&db, rows).await;
+                    StatusCode::OK
+                }
+            }),
+        )
+        .route(
+            "/db-err",
+            get(move || {
+                let db = err_db.clone();
+                async move {
+                    let empty: Vec<Condition<'_, Row>> = Vec::new();
+                    db::delete(&db, empty).await.map(|_| StatusCode::OK)
+                }
+            }),
+        )
+        .layer(from_fn(access_log));
+
+    let response = send(app.clone(), "/db-ok?case=scope-ok").await;
+    assert_eq!(response.status(), StatusCode::OK);
+    let ok_event = recorded("/db-ok?case=scope-ok");
+    assert_eq!(ok_event.extra.get("db_count"), Some(&LogValue::from(1_u64)));
+    assert!(ok_event.extra.contains_key("db_ms"));
+    let ok_op_events: Vec<_> = buffered_events(global_logger())
+        .into_iter()
+        .filter(|event| {
+            event
+                .context
+                .get("request_id")
+                .is_some_and(|id| *id == ok_event.id.as_str())
+        })
+        .collect();
+    assert!(ok_op_events.is_empty());
+
+    let response = send(app, "/db-err?case=scope-err").await;
+    assert_eq!(response.status(), StatusCode::INTERNAL_SERVER_ERROR);
+    let err_event = recorded("/db-err?case=scope-err");
+    assert_eq!(
+        err_event.extra.get("db_count"),
+        Some(&LogValue::from(1_u64))
+    );
+    assert!(err_event.extra.contains_key("db_ms"));
+    assert!(
+        err_event
+            .error_message
+            .as_deref()
+            .is_some_and(|msg| msg.contains(DB_INVALID_QUERY))
+    );
+    let err_op_events: Vec<_> = buffered_events(global_logger())
+        .into_iter()
+        .filter(|event| {
+            event
+                .context
+                .get("request_id")
+                .is_some_and(|id| *id == err_event.id.as_str())
+        })
+        .collect();
+    assert_eq!(err_op_events.len(), 1);
+    assert_eq!(err_op_events[0].action, "DB/delete");
+    assert_eq!(err_op_events[0].level, LogLevel::Error);
+    assert_eq!(
+        err_op_events[0].error_message.as_deref(),
+        Some(DB_INVALID_QUERY)
+    );
+    assert_eq!(
+        err_op_events[0].extra.get("table"),
+        Some(&LogValue::from("scope_test_rows"))
+    );
+}

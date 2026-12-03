@@ -1,5 +1,7 @@
 use std::time::{Duration, Instant};
 
+use sqlx::Acquire as _;
+
 use super::builder::PgQueryBuilder;
 use super::error::{DB_INVALID_QUERY, to_exception};
 use super::executor::Executor;
@@ -9,9 +11,10 @@ use super::expr::{
 use super::model::Model;
 use crate::exception;
 use crate::exception::Exception;
-use crate::logging::{op_event, record};
+use crate::logging::request_scope::{OpKind, record_op};
 
 const DB_SLOW: Duration = Duration::from_millis(500);
+const MAX_BINDS: usize = u16::MAX as usize;
 
 pub fn select_one<'e, 'a, E, M, C>(
     exec: E,
@@ -96,25 +99,43 @@ pub fn insert_batch<'e, E, M>(
 ) -> impl Future<Output = Result<u64, Exception>> + Send + 'e
 where
     E: Executor<'e> + 'e,
+    E::Inner: Send,
     M: Model,
 {
-    let query = if models.is_empty() {
-        Ok(None)
-    } else {
-        build_insert_batch(models)
-            .and_then(PgQueryBuilder::build)
-            .map(Some)
-    };
+    let rows_per_query = MAX_BINDS / M::INSERT_COLUMNS.len().max(1);
+    let queries = models
+        .chunks(rows_per_query)
+        .map(|chunk| build_insert_batch(chunk).and_then(PgQueryBuilder::build))
+        .collect::<Result<Vec<_>, _>>();
     let pg_exec = exec.into_pg_executor();
     with_db_log("DB/insert_batch", Some(M::TABLE), async move {
-        let Some(query) = query? else {
+        let mut queries = queries?;
+        let Some(last) = queries.pop() else {
             return Ok(0);
         };
-        let result = query
-            .execute(pg_exec)
+        if queries.is_empty() {
+            let result = last
+                .execute(pg_exec)
+                .await
+                .map_err(|err| to_exception("insert rows failed", err))?;
+            return Ok(result.rows_affected());
+        }
+        let mut tx = pg_exec
+            .begin()
             .await
-            .map_err(|err| to_exception("insert rows failed", err))?;
-        Ok(result.rows_affected())
+            .map_err(|err| to_exception("begin transaction failed", err))?;
+        let mut rows = 0;
+        for query in queries.into_iter().chain([last]) {
+            let result = query
+                .execute(&mut *tx)
+                .await
+                .map_err(|err| to_exception("insert rows failed", err))?;
+            rows += result.rows_affected();
+        }
+        tx.commit()
+            .await
+            .map_err(|err| to_exception("commit transaction failed", err))?;
+        Ok(rows)
     })
 }
 
@@ -168,11 +189,14 @@ pub(super) async fn with_db_log<T>(
 ) -> Result<T, Exception> {
     let started = Instant::now();
     let result = work.await;
-    let event = op_event(action, &result, started.elapsed(), DB_SLOW);
-    record(match table {
-        Some(table) => event.with_extra("table", table),
-        None => event,
-    });
+    record_op(
+        OpKind::Db,
+        action,
+        table,
+        &result,
+        started.elapsed(),
+        DB_SLOW,
+    );
     result
 }
 

@@ -6,7 +6,7 @@ use crate::exception::Exception;
 
 pub const MASK_PATTERN_INVALID: &str = "MASK_PATTERN_INVALID";
 
-pub const MASK: &str = "***";
+pub(super) const MASK: &str = "***";
 
 pub const DEFAULT_MASK_PATTERNS: [&str; 7] = [
     "(?i)password",
@@ -18,13 +18,13 @@ pub const DEFAULT_MASK_PATTERNS: [&str; 7] = [
     "(?i)cookie",
 ];
 
-pub struct Masks {
+pub(super) struct Masks {
     names: Option<regex::Regex>,
     pairs: Vec<regex::Regex>,
 }
 
 impl Masks {
-    pub fn new(patterns: &[String]) -> Result<Self, Exception> {
+    pub(super) fn new(patterns: &[String]) -> Result<Self, Exception> {
         if patterns.is_empty() {
             return Ok(Self {
                 names: None,
@@ -49,7 +49,7 @@ impl Masks {
         })
     }
 
-    pub fn mask_event(&self, event: &mut LogEvent) {
+    pub(super) fn mask_event(&self, event: &mut LogEvent) {
         for (key, value) in &mut event.context {
             self.mask_entry(key, value);
         }

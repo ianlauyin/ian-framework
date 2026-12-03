@@ -4,7 +4,7 @@ use axum::http::HeaderMap;
 use chrono::{DateTime, Duration, FixedOffset};
 use ian_framework_rs::http::router::client_log::event::snake_case;
 use ian_framework_rs::http::router::{ClientLog, ClientLogEvent};
-use ian_framework_rs::logging::logger::log_buffer::SHIP_CHUNK;
+use ian_framework_rs::logging::SHIP_CHUNK;
 use ian_framework_rs::logging::{LogEvent, LogLevel};
 use ian_framework_rs::time::hkt_now;
 

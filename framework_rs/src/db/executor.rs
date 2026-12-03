@@ -1,10 +1,10 @@
-use sqlx::{PgConnection, PgExecutor, PgPool};
+use sqlx::{Acquire, PgConnection, PgExecutor, PgPool, Postgres};
 
 use super::pool::Db;
 use super::tx::Tx;
 
 pub trait Executor<'e> {
-    type Inner: PgExecutor<'e>;
+    type Inner: PgExecutor<'e> + Acquire<'e, Database = Postgres>;
 
     fn into_pg_executor(self) -> Self::Inner;
 }

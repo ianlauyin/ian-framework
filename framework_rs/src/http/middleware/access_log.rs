@@ -11,7 +11,9 @@ use axum::response::Response;
 
 use crate::exception::Exception;
 use crate::http::headers::client::{client_ip, user_agent};
+use crate::logging::new_id;
 use crate::logging::record;
+use crate::logging::request_scope::RequestScope;
 use crate::logging::{LogEvent, LogValue};
 
 pub const CANCELLED: &str = "request was cancelled";
@@ -54,14 +56,17 @@ impl<S: Send + Sync> FromRequestParts<S> for AccessLog {
 pub async fn access_log(mut request: Request, next: Next) -> Response {
     let fields = AccessLog::default();
     let pending = Pending::new(&request, fields.clone());
+    let scope = pending.scope.clone();
     request.extensions_mut().insert(fields);
-    let mut response = next.run(request).await;
+    let mut response = scope.run(next.run(request)).await;
     pending.finish(&mut response);
     response
 }
 
 struct Pending {
     started: Instant,
+    id: String,
+    scope: RequestScope,
     action: String,
     ip: String,
     user_agent: String,
@@ -81,8 +86,11 @@ impl Pending {
             .uri()
             .path_and_query()
             .map_or(path, |url| url.as_str());
+        let id = new_id();
         Self {
             started: Instant::now(),
+            scope: RequestScope::new(&id),
+            id,
             action: format!("API/{}:{route}", request.method()),
             ip: client_ip(request.headers()).unwrap_or("-").to_owned(),
             user_agent: user_agent(request.headers()).unwrap_or("-").to_owned(),
@@ -102,8 +110,10 @@ impl Pending {
     fn emit(&mut self, mut event: LogEvent) {
         self.recorded = true;
         let Fields { context, extra } = self.fields.take();
+        event.id = mem::take(&mut self.id);
         event.context = context;
         event.extra = extra;
+        self.scope.write_totals(&mut event.extra);
         let reserved = [
             ("ip", &mut self.ip),
             ("user_agent", &mut self.user_agent),

@@ -66,7 +66,7 @@ pub(crate) fn assert_uuid_v7(id: &str) {
 }
 
 pub(crate) fn buffered_events(logger: &Logger) -> Vec<LogEvent> {
-    logger.lock_buffer().events.iter().cloned().collect()
+    logger.buffered_events()
 }
 
 pub(crate) fn global_logger() -> &'static Logger {
