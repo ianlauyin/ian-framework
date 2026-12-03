@@ -134,6 +134,7 @@ where
         .map(|chunk| build_insert_batch(chunk).and_then(PgQueryBuilder::build))
         .collect::<Result<Vec<_>, _>>();
     let (pg_exec, aborted) = exec.into_pg_executor();
+    let aborted = aborted.filter(|_| models.len() <= rows_per_query);
     with_db_op("DB/insert_batch", Some(M::TABLE), aborted, async move {
         let mut queries = queries?;
         let Some(last) = queries.pop() else {
