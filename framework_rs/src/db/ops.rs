@@ -7,90 +7,111 @@ use super::expr::{
 use super::model::Model;
 use crate::exception::Exception;
 
-pub async fn select_one<'e, 'a, E, M, C>(exec: E, conditions: C) -> Result<Option<M>, Exception>
+pub fn select_one<'e, 'a, E, M, C>(
+    exec: E,
+    conditions: C,
+) -> impl Future<Output = Result<Option<M>, Exception>> + Send + 'e
 where
-    E: Executor<'e>,
-    M: Model,
+    E: Executor<'e> + 'e,
+    M: Model + 'e,
     C: IntoConditions<'a, M>,
 {
-    build_select::<M>(conditions.into_conditions(), Some(1))
-        .build_query_as::<M>()?
-        .fetch_optional(exec.into_pg_executor())
-        .await
-        .map_err(map_query_error)
-}
-
-pub async fn select_all<'e, 'a, E, M, C>(exec: E, conditions: C) -> Result<Vec<M>, Exception>
-where
-    E: Executor<'e>,
-    M: Model,
-    C: IntoConditions<'a, M>,
-{
-    build_select::<M>(conditions.into_conditions(), None)
-        .build_query_as::<M>()?
-        .fetch_all(exec.into_pg_executor())
-        .await
-        .map_err(map_query_error)
-}
-
-pub async fn insert<'e, E, M>(exec: E, model: &M) -> Result<M, Exception>
-where
-    E: Executor<'e>,
-    M: Model,
-{
-    build_insert(model)
-        .build_query_as::<M>()?
-        .fetch_one(exec.into_pg_executor())
-        .await
-        .map_err(map_query_error)
-}
-
-pub async fn insert_batch<'e, E, M>(exec: E, models: &[M]) -> Result<Vec<M>, Exception>
-where
-    E: Executor<'e>,
-    M: Model,
-{
-    if models.is_empty() {
-        return Ok(Vec::new());
+    let query = build_select::<M>(conditions.into_conditions(), Some(1)).build_query_as::<M>();
+    let pg_exec = exec.into_pg_executor();
+    async move {
+        query?
+            .fetch_optional(pg_exec)
+            .await
+            .map_err(map_query_error)
     }
-    build_insert_batch(models)?
-        .build_query_as::<M>()?
-        .fetch_all(exec.into_pg_executor())
-        .await
-        .map_err(map_query_error)
 }
 
-pub async fn update<'e, 'a, E, M, C, A>(
+pub fn select_all<'e, 'a, E, M, C>(
+    exec: E,
+    conditions: C,
+) -> impl Future<Output = Result<Vec<M>, Exception>> + Send + 'e
+where
+    E: Executor<'e> + 'e,
+    M: Model + 'e,
+    C: IntoConditions<'a, M>,
+{
+    let query = build_select::<M>(conditions.into_conditions(), None).build_query_as::<M>();
+    let pg_exec = exec.into_pg_executor();
+    async move { query?.fetch_all(pg_exec).await.map_err(map_query_error) }
+}
+
+pub fn insert<'e, E, M>(
+    exec: E,
+    model: &M,
+) -> impl Future<Output = Result<M, Exception>> + Send + 'e
+where
+    E: Executor<'e> + 'e,
+    M: Model + 'e,
+{
+    let query = build_insert(model).build_query_as::<M>();
+    let pg_exec = exec.into_pg_executor();
+    async move { query?.fetch_one(pg_exec).await.map_err(map_query_error) }
+}
+
+pub fn insert_batch<'e, E, M>(
+    exec: E,
+    models: &[M],
+) -> impl Future<Output = Result<Vec<M>, Exception>> + Send + 'e
+where
+    E: Executor<'e> + 'e,
+    M: Model + 'e,
+{
+    let query = if models.is_empty() {
+        Ok(None)
+    } else {
+        build_insert_batch(models)
+            .and_then(PgQueryBuilder::build_query_as::<M>)
+            .map(Some)
+    };
+    let pg_exec = exec.into_pg_executor();
+    async move {
+        let Some(query) = query? else {
+            return Ok(Vec::new());
+        };
+        query.fetch_all(pg_exec).await.map_err(map_query_error)
+    }
+}
+
+pub fn update<'e, 'a, E, M, C, A>(
     exec: E,
     conditions: C,
     assignments: A,
-) -> Result<u64, Exception>
+) -> impl Future<Output = Result<u64, Exception>> + Send + 'e
 where
-    E: Executor<'e>,
+    E: Executor<'e> + 'e,
     M: Model,
     C: IntoConditions<'a, M>,
     A: IntoAssignments<'a, M>,
 {
-    let result = build_update::<M>(conditions.into_conditions(), assignments.into_assignments())?
-        .build()?
-        .execute(exec.into_pg_executor())
-        .await
-        .map_err(map_query_error)?;
-    Ok(result.rows_affected())
+    let query = build_update::<M>(conditions.into_conditions(), assignments.into_assignments())
+        .and_then(PgQueryBuilder::build);
+    let pg_exec = exec.into_pg_executor();
+    async move {
+        let result = query?.execute(pg_exec).await.map_err(map_query_error)?;
+        Ok(result.rows_affected())
+    }
 }
 
-pub async fn delete<'e, 'a, E, M, C>(exec: E, conditions: C) -> Result<u64, Exception>
+pub fn delete<'e, 'a, E, M, C>(
+    exec: E,
+    conditions: C,
+) -> impl Future<Output = Result<u64, Exception>> + Send + 'e
 where
-    E: Executor<'e>,
+    E: Executor<'e> + 'e,
     M: Model,
     C: IntoConditions<'a, M>,
 {
-    let result = build_delete::<M>(conditions.into_conditions())?
-        .build()?
-        .execute(exec.into_pg_executor())
-        .await
-        .map_err(map_query_error)?;
-    Ok(result.rows_affected())
+    let query = build_delete::<M>(conditions.into_conditions()).and_then(PgQueryBuilder::build);
+    let pg_exec = exec.into_pg_executor();
+    async move {
+        let result = query?.execute(pg_exec).await.map_err(map_query_error)?;
+        Ok(result.rows_affected())
+    }
 }
 
 fn build_select<M: Model>(filters: Vec<Condition<'_, M>>, limit: Option<i64>) -> PgQueryBuilder {

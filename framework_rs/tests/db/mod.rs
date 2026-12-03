@@ -149,3 +149,41 @@ async fn migrate_rejects_duplicate_versions_before_executing() {
     let err = db.migrate(&duplicate).await.unwrap_err();
     assert_eq!(err.code(), DB_MIGRATION_FAILED);
 }
+
+fn assert_send<T: Send>(_value: T) {}
+
+#[tokio::test]
+async fn query_futures_are_send() {
+    let db = lazy_db();
+    let profile = UserProfile {
+        account_id: 1,
+        code: "a".to_owned(),
+        bio: None,
+    };
+    let profiles = vec![profile.clone()];
+
+    assert_send(async move {
+        let _ = db::select_one!(&db, User::id.eq(1)).await;
+        let _ = db::select_all!(&db, User::id.eq(1)).await;
+        let _ = db::insert!(&db, &profile).await;
+        let _ = db::insert_batch!(&db, &profiles).await;
+        let _ = db::update!(&db, User::id.eq(1), User::name.set("x")).await;
+        let _ = db::delete!(&db, User::id.eq(1)).await;
+        let _ = db::sql!("SELECT $1", 1_i32).execute(&db).await;
+        let _ = db::sql!("SELECT $1", 1_i32)
+            .fetch_scalar::<_, i32>(&db)
+            .await;
+        let _ = db::sql!("SELECT $1", 1_i32)
+            .fetch_scalar_optional::<_, i32>(&db)
+            .await;
+        let _ = db::sql!("SELECT $1", 1_i32)
+            .fetch_all::<_, (i32,)>(&db)
+            .await;
+        let _ = db::sql!("SELECT $1", 1_i32)
+            .fetch_one::<_, (i32,)>(&db)
+            .await;
+        let _ = db::sql!("SELECT $1", 1_i32)
+            .fetch_optional::<_, (i32,)>(&db)
+            .await;
+    });
+}
