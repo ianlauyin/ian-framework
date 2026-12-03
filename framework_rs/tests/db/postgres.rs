@@ -246,7 +246,10 @@ async fn verify_update_delete_constraints_and_tx(db: &Db, alice: &Account) {
             )
             .await?;
             assert_eq!(affected, 1);
-            Err::<(), _>(exception!(code = TEST_ERR, "force rollback"))
+            Err::<(), _>(db::DbError::new(exception!(
+                code = TEST_ERR,
+                "force rollback"
+            )))
         })
         .await
         .unwrap_err();

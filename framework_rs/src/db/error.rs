@@ -1,4 +1,5 @@
 use std::error::Error;
+use std::fmt;
 
 use crate::exception;
 use crate::exception::Exception;
@@ -14,8 +15,46 @@ pub const DB_NOT_NULL_VIOLATION: &str = "DB_NOT_NULL_VIOLATION";
 pub const DB_CHECK_VIOLATION: &str = "DB_CHECK_VIOLATION";
 pub const DB_INVALID_QUERY: &str = "DB_INVALID_QUERY";
 
-pub(crate) fn map_query_error(err: sqlx::Error) -> Exception {
-    match &err {
+pub struct DbError(Exception);
+
+impl DbError {
+    pub const fn new(inner: Exception) -> Self {
+        Self(inner)
+    }
+
+    pub const fn code(&self) -> &'static str {
+        self.0.code()
+    }
+
+    pub fn message(&self) -> &str {
+        self.0.message()
+    }
+
+    pub fn into_exception(self) -> Exception {
+        self.0
+    }
+}
+
+impl fmt::Display for DbError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        fmt::Display::fmt(&self.0, f)
+    }
+}
+
+impl fmt::Debug for DbError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        fmt::Debug::fmt(&self.0, f)
+    }
+}
+
+impl Error for DbError {
+    fn source(&self) -> Option<&(dyn Error + 'static)> {
+        self.0.source()
+    }
+}
+
+pub(crate) fn map_query_error(err: sqlx::Error) -> DbError {
+    DbError(match &err {
         sqlx::Error::RowNotFound => {
             exception!(
                 code = DB_NOT_FOUND,
@@ -55,25 +94,25 @@ pub(crate) fn map_query_error(err: sqlx::Error) -> Exception {
             "database query failed",
             source = err
         ),
-    }
+    })
 }
 
-pub(crate) fn map_connect_error(err: sqlx::Error) -> Exception {
-    exception!(
+pub(crate) fn map_connect_error(err: sqlx::Error) -> DbError {
+    DbError(exception!(
         code = DB_CONNECT_FAILED,
         "cannot connect to postgresql",
         source = err
-    )
+    ))
 }
 
-pub(crate) fn map_migration_error(err: impl Error + Send + Sync + 'static) -> Exception {
-    exception!(
+pub(crate) fn map_migration_error(err: impl Error + Send + Sync + 'static) -> DbError {
+    DbError(exception!(
         code = DB_MIGRATION_FAILED,
         "database migration failed",
         source = err
-    )
+    ))
 }
 
-pub(crate) fn invalid_query(message: &'static str) -> Exception {
-    exception!(code = DB_INVALID_QUERY, message)
+pub(crate) fn invalid_query(message: &'static str) -> DbError {
+    DbError(exception!(code = DB_INVALID_QUERY, message))
 }

@@ -1,13 +1,12 @@
 use super::builder::PgQueryBuilder;
-use super::error::{invalid_query, map_query_error};
+use super::error::{DbError, invalid_query, map_query_error};
 use super::executor::Executor;
 use super::expr::{
     Assignment, Condition, IntoAssignments, IntoConditions, push_columns, push_ident,
 };
 use super::model::Model;
-use crate::exception::Exception;
 
-pub async fn select_one<'e, 'a, E, M, C>(exec: E, conditions: C) -> Result<Option<M>, Exception>
+pub async fn select_one<'e, 'a, E, M, C>(exec: E, conditions: C) -> Result<Option<M>, DbError>
 where
     E: Executor<'e>,
     M: Model,
@@ -20,7 +19,7 @@ where
         .map_err(map_query_error)
 }
 
-pub async fn select_all<'e, 'a, E, M, C>(exec: E, conditions: C) -> Result<Vec<M>, Exception>
+pub async fn select_all<'e, 'a, E, M, C>(exec: E, conditions: C) -> Result<Vec<M>, DbError>
 where
     E: Executor<'e>,
     M: Model,
@@ -33,7 +32,7 @@ where
         .map_err(map_query_error)
 }
 
-pub async fn insert<'e, E, M>(exec: E, model: &M) -> Result<M, Exception>
+pub async fn insert<'e, E, M>(exec: E, model: &M) -> Result<M, DbError>
 where
     E: Executor<'e>,
     M: Model,
@@ -45,7 +44,7 @@ where
         .map_err(map_query_error)
 }
 
-pub async fn insert_batch<'e, E, M>(exec: E, models: &[M]) -> Result<Vec<M>, Exception>
+pub async fn insert_batch<'e, E, M>(exec: E, models: &[M]) -> Result<Vec<M>, DbError>
 where
     E: Executor<'e>,
     M: Model,
@@ -64,7 +63,7 @@ pub async fn update<'e, 'a, E, M, C, A>(
     exec: E,
     conditions: C,
     assignments: A,
-) -> Result<u64, Exception>
+) -> Result<u64, DbError>
 where
     E: Executor<'e>,
     M: Model,
@@ -79,7 +78,7 @@ where
     Ok(result.rows_affected())
 }
 
-pub async fn delete<'e, 'a, E, M, C>(exec: E, conditions: C) -> Result<u64, Exception>
+pub async fn delete<'e, 'a, E, M, C>(exec: E, conditions: C) -> Result<u64, DbError>
 where
     E: Executor<'e>,
     M: Model,
@@ -124,7 +123,7 @@ fn build_insert<M: Model>(model: &M) -> PgQueryBuilder {
     builder
 }
 
-fn build_insert_batch<M: Model>(models: &[M]) -> Result<PgQueryBuilder, Exception> {
+fn build_insert_batch<M: Model>(models: &[M]) -> Result<PgQueryBuilder, DbError> {
     if M::INSERT_COLUMNS.is_empty() {
         return Err(invalid_query(
             "insert_batch requires at least one non-generated column",
@@ -152,7 +151,7 @@ fn build_insert_batch<M: Model>(models: &[M]) -> Result<PgQueryBuilder, Exceptio
 fn build_update<M: Model>(
     filters: Vec<Condition<'_, M>>,
     assignments: Vec<Assignment<'_, M>>,
-) -> Result<PgQueryBuilder, Exception> {
+) -> Result<PgQueryBuilder, DbError> {
     if filters.is_empty() {
         return Err(invalid_query("update requires at least one condition"));
     }
@@ -172,7 +171,7 @@ fn build_update<M: Model>(
     Ok(builder)
 }
 
-fn build_delete<M: Model>(filters: Vec<Condition<'_, M>>) -> Result<PgQueryBuilder, Exception> {
+fn build_delete<M: Model>(filters: Vec<Condition<'_, M>>) -> Result<PgQueryBuilder, DbError> {
     if filters.is_empty() {
         return Err(invalid_query("delete requires at least one condition"));
     }

@@ -18,7 +18,7 @@ pub use sqlx::{FromRow, PgConnection, PgExecutor, PgPool};
 pub use error::{
     DB_CHECK_VIOLATION, DB_CONNECT_FAILED, DB_FOREIGN_KEY_VIOLATION, DB_INVALID_QUERY,
     DB_MIGRATION_FAILED, DB_NOT_FOUND, DB_NOT_NULL_VIOLATION, DB_QUERY_FAILED, DB_UNIQUE_VIOLATION,
-    DB_URL_INVALID,
+    DB_URL_INVALID, DbError,
 };
 pub use executor::Executor;
 pub use expr::{

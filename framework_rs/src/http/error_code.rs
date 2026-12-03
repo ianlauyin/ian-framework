@@ -27,16 +27,22 @@ pub const INTERNAL_ERROR: &str = "INTERNAL_ERROR";
 pub const BAD_GATEWAY: &str = "BAD_GATEWAY";
 
 #[cfg(feature = "db")]
-pub fn from_db_error(err: Exception) -> Exception {
-    match err.code() {
-        db_error::DB_NOT_FOUND => exception!(code = NOT_FOUND, "not found", source = err),
+pub fn from_db_error(err: db_error::DbError) -> Exception {
+    let code = err.code();
+    let source = err.into_exception();
+    match code {
+        db_error::DB_NOT_FOUND => exception!(code = NOT_FOUND, "not found", source = source),
         db_error::DB_UNIQUE_VIOLATION | db_error::DB_FOREIGN_KEY_VIOLATION => {
-            exception!(code = CONFLICT, "conflict", source = err)
+            exception!(code = CONFLICT, "conflict", source = source)
         }
         db_error::DB_NOT_NULL_VIOLATION | db_error::DB_CHECK_VIOLATION => {
-            exception!(code = BAD_REQUEST, "bad request", source = err)
+            exception!(code = BAD_REQUEST, "bad request", source = source)
         }
-        _ => exception!(code = INTERNAL_ERROR, "internal server error", source = err),
+        _ => exception!(
+            code = INTERNAL_ERROR,
+            "internal server error",
+            source = source
+        ),
     }
 }
 

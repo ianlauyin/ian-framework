@@ -2,13 +2,12 @@ use sqlx::postgres::{PgArguments, PgRow};
 use sqlx::query::{Query, QueryAs, QueryScalar};
 use sqlx::{Arguments as _, AssertSqlSafe, Encode, FromRow, Postgres, Type};
 
-use super::error::invalid_query;
-use crate::exception::Exception;
+use super::error::{DbError, invalid_query};
 
 pub struct PgQueryBuilder {
     sql: String,
     args: PgArguments,
-    error: Option<Exception>,
+    error: Option<DbError>,
 }
 
 impl PgQueryBuilder {
@@ -48,19 +47,19 @@ impl PgQueryBuilder {
         }
     }
 
-    pub fn into_sql(self) -> Result<String, Exception> {
+    pub fn into_sql(self) -> Result<String, DbError> {
         if let Some(err) = self.error {
             return Err(err);
         }
         Ok(self.sql)
     }
 
-    pub fn build(self) -> Result<Query<'static, Postgres, PgArguments>, Exception> {
+    pub fn build(self) -> Result<Query<'static, Postgres, PgArguments>, DbError> {
         let (sql, args) = self.into_parts()?;
         Ok(sqlx::query_with(AssertSqlSafe(sql), args))
     }
 
-    pub fn build_query_as<M>(self) -> Result<QueryAs<'static, Postgres, M, PgArguments>, Exception>
+    pub fn build_query_as<M>(self) -> Result<QueryAs<'static, Postgres, M, PgArguments>, DbError>
     where
         M: for<'r> FromRow<'r, PgRow>,
     {
@@ -70,7 +69,7 @@ impl PgQueryBuilder {
 
     pub fn build_query_scalar<O>(
         self,
-    ) -> Result<QueryScalar<'static, Postgres, O, PgArguments>, Exception>
+    ) -> Result<QueryScalar<'static, Postgres, O, PgArguments>, DbError>
     where
         (O,): for<'r> FromRow<'r, PgRow>,
     {
@@ -78,7 +77,7 @@ impl PgQueryBuilder {
         Ok(sqlx::query_scalar_with(AssertSqlSafe(sql), args))
     }
 
-    fn into_parts(self) -> Result<(String, PgArguments), Exception> {
+    fn into_parts(self) -> Result<(String, PgArguments), DbError> {
         if let Some(err) = self.error {
             return Err(err);
         }

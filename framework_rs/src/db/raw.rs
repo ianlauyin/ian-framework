@@ -2,9 +2,8 @@ use sqlx::error::BoxDynError;
 use sqlx::postgres::{PgArguments, PgRow};
 use sqlx::{Arguments as _, AssertSqlSafe, Decode, Encode, FromRow, Postgres, Type};
 
-use super::error::map_query_error;
+use super::error::{DbError, map_query_error};
 use super::executor::Executor;
-use crate::exception::Exception;
 
 pub struct RawQuery<'a> {
     sql: &'a str,
@@ -33,7 +32,7 @@ impl<'a> RawQuery<'a> {
         self
     }
 
-    pub async fn execute<'e, E>(self, exec: E) -> Result<u64, Exception>
+    pub async fn execute<'e, E>(self, exec: E) -> Result<u64, DbError>
     where
         E: Executor<'e>,
     {
@@ -47,7 +46,7 @@ impl<'a> RawQuery<'a> {
         Ok(result.rows_affected())
     }
 
-    pub async fn fetch_all<'e, E, T>(self, exec: E) -> Result<Vec<T>, Exception>
+    pub async fn fetch_all<'e, E, T>(self, exec: E) -> Result<Vec<T>, DbError>
     where
         E: Executor<'e>,
         T: for<'r> FromRow<'r, PgRow> + Send + Unpin,
@@ -61,7 +60,7 @@ impl<'a> RawQuery<'a> {
             .map_err(map_query_error)
     }
 
-    pub async fn fetch_one<'e, E, T>(self, exec: E) -> Result<T, Exception>
+    pub async fn fetch_one<'e, E, T>(self, exec: E) -> Result<T, DbError>
     where
         E: Executor<'e>,
         T: for<'r> FromRow<'r, PgRow> + Send + Unpin,
@@ -75,7 +74,7 @@ impl<'a> RawQuery<'a> {
             .map_err(map_query_error)
     }
 
-    pub async fn fetch_optional<'e, E, T>(self, exec: E) -> Result<Option<T>, Exception>
+    pub async fn fetch_optional<'e, E, T>(self, exec: E) -> Result<Option<T>, DbError>
     where
         E: Executor<'e>,
         T: for<'r> FromRow<'r, PgRow> + Send + Unpin,
@@ -89,7 +88,7 @@ impl<'a> RawQuery<'a> {
             .map_err(map_query_error)
     }
 
-    pub async fn fetch_scalar<'e, E, T>(self, exec: E) -> Result<T, Exception>
+    pub async fn fetch_scalar<'e, E, T>(self, exec: E) -> Result<T, DbError>
     where
         E: Executor<'e>,
         T: for<'r> Decode<'r, Postgres> + Type<Postgres> + Send + Unpin,
@@ -103,7 +102,7 @@ impl<'a> RawQuery<'a> {
             .map_err(map_query_error)
     }
 
-    pub async fn fetch_scalar_optional<'e, E, T>(self, exec: E) -> Result<Option<T>, Exception>
+    pub async fn fetch_scalar_optional<'e, E, T>(self, exec: E) -> Result<Option<T>, DbError>
     where
         E: Executor<'e>,
         T: for<'r> Decode<'r, Postgres> + Type<Postgres> + Send + Unpin,

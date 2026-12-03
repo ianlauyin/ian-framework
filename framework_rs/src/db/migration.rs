@@ -1,9 +1,8 @@
 use sqlx::PgPool;
 use sqlx::migrate::Migrator;
 
-use super::error::{DB_MIGRATION_FAILED, map_migration_error};
+use super::error::{DB_MIGRATION_FAILED, DbError, map_migration_error};
 use crate::exception;
-use crate::exception::Exception;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Migration {
@@ -18,20 +17,17 @@ impl Migration {
     }
 }
 
-pub(crate) async fn run_migrations(
-    pool: &PgPool,
-    migrations: &[Migration],
-) -> Result<(), Exception> {
+pub(crate) async fn run_migrations(pool: &PgPool, migrations: &[Migration]) -> Result<(), DbError> {
     let mut ordered: Vec<Migration> = migrations.to_vec();
     ordered.sort_by_key(|migration| migration.version);
     if ordered
         .windows(2)
         .any(|pair| matches!(pair, [a, b] if a.version == b.version))
     {
-        return Err(exception!(
+        return Err(DbError::new(exception!(
             code = DB_MIGRATION_FAILED,
             "duplicate migration version"
-        ));
+        )));
     }
 
     sqlx::raw_sql(
@@ -72,9 +68,6 @@ pub(crate) async fn run_migrations(
     Ok(())
 }
 
-pub(crate) async fn run_sqlx_migrations(
-    pool: &PgPool,
-    migrator: &Migrator,
-) -> Result<(), Exception> {
+pub(crate) async fn run_sqlx_migrations(pool: &PgPool, migrator: &Migrator) -> Result<(), DbError> {
     migrator.run(pool).await.map_err(map_migration_error)
 }

@@ -36,7 +36,6 @@ const FRAMEWORK: Rules = Rules {
         rs::exception_code::RS_RULE,
         rs::impl_order::RS_RULE,
         rs::inherent_impl::RS_RULE,
-        rs::result_type::RS_RULE,
         rs::test_attr::RS_RULE,
         rs::import_order::RS_RULE,
         rs::no_nested_import::RS_RULE,

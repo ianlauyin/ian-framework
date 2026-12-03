@@ -193,7 +193,7 @@ async fn from_db_error_maps_client_codes_without_exposing_db_details() {
             "bad request",
         ),
     ] {
-        let db_err = exception!(code = db_code, "database detail");
+        let db_err = db::DbError::new(exception!(code = db_code, "database detail"));
         let mapped = error_code::from_db_error(db_err);
         assert_eq!(mapped.code(), expected_code);
         assert_eq!(mapped.source_exception().unwrap().code(), db_code);
@@ -216,7 +216,7 @@ async fn from_db_error_maps_internal_db_codes_to_hidden_500() {
         db::DB_QUERY_FAILED,
         db::DB_INVALID_QUERY,
     ] {
-        let db_err = exception!(code = db_code, "database detail");
+        let db_err = db::DbError::new(exception!(code = db_code, "database detail"));
         let mapped = error_code::from_db_error(db_err);
         assert_eq!(mapped.code(), error_code::INTERNAL_ERROR);
         assert_eq!(mapped.source_exception().unwrap().code(), db_code);
