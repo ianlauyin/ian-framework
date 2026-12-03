@@ -22,13 +22,17 @@ enum ConflictClause<'a> {
     },
 }
 
-pub struct InsertQuery<'a, M> {
+pub struct ModelInsert;
+
+pub struct ValuesInsert;
+
+pub struct InsertQuery<'a, M, Mode = ModelInsert> {
     source: InsertSource<'a, M>,
     conflict: Option<ConflictClause<'a>>,
-    marker: PhantomData<fn() -> M>,
+    marker: PhantomData<fn() -> (M, Mode)>,
 }
 
-impl<'a, M: Model> InsertQuery<'a, M> {
+impl<'a, M: Model> InsertQuery<'a, M, ModelInsert> {
     pub(crate) const fn from_model(model: &'a M) -> Self {
         Self {
             source: InsertSource::Single(model),
@@ -44,7 +48,9 @@ impl<'a, M: Model> InsertQuery<'a, M> {
             marker: PhantomData,
         }
     }
+}
 
+impl<'a, M: Model> InsertQuery<'a, M, ValuesInsert> {
     pub(crate) const fn from_values() -> Self {
         Self {
             source: InsertSource::Values(Vec::new()),
@@ -59,7 +65,9 @@ impl<'a, M: Model> InsertQuery<'a, M> {
         }
         self
     }
+}
 
+impl<'a, M: Model, Mode> InsertQuery<'a, M, Mode> {
     pub fn on_conflict_do_nothing(mut self, target: &'a [&'static str]) -> Self {
         self.conflict = Some(ConflictClause::DoNothing(target));
         self

@@ -6,7 +6,7 @@ use super::delete::DeleteQuery;
 use super::error::{invalid_query, map_query_error};
 use super::executor::Executor;
 use super::expr::{push_columns, push_ident};
-use super::insert::InsertQuery;
+use super::insert::{InsertQuery, ValuesInsert};
 use super::select::SelectQuery;
 use super::update::UpdateQuery;
 use crate::exception::Exception;
@@ -37,7 +37,7 @@ pub trait Model: Sized + Send + Unpin + for<'r> FromRow<'r, PgRow> {
         InsertQuery::from_models(models)
     }
 
-    fn insert_values<'a>() -> InsertQuery<'a, Self> {
+    fn insert_values<'a>() -> InsertQuery<'a, Self, ValuesInsert> {
         InsertQuery::from_values()
     }
 

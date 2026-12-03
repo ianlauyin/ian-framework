@@ -26,7 +26,7 @@ pub use self::executor::Executor;
 pub use self::expr::{
     Assignment, Column, ColumnArray, ColumnValue, Condition, NullsOrder, Order, OrderDir,
 };
-pub use self::insert::InsertQuery;
+pub use self::insert::{InsertQuery, ModelInsert, ValuesInsert};
 pub use self::migration::Migration;
 pub use self::model::Model;
 pub use self::pool::{Db, parse_url};
