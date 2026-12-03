@@ -71,7 +71,7 @@ pub(crate) fn record_op<T>(
         (Err(err), Some(_)) => LogEvent::error(action, err.code()),
         (Err(err), None) => LogEvent::error_from(action, err),
         (Ok(_), _) if elapsed >= slow => LogEvent::warn(action),
-        (Ok(_), _) => return,
+        (Ok(_), _) => LogEvent::info(action),
     };
     let event = match scope {
         Some(scope) => event.with_context("request_id", &*scope.id),
