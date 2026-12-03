@@ -1,3 +1,5 @@
+use std::time::{Duration, Instant};
+
 use super::builder::PgQueryBuilder;
 use super::error::{DB_INVALID_QUERY, to_exception};
 use super::executor::Executor;
@@ -7,6 +9,9 @@ use super::expr::{
 use super::model::Model;
 use crate::exception;
 use crate::exception::Exception;
+use crate::logging::{op_event, record};
+
+const DB_SLOW: Duration = Duration::from_millis(500);
 
 pub fn select_one<'e, 'a, E, M, C>(
     exec: E,
@@ -19,12 +24,12 @@ where
 {
     let query = build_select::<M>(conditions.into_conditions(), &[], Some(1)).build_query_as::<M>();
     let pg_exec = exec.into_pg_executor();
-    async move {
+    with_db_log("DB/select_one", Some(M::TABLE), async move {
         query?
             .fetch_optional(pg_exec)
             .await
             .map_err(|err| to_exception("select row failed", err))
-    }
+    })
 }
 
 pub fn select_all<'e, 'a, E, M, C, const N: usize>(
@@ -41,12 +46,12 @@ where
     let query =
         build_select::<M>(conditions.into_conditions(), &orders, limit).build_query_as::<M>();
     let pg_exec = exec.into_pg_executor();
-    async move {
+    with_db_log("DB/select_all", Some(M::TABLE), async move {
         query?
             .fetch_all(pg_exec)
             .await
             .map_err(|err| to_exception("select rows failed", err))
-    }
+    })
 }
 
 pub fn insert<'e, E, M>(
@@ -59,12 +64,12 @@ where
 {
     let query = build_insert(model, false).build_query_as::<M>();
     let pg_exec = exec.into_pg_executor();
-    async move {
+    with_db_log("DB/insert", Some(M::TABLE), async move {
         query?
             .fetch_one(pg_exec)
             .await
             .map_err(|err| to_exception("insert row failed", err))
-    }
+    })
 }
 
 pub fn insert_or_ignore<'e, E, M>(
@@ -77,12 +82,12 @@ where
 {
     let query = build_insert(model, true).build_query_as::<M>();
     let pg_exec = exec.into_pg_executor();
-    async move {
+    with_db_log("DB/insert_or_ignore", Some(M::TABLE), async move {
         query?
             .fetch_optional(pg_exec)
             .await
             .map_err(|err| to_exception("insert row failed", err))
-    }
+    })
 }
 
 pub fn insert_batch<'e, E, M>(
@@ -101,7 +106,7 @@ where
             .map(Some)
     };
     let pg_exec = exec.into_pg_executor();
-    async move {
+    with_db_log("DB/insert_batch", Some(M::TABLE), async move {
         let Some(query) = query? else {
             return Ok(0);
         };
@@ -110,7 +115,7 @@ where
             .await
             .map_err(|err| to_exception("insert rows failed", err))?;
         Ok(result.rows_affected())
-    }
+    })
 }
 
 pub fn update<'e, 'a, E, M, C, A>(
@@ -127,13 +132,13 @@ where
     let query = build_update::<M>(conditions.into_conditions(), assignments.into_assignments())
         .and_then(PgQueryBuilder::build);
     let pg_exec = exec.into_pg_executor();
-    async move {
+    with_db_log("DB/update", Some(M::TABLE), async move {
         let result = query?
             .execute(pg_exec)
             .await
             .map_err(|err| to_exception("update rows failed", err))?;
         Ok(result.rows_affected())
-    }
+    })
 }
 
 pub fn delete<'e, 'a, E, M, C>(
@@ -147,13 +152,28 @@ where
 {
     let query = build_delete::<M>(conditions.into_conditions()).and_then(PgQueryBuilder::build);
     let pg_exec = exec.into_pg_executor();
-    async move {
+    with_db_log("DB/delete", Some(M::TABLE), async move {
         let result = query?
             .execute(pg_exec)
             .await
             .map_err(|err| to_exception("delete rows failed", err))?;
         Ok(result.rows_affected())
-    }
+    })
+}
+
+pub(super) async fn with_db_log<T>(
+    action: &'static str,
+    table: Option<&'static str>,
+    work: impl Future<Output = Result<T, Exception>>,
+) -> Result<T, Exception> {
+    let started = Instant::now();
+    let result = work.await;
+    let event = op_event(action, &result, started.elapsed(), DB_SLOW);
+    record(match table {
+        Some(table) => event.with_extra("table", table),
+        None => event,
+    });
+    result
 }
 
 fn build_select<M: Model>(

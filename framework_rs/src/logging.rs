@@ -15,4 +15,4 @@ pub use log_shipper::{
 pub use logger::{LOGGER_ALREADY_SET, Logger};
 pub use mask::{DEFAULT_MASK_PATTERNS, MASK_PATTERN_INVALID};
 pub use record::record;
-pub use with_log::with_log;
+pub use with_log::{op_event, with_log};

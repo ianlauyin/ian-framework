@@ -4,6 +4,7 @@ use sqlx::{Arguments as _, AssertSqlSafe, Decode, Encode, FromRow, Postgres, Typ
 
 use super::error::to_exception;
 use super::executor::Executor;
+use super::ops::with_db_log;
 use crate::exception::Exception;
 
 pub struct RawQuery<'a> {
@@ -39,7 +40,7 @@ impl<'a> RawQuery<'a> {
         E: Executor<'e> + 'e,
     {
         let pg_exec = exec.into_pg_executor();
-        async move {
+        with_db_log("DB/sql", None, async move {
             if let Some(err) = self.encode_error {
                 return Err(to_exception(
                     "encode sql argument failed",
@@ -51,7 +52,7 @@ impl<'a> RawQuery<'a> {
                 .await
                 .map_err(|err| to_exception("run sql failed", err))?;
             Ok(result.rows_affected())
-        }
+        })
     }
 
     pub fn fetch_all<'e, E, T>(
@@ -64,7 +65,7 @@ impl<'a> RawQuery<'a> {
         T: for<'r> FromRow<'r, PgRow> + Send + Unpin + 'e,
     {
         let pg_exec = exec.into_pg_executor();
-        async move {
+        with_db_log("DB/sql", None, async move {
             if let Some(err) = self.encode_error {
                 return Err(to_exception(
                     "encode sql argument failed",
@@ -75,7 +76,7 @@ impl<'a> RawQuery<'a> {
                 .fetch_all(pg_exec)
                 .await
                 .map_err(|err| to_exception("run sql failed", err))
-        }
+        })
     }
 
     pub fn fetch_one<'e, E, T>(
@@ -88,7 +89,7 @@ impl<'a> RawQuery<'a> {
         T: for<'r> FromRow<'r, PgRow> + Send + Unpin + 'e,
     {
         let pg_exec = exec.into_pg_executor();
-        async move {
+        with_db_log("DB/sql", None, async move {
             if let Some(err) = self.encode_error {
                 return Err(to_exception(
                     "encode sql argument failed",
@@ -99,7 +100,7 @@ impl<'a> RawQuery<'a> {
                 .fetch_one(pg_exec)
                 .await
                 .map_err(|err| to_exception("run sql failed", err))
-        }
+        })
     }
 
     pub fn fetch_optional<'e, E, T>(
@@ -112,7 +113,7 @@ impl<'a> RawQuery<'a> {
         T: for<'r> FromRow<'r, PgRow> + Send + Unpin + 'e,
     {
         let pg_exec = exec.into_pg_executor();
-        async move {
+        with_db_log("DB/sql", None, async move {
             if let Some(err) = self.encode_error {
                 return Err(to_exception(
                     "encode sql argument failed",
@@ -123,7 +124,7 @@ impl<'a> RawQuery<'a> {
                 .fetch_optional(pg_exec)
                 .await
                 .map_err(|err| to_exception("run sql failed", err))
-        }
+        })
     }
 
     pub fn fetch_scalar<'e, E, T>(
@@ -136,7 +137,7 @@ impl<'a> RawQuery<'a> {
         T: for<'r> Decode<'r, Postgres> + Type<Postgres> + Send + Unpin + 'e,
     {
         let pg_exec = exec.into_pg_executor();
-        async move {
+        with_db_log("DB/sql", None, async move {
             if let Some(err) = self.encode_error {
                 return Err(to_exception(
                     "encode sql argument failed",
@@ -147,7 +148,7 @@ impl<'a> RawQuery<'a> {
                 .fetch_one(pg_exec)
                 .await
                 .map_err(|err| to_exception("run sql failed", err))
-        }
+        })
     }
 
     pub fn fetch_scalar_optional<'e, E, T>(
@@ -160,7 +161,7 @@ impl<'a> RawQuery<'a> {
         T: for<'r> Decode<'r, Postgres> + Type<Postgres> + Send + Unpin + 'e,
     {
         let pg_exec = exec.into_pg_executor();
-        async move {
+        with_db_log("DB/sql", None, async move {
             if let Some(err) = self.encode_error {
                 return Err(to_exception(
                     "encode sql argument failed",
@@ -171,7 +172,7 @@ impl<'a> RawQuery<'a> {
                 .fetch_optional(pg_exec)
                 .await
                 .map_err(|err| to_exception("run sql failed", err))
-        }
+        })
     }
 }
 

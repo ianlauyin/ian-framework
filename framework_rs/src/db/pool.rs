@@ -4,6 +4,7 @@ use sqlx::postgres::{PgConnectOptions, PgPoolOptions};
 
 use super::error::{DB_CONNECT_FAILED, DB_URL_INVALID, to_exception};
 use super::migration::{Migration, run_migrations, run_sqlx_migrations};
+use super::ops::with_db_log;
 use super::tx::Tx;
 use crate::exception;
 use crate::exception::Exception;
@@ -23,17 +24,20 @@ impl Db {
         connect_options: PgConnectOptions,
         pool_options: PgPoolOptions,
     ) -> Result<Self, Exception> {
-        let pool = pool_options
-            .connect_with(connect_options)
-            .await
-            .map_err(|err| {
-                exception!(
-                    code = DB_CONNECT_FAILED,
-                    "cannot connect to postgresql",
-                    source = err
-                )
-            })?;
-        Ok(Self { pool })
+        with_db_log("DB/connect", None, async {
+            let pool = pool_options
+                .connect_with(connect_options)
+                .await
+                .map_err(|err| {
+                    exception!(
+                        code = DB_CONNECT_FAILED,
+                        "cannot connect to postgresql",
+                        source = err
+                    )
+                })?;
+            Ok(Self { pool })
+        })
+        .await
     }
 
     pub const fn from_pool(pool: PgPool) -> Self {
@@ -45,12 +49,15 @@ impl Db {
     }
 
     pub async fn begin(&self) -> Result<Tx<'_>, Exception> {
-        let inner = self
-            .pool
-            .begin()
-            .await
-            .map_err(|err| to_exception("begin transaction failed", err))?;
-        Ok(Tx::new(inner))
+        with_db_log("DB/begin", None, async {
+            let inner = self
+                .pool
+                .begin()
+                .await
+                .map_err(|err| to_exception("begin transaction failed", err))?;
+            Ok(Tx::new(inner))
+        })
+        .await
     }
 
     pub async fn transaction<F, T>(&self, work: F) -> Result<T, Exception>
@@ -71,11 +78,16 @@ impl Db {
     }
 
     pub async fn migrate(&self, migrations: &[Migration]) -> Result<(), Exception> {
-        run_migrations(&self.pool, migrations).await
+        with_db_log("DB/migrate", None, run_migrations(&self.pool, migrations)).await
     }
 
     pub async fn migrate_sqlx(&self, migrator: &Migrator) -> Result<(), Exception> {
-        run_sqlx_migrations(&self.pool, migrator).await
+        with_db_log(
+            "DB/migrate",
+            None,
+            run_sqlx_migrations(&self.pool, migrator),
+        )
+        .await
     }
 
     pub async fn close(&self) {

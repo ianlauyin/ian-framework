@@ -2,6 +2,7 @@ use redis::{FromRedisValue, ToRedisArgs};
 
 use super::client::Redis;
 use super::error::to_exception;
+use super::ops::with_redis_log;
 use crate::exception::Exception;
 
 pub struct Script {
@@ -24,17 +25,20 @@ impl Script {
     }
 
     pub async fn invoke<T: FromRedisValue>(self, redis: &Redis) -> Result<T, Exception> {
-        let mut invocation = self.script.prepare_invoke();
-        for key in &self.keys {
-            invocation.key(key.as_slice());
-        }
-        for arg in &self.args {
-            invocation.arg(arg.as_slice());
-        }
-        invocation
-            .invoke_async(&mut redis.conn())
-            .await
-            .map_err(|err| to_exception("redis script failed", err))
+        with_redis_log("Redis/script", async move {
+            let mut invocation = self.script.prepare_invoke();
+            for key in &self.keys {
+                invocation.key(key.as_slice());
+            }
+            for arg in &self.args {
+                invocation.arg(arg.as_slice());
+            }
+            invocation
+                .invoke_async(&mut redis.conn())
+                .await
+                .map_err(|err| to_exception("redis script failed", err))
+        })
+        .await
     }
 }
 

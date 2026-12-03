@@ -1,4 +1,4 @@
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use redis::FromRedisValue;
 use serde::Serialize;
@@ -8,10 +8,16 @@ use super::client::Redis;
 use super::error::{REDIS_VALUE_INVALID, to_exception};
 use crate::exception;
 use crate::exception::Exception;
+use crate::logging::{op_event, record};
+
+const REDIS_SLOW: Duration = Duration::from_millis(100);
 
 pub async fn get<T: DeserializeOwned>(redis: &Redis, key: &str) -> Result<Option<T>, Exception> {
-    let raw: Option<Vec<u8>> = query(redis, redis::cmd("GET").arg(key)).await?;
-    raw.map(|raw| decode(&raw)).transpose()
+    with_redis_log("Redis/get", async {
+        let raw: Option<Vec<u8>> = query(redis, redis::cmd("GET").arg(key)).await?;
+        raw.map(|raw| decode(&raw)).transpose()
+    })
+    .await
 }
 
 pub async fn set<T: Serialize + ?Sized>(
@@ -20,17 +26,23 @@ pub async fn set<T: Serialize + ?Sized>(
     value: &T,
     ttl: Option<Duration>,
 ) -> Result<(), Exception> {
-    let mut cmd = redis::cmd("SET");
-    cmd.arg(key).arg(encode(value)?);
-    if let Some(ttl) = ttl {
-        cmd.arg("PX")
-            .arg(u64::try_from(ttl.as_millis()).unwrap_or(u64::MAX));
-    }
-    query(redis, &cmd).await
+    with_redis_log("Redis/set", async {
+        let mut cmd = redis::cmd("SET");
+        cmd.arg(key).arg(encode(value)?);
+        if let Some(ttl) = ttl {
+            cmd.arg("PX")
+                .arg(u64::try_from(ttl.as_millis()).unwrap_or(u64::MAX));
+        }
+        query(redis, &cmd).await
+    })
+    .await
 }
 
 pub async fn delete(redis: &Redis, key: &str) -> Result<bool, Exception> {
-    query(redis, redis::cmd("DEL").arg(key)).await
+    with_redis_log("Redis/delete", async {
+        query(redis, redis::cmd("DEL").arg(key)).await
+    })
+    .await
 }
 
 pub async fn add<T: Serialize + ?Sized>(
@@ -38,7 +50,10 @@ pub async fn add<T: Serialize + ?Sized>(
     key: &str,
     member: &T,
 ) -> Result<bool, Exception> {
-    query(redis, redis::cmd("SADD").arg(key).arg(encode(member)?)).await
+    with_redis_log("Redis/add", async {
+        query(redis, redis::cmd("SADD").arg(key).arg(encode(member)?)).await
+    })
+    .await
 }
 
 pub async fn remove<T: Serialize + ?Sized>(
@@ -46,12 +61,18 @@ pub async fn remove<T: Serialize + ?Sized>(
     key: &str,
     member: &T,
 ) -> Result<bool, Exception> {
-    query(redis, redis::cmd("SREM").arg(key).arg(encode(member)?)).await
+    with_redis_log("Redis/remove", async {
+        query(redis, redis::cmd("SREM").arg(key).arg(encode(member)?)).await
+    })
+    .await
 }
 
 pub async fn members<T: DeserializeOwned>(redis: &Redis, key: &str) -> Result<Vec<T>, Exception> {
-    let raw: Vec<Vec<u8>> = query(redis, redis::cmd("SMEMBERS").arg(key)).await?;
-    raw.iter().map(|raw| decode(raw)).collect()
+    with_redis_log("Redis/members", async {
+        let raw: Vec<Vec<u8>> = query(redis, redis::cmd("SMEMBERS").arg(key)).await?;
+        raw.iter().map(|raw| decode(raw)).collect()
+    })
+    .await
 }
 
 pub async fn contains<T: Serialize + ?Sized>(
@@ -59,7 +80,10 @@ pub async fn contains<T: Serialize + ?Sized>(
     key: &str,
     member: &T,
 ) -> Result<bool, Exception> {
-    query(redis, redis::cmd("SISMEMBER").arg(key).arg(encode(member)?)).await
+    with_redis_log("Redis/contains", async {
+        query(redis, redis::cmd("SISMEMBER").arg(key).arg(encode(member)?)).await
+    })
+    .await
 }
 
 async fn query<T: FromRedisValue>(redis: &Redis, cmd: &redis::Cmd) -> Result<T, Exception> {
@@ -86,4 +110,14 @@ fn decode<T: DeserializeOwned>(raw: &[u8]) -> Result<T, Exception> {
             source = err
         )
     })
+}
+
+pub(super) async fn with_redis_log<T>(
+    action: &'static str,
+    work: impl Future<Output = Result<T, Exception>>,
+) -> Result<T, Exception> {
+    let started = Instant::now();
+    let result = work.await;
+    record(op_event(action, &result, started.elapsed(), REDIS_SLOW));
+    result
 }
