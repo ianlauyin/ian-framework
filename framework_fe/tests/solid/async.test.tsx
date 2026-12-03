@@ -101,7 +101,9 @@ describe(async, () => {
         expect(root.textContent).toContain("home page");
         expect(root.textContent).not.toContain("loading overlay");
         expect(fadedOutlet(root)).toBeUndefined();
-        expect(root.querySelector("[aria-busy='false']")).toBeTruthy();
+        const busy = root.querySelector<HTMLElement>("[aria-busy='false']");
+        expect(busy?.style.height).toBe("100%");
+        expect(busy?.querySelector<HTMLElement>(":scope > div")?.style.height).toBe("100%");
     });
 
     it("keeps the current page, dims the outlet, and shows the loading overlay on a later navigation", async () => {

@@ -16,9 +16,10 @@ export function AsyncContent(props: AsyncContentProps): JSX.Element {
     const isPending = (): boolean => isRouting();
     return (
         <Suspense fallback={props.loadingOverlay}>
-            <div style={{position: "relative"}} aria-busy={isPending() ? "true" : "false"}>
+            <div style={{position: "relative", height: "100%"}} aria-busy={isPending() ? "true" : "false"}>
                 <div
                     style={{
+                        height: "100%",
                         opacity: isPending() ? 0.5 : 1,
                         "pointer-events": isPending() ? "none" : undefined,
                     }}
