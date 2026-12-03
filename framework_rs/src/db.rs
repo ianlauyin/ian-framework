@@ -24,7 +24,9 @@ pub use executor::Executor;
 pub use expr::{Assignment, Column, Condition, Order};
 pub use migration::Migration;
 pub use model::Model;
-pub use ops::{delete, insert, insert_batch, insert_or_ignore, select_one, update};
+pub use ops::{
+    delete, insert, insert_batch, insert_or_ignore, select_one, select_one_for_update, update,
+};
 pub use pool::{Db, parse_url};
 pub use raw::RawQuery;
 pub use tx::Tx;

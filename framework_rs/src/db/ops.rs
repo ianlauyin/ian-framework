@@ -3,12 +3,13 @@ use std::time::{Duration, Instant};
 use sqlx::Acquire as _;
 
 use super::builder::PgQueryBuilder;
-use super::error::{DB_INVALID_QUERY, to_exception};
+use super::error::{DB_INVALID_QUERY, DB_NOT_FOUND, to_exception};
 use super::executor::Executor;
 use super::expr::{
     Assignment, Condition, IntoAssignments, IntoConditions, Order, push_columns, push_ident,
 };
 use super::model::Model;
+use super::tx::Tx;
 use crate::exception;
 use crate::exception::Exception;
 use crate::logging::request_scope::{OpKind, record_op};
@@ -25,14 +26,39 @@ where
     M: Model + 'e,
     C: IntoConditions<'a, M>,
 {
-    let query = build_select::<M>(conditions.into_conditions(), &[], Some(1)).build_query_as::<M>();
-    let pg_exec = exec.into_pg_executor();
-    with_db_log("DB/select_one", Some(M::TABLE), async move {
+    let query =
+        build_select::<M>(conditions.into_conditions(), &[], Some(1), false).build_query_as::<M>();
+    let (pg_exec, aborted) = exec.into_pg_executor();
+    with_db_op("DB/select_one", Some(M::TABLE), aborted, async move {
         query?
             .fetch_optional(pg_exec)
             .await
             .map_err(|err| to_exception("select row failed", err))
     })
+}
+
+pub fn select_one_for_update<'e, 'a, M, C>(
+    tx: &'e mut Tx<'_>,
+    conditions: C,
+) -> impl Future<Output = Result<Option<M>, Exception>> + Send + 'e
+where
+    M: Model + 'e,
+    C: IntoConditions<'a, M>,
+{
+    let query =
+        build_select::<M>(conditions.into_conditions(), &[], Some(1), true).build_query_as::<M>();
+    let (pg_exec, aborted) = tx.into_pg_executor();
+    with_db_op(
+        "DB/select_one_for_update",
+        Some(M::TABLE),
+        aborted,
+        async move {
+            query?
+                .fetch_optional(pg_exec)
+                .await
+                .map_err(|err| to_exception("select row failed", err))
+        },
+    )
 }
 
 pub fn select_all<'e, 'a, E, M, C, const N: usize>(
@@ -46,10 +72,10 @@ where
     M: Model + 'e,
     C: IntoConditions<'a, M>,
 {
-    let query =
-        build_select::<M>(conditions.into_conditions(), &orders, limit).build_query_as::<M>();
-    let pg_exec = exec.into_pg_executor();
-    with_db_log("DB/select_all", Some(M::TABLE), async move {
+    let query = build_select::<M>(conditions.into_conditions(), &orders, limit, false)
+        .build_query_as::<M>();
+    let (pg_exec, aborted) = exec.into_pg_executor();
+    with_db_op("DB/select_all", Some(M::TABLE), aborted, async move {
         query?
             .fetch_all(pg_exec)
             .await
@@ -66,8 +92,8 @@ where
     M: Model + 'e,
 {
     let query = build_insert(model, false).build_query_as::<M>();
-    let pg_exec = exec.into_pg_executor();
-    with_db_log("DB/insert", Some(M::TABLE), async move {
+    let (pg_exec, aborted) = exec.into_pg_executor();
+    with_db_op("DB/insert", Some(M::TABLE), aborted, async move {
         query?
             .fetch_one(pg_exec)
             .await
@@ -84,8 +110,8 @@ where
     M: Model + 'e,
 {
     let query = build_insert(model, true).build_query_as::<M>();
-    let pg_exec = exec.into_pg_executor();
-    with_db_log("DB/insert_or_ignore", Some(M::TABLE), async move {
+    let (pg_exec, aborted) = exec.into_pg_executor();
+    with_db_op("DB/insert_or_ignore", Some(M::TABLE), aborted, async move {
         query?
             .fetch_optional(pg_exec)
             .await
@@ -107,8 +133,8 @@ where
         .chunks(rows_per_query)
         .map(|chunk| build_insert_batch(chunk).and_then(PgQueryBuilder::build))
         .collect::<Result<Vec<_>, _>>();
-    let pg_exec = exec.into_pg_executor();
-    with_db_log("DB/insert_batch", Some(M::TABLE), async move {
+    let (pg_exec, aborted) = exec.into_pg_executor();
+    with_db_op("DB/insert_batch", Some(M::TABLE), aborted, async move {
         let mut queries = queries?;
         let Some(last) = queries.pop() else {
             return Ok(0);
@@ -152,8 +178,8 @@ where
 {
     let query = build_update::<M>(conditions.into_conditions(), assignments.into_assignments())
         .and_then(PgQueryBuilder::build);
-    let pg_exec = exec.into_pg_executor();
-    with_db_log("DB/update", Some(M::TABLE), async move {
+    let (pg_exec, aborted) = exec.into_pg_executor();
+    with_db_op("DB/update", Some(M::TABLE), aborted, async move {
         let result = query?
             .execute(pg_exec)
             .await
@@ -172,14 +198,29 @@ where
     C: IntoConditions<'a, M>,
 {
     let query = build_delete::<M>(conditions.into_conditions()).and_then(PgQueryBuilder::build);
-    let pg_exec = exec.into_pg_executor();
-    with_db_log("DB/delete", Some(M::TABLE), async move {
+    let (pg_exec, aborted) = exec.into_pg_executor();
+    with_db_op("DB/delete", Some(M::TABLE), aborted, async move {
         let result = query?
             .execute(pg_exec)
             .await
             .map_err(|err| to_exception("delete rows failed", err))?;
         Ok(result.rows_affected())
     })
+}
+
+pub(super) async fn with_db_op<T>(
+    action: &'static str,
+    table: Option<&'static str>,
+    aborted: Option<&mut bool>,
+    work: impl Future<Output = Result<T, Exception>>,
+) -> Result<T, Exception> {
+    let result = with_db_log(action, table, work).await;
+    if let (Err(err), Some(aborted)) = (&result, aborted)
+        && !matches!(err.code(), DB_NOT_FOUND | DB_INVALID_QUERY)
+    {
+        *aborted = true;
+    }
+    result
 }
 
 pub(super) async fn with_db_log<T>(
@@ -204,6 +245,7 @@ fn build_select<M: Model>(
     filters: Vec<Condition<'_, M>>,
     orders: &[Order<M>],
     limit: Option<i64>,
+    for_update: bool,
 ) -> PgQueryBuilder {
     let mut builder = PgQueryBuilder::new("SELECT ");
     push_columns(&mut builder, M::COLUMNS);
@@ -217,6 +259,9 @@ fn build_select<M: Model>(
     if let Some(limit) = limit {
         builder.push(" LIMIT ");
         builder.push_bind(limit);
+    }
+    if for_update {
+        builder.push(" FOR UPDATE");
     }
     builder
 }

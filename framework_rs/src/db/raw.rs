@@ -4,7 +4,7 @@ use sqlx::{Arguments as _, AssertSqlSafe, Decode, Encode, FromRow, Postgres, Typ
 
 use super::error::to_exception;
 use super::executor::Executor;
-use super::ops::with_db_log;
+use super::ops::with_db_op;
 use crate::exception::Exception;
 
 pub struct RawQuery<'a> {
@@ -39,8 +39,8 @@ impl<'a> RawQuery<'a> {
         'a: 'e,
         E: Executor<'e> + 'e,
     {
-        let pg_exec = exec.into_pg_executor();
-        with_db_log("DB/sql", None, async move {
+        let (pg_exec, aborted) = exec.into_pg_executor();
+        with_db_op("DB/sql", None, aborted, async move {
             if let Some(err) = self.encode_error {
                 return Err(to_exception(
                     "encode sql argument failed",
@@ -64,8 +64,8 @@ impl<'a> RawQuery<'a> {
         E: Executor<'e> + 'e,
         T: for<'r> FromRow<'r, PgRow> + Send + Unpin + 'e,
     {
-        let pg_exec = exec.into_pg_executor();
-        with_db_log("DB/sql", None, async move {
+        let (pg_exec, aborted) = exec.into_pg_executor();
+        with_db_op("DB/sql", None, aborted, async move {
             if let Some(err) = self.encode_error {
                 return Err(to_exception(
                     "encode sql argument failed",
@@ -88,8 +88,8 @@ impl<'a> RawQuery<'a> {
         E: Executor<'e> + 'e,
         T: for<'r> FromRow<'r, PgRow> + Send + Unpin + 'e,
     {
-        let pg_exec = exec.into_pg_executor();
-        with_db_log("DB/sql", None, async move {
+        let (pg_exec, aborted) = exec.into_pg_executor();
+        with_db_op("DB/sql", None, aborted, async move {
             if let Some(err) = self.encode_error {
                 return Err(to_exception(
                     "encode sql argument failed",
@@ -112,8 +112,8 @@ impl<'a> RawQuery<'a> {
         E: Executor<'e> + 'e,
         T: for<'r> FromRow<'r, PgRow> + Send + Unpin + 'e,
     {
-        let pg_exec = exec.into_pg_executor();
-        with_db_log("DB/sql", None, async move {
+        let (pg_exec, aborted) = exec.into_pg_executor();
+        with_db_op("DB/sql", None, aborted, async move {
             if let Some(err) = self.encode_error {
                 return Err(to_exception(
                     "encode sql argument failed",
@@ -136,8 +136,8 @@ impl<'a> RawQuery<'a> {
         E: Executor<'e> + 'e,
         T: for<'r> Decode<'r, Postgres> + Type<Postgres> + Send + Unpin + 'e,
     {
-        let pg_exec = exec.into_pg_executor();
-        with_db_log("DB/sql", None, async move {
+        let (pg_exec, aborted) = exec.into_pg_executor();
+        with_db_op("DB/sql", None, aborted, async move {
             if let Some(err) = self.encode_error {
                 return Err(to_exception(
                     "encode sql argument failed",
@@ -160,8 +160,8 @@ impl<'a> RawQuery<'a> {
         E: Executor<'e> + 'e,
         T: for<'r> Decode<'r, Postgres> + Type<Postgres> + Send + Unpin + 'e,
     {
-        let pg_exec = exec.into_pg_executor();
-        with_db_log("DB/sql", None, async move {
+        let (pg_exec, aborted) = exec.into_pg_executor();
+        with_db_op("DB/sql", None, aborted, async move {
             if let Some(err) = self.encode_error {
                 return Err(to_exception(
                     "encode sql argument failed",

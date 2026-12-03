@@ -1,5 +1,6 @@
 use std::marker::PhantomData;
 
+use chrono::{DateTime, FixedOffset, Utc};
 use serde::Serialize;
 use sqlx::postgres::PgHasArrayType;
 use sqlx::types::Json;
@@ -274,6 +275,45 @@ impl<M, V> Column<M, V> {
     }
 }
 
+pub trait TimestampColumn {}
+
+impl TimestampColumn for DateTime<Utc> {}
+impl TimestampColumn for Option<DateTime<Utc>> {}
+impl TimestampColumn for DateTime<FixedOffset> {}
+impl TimestampColumn for Option<DateTime<FixedOffset>> {}
+
+pub trait NumericColumn {
+    type Delta: Encode<'static, Postgres> + Type<Postgres> + Send + 'static;
+}
+
+macro_rules! impl_numeric_column {
+    ($($ty:ty),+ $(,)?) => {
+        $(
+            impl NumericColumn for $ty {
+                type Delta = $ty;
+            }
+            impl NumericColumn for Option<$ty> {
+                type Delta = $ty;
+            }
+        )+
+    };
+}
+
+impl_numeric_column!(i16, i32, i64, f32, f64);
+
+impl<M, V: TimestampColumn> Column<M, V> {
+    pub fn set_now(self) -> Assignment<'static, M> {
+        Assignment::expr(self.name, "now()")
+    }
+}
+
+impl<M, V: NumericColumn> Column<M, V> {
+    #[expect(clippy::should_implement_trait)]
+    pub fn add(self, delta: V::Delta) -> Assignment<'static, M> {
+        Assignment::add(self.name, delta)
+    }
+}
+
 impl<M> Column<M, String> {
     pub fn like(self, pattern: &str) -> Condition<'_, M> {
         let col = self.name;
@@ -423,10 +463,29 @@ impl<'a, M> Assignment<'a, M> {
     }
 
     fn null(column: &'static str) -> Self {
+        Self::expr(column, "NULL")
+    }
+
+    fn expr(column: &'static str, sql: &'static str) -> Self {
         Self {
             column,
-            push_value: Box::new(|builder| {
-                builder.push("NULL");
+            push_value: Box::new(move |builder| {
+                builder.push(sql);
+            }),
+            marker: PhantomData,
+        }
+    }
+
+    fn add<D>(column: &'static str, delta: D) -> Self
+    where
+        D: Encode<'static, Postgres> + Type<Postgres> + Send + 'static,
+    {
+        Self {
+            column,
+            push_value: Box::new(move |builder| {
+                push_ident(builder, column);
+                builder.push(" + ");
+                builder.push_bind(delta);
             }),
             marker: PhantomData,
         }

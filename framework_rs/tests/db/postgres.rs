@@ -5,8 +5,8 @@ use serde::{Deserialize, Serialize};
 
 use ian_framework_rs::db;
 use ian_framework_rs::db::{
-    DB_CHECK_VIOLATION, DB_FOREIGN_KEY_VIOLATION, DB_NOT_NULL_VIOLATION, DB_UNIQUE_VIOLATION, Db,
-    Json, Migration, Model, PgPoolOptions,
+    DB_CHECK_VIOLATION, DB_FOREIGN_KEY_VIOLATION, DB_NOT_FOUND, DB_NOT_NULL_VIOLATION,
+    DB_QUERY_FAILED, DB_UNIQUE_VIOLATION, Db, Json, Migration, Model, PgPoolOptions,
 };
 use ian_framework_rs::exception;
 
@@ -20,6 +20,7 @@ const MIGRATIONS: &[Migration] = &[Migration::new(
             email TEXT NOT NULL UNIQUE,
             name TEXT NOT NULL CHECK (char_length(name) > 0),
             team_name TEXT,
+            points BIGINT NOT NULL DEFAULT 0,
             meta JSONB NOT NULL,
             created_at TIMESTAMPTZ NOT NULL DEFAULT now()
         );
@@ -46,6 +47,7 @@ struct Account {
     name: String,
     #[model(column = "team_name")]
     team: Option<String>,
+    points: i64,
     #[model(json)]
     meta: AccountMeta,
     #[model(generated)]
@@ -95,6 +97,7 @@ async fn verify_insert_and_select(db: &Db) -> Account {
         email: "alice@example.com".to_owned(),
         name: "Alice".to_owned(),
         team: Some("core".to_owned()),
+        points: 10,
         meta: AccountMeta {
             role: "admin".to_owned(),
             tier: 2,
@@ -111,18 +114,17 @@ async fn verify_insert_and_select(db: &Db) -> Account {
     assert_eq!(duplicate.code(), DB_UNIQUE_VIOLATION);
 
     let bob_in = Account {
-        id: 0,
         email: "bob@example.com".to_owned(),
         name: "Bob".to_owned(),
         team: None,
+        points: 0,
         meta: AccountMeta {
             role: "member".to_owned(),
             tier: 1,
         },
-        created_at: Utc::now(),
+        ..alice_in.clone()
     };
     let carol_in = Account {
-        id: 0,
         email: "carol@example.com".to_owned(),
         name: "Carol".to_owned(),
         team: Some("core".to_owned()),
@@ -130,7 +132,7 @@ async fn verify_insert_and_select(db: &Db) -> Account {
             role: "member".to_owned(),
             tier: 3,
         },
-        created_at: Utc::now(),
+        ..bob_in.clone()
     };
     let batch = db::insert_batch(db, &[bob_in, carol_in]).await.unwrap();
     assert_eq!(batch, 2);
@@ -242,6 +244,8 @@ async fn verify_update_delete_constraints_and_tx(db: &Db, alice: &Account) {
     assert!(reloaded.team.is_none());
     assert_eq!(reloaded.meta.role, "owner");
 
+    verify_typed_helpers_and_for_update(db, alice, &reloaded).await;
+
     let check_err = db::update(db, Account::id.eq(alice.id), Account::name.set(""))
         .await
         .unwrap_err();
@@ -299,7 +303,7 @@ async fn verify_update_delete_constraints_and_tx(db: &Db, alice: &Account) {
         .unwrap();
     assert_eq!(after_rollback.name, "Alice Updated");
 
-    verify_aborted_tx_commit_rolls_back(db, alice).await;
+    verify_aborted_tx_commit_fails(db, alice).await;
 
     let count: i64 = db::sql!(
         "SELECT COUNT(*) FROM orm_items WHERE account_id = $1",
@@ -321,6 +325,45 @@ async fn verify_update_delete_constraints_and_tx(db: &Db, alice: &Account) {
     assert_eq!(deleted_accounts, 1);
 }
 
+async fn verify_typed_helpers_and_for_update(db: &Db, alice: &Account, reloaded: &Account) {
+    let typed_updated = db::update(
+        db,
+        Account::id.eq(alice.id),
+        [Account::points.add(5), Account::created_at.set_now()],
+    )
+    .await
+    .unwrap();
+    assert_eq!(typed_updated, 1);
+    let after_add = db::select_one(db, Account::id.eq(alice.id))
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(after_add.points, 15);
+    assert!(after_add.created_at >= reloaded.created_at);
+
+    let locked = db
+        .transaction(async |tx| {
+            let row: Option<Account> =
+                db::select_one_for_update(tx, Account::id.eq(alice.id)).await?;
+            let missing = db::sql!("SELECT id FROM orm_accounts WHERE id = $1", -1_i64)
+                .fetch_scalar::<_, i64>(&mut *tx)
+                .await
+                .unwrap_err();
+            assert_eq!(missing.code(), DB_NOT_FOUND);
+            db::update(tx, Account::id.eq(alice.id), Account::points.add(-3)).await?;
+            Ok(row)
+        })
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(locked.id, alice.id);
+    let after_lock = db::select_one(db, Account::id.eq(alice.id))
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(after_lock.points, 12);
+}
+
 async fn verify_large_insert_batch(db: &Db, alice: &Account) {
     let total = 22_000_usize;
     let items: Vec<Item> = (0..total)
@@ -337,7 +380,7 @@ async fn verify_large_insert_batch(db: &Db, alice: &Account) {
     assert_eq!(deleted, total as u64);
 }
 
-async fn verify_aborted_tx_commit_rolls_back(db: &Db, alice: &Account) {
+async fn verify_aborted_tx_commit_fails(db: &Db, alice: &Account) {
     let mut tx = db.begin().await.unwrap();
     db::update(
         &mut tx,
@@ -349,7 +392,8 @@ async fn verify_aborted_tx_commit_rolls_back(db: &Db, alice: &Account) {
     let dup = db::insert(&mut tx, alice).await.unwrap_err();
     assert_eq!(dup.code(), DB_UNIQUE_VIOLATION);
 
-    tx.commit().await.unwrap();
+    let commit_err = tx.commit().await.unwrap_err();
+    assert_eq!(commit_err.code(), DB_QUERY_FAILED);
 
     let still = db::select_one(db, Account::id.eq(alice.id))
         .await
