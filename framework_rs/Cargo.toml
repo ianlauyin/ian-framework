@@ -1,3 +1,6 @@
+[workspace]
+members = ["macros"]
+
 [package]
 name = "ian-framework-rs"
 version = "0.1.0"
@@ -7,6 +10,10 @@ edition = "2024"
 auth = [
   "dep:argon2",
   "redis",
+]
+db = [
+  "dep:ian-framework-rs-macros",
+  "dep:sqlx",
 ]
 gcp = [
   "dep:google-cloud-gax",
@@ -52,7 +59,9 @@ google-cloud-gax = { version = "1", optional = true }
 google-cloud-secretmanager-v1 = { version = "2", optional = true }
 google-cloud-storage = { version = "1", optional = true }
 google-cloud-wkt = { version = "1", optional = true }
+ian-framework-rs-macros = { path = "macros", optional = true }
 redis = { version = "1", features = ["connection-manager", "tokio-comp"], optional = true }
+sqlx = { version = "0.9", default-features = false, features = ["chrono", "derive", "json", "migrate", "postgres", "runtime-tokio", "tls-rustls-ring-native-roots", "uuid"], optional = true }
 
 [target.'cfg(target_os = "linux")'.dependencies]
 rustix = { version = "1", features = ["fs"], optional = true }

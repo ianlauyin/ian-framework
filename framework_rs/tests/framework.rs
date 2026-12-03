@@ -1,5 +1,7 @@
 #[cfg(feature = "auth")]
 mod auth;
+#[cfg(feature = "db")]
+mod db;
 mod env;
 mod exception;
 #[cfg(feature = "gcp")]
