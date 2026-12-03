@@ -1,6 +1,8 @@
 use serde::Deserialize;
 use sha2::{Digest as _, Sha256};
 use std::fmt;
+use std::marker::PhantomData;
+use std::str::FromStr;
 use std::sync::Arc;
 
 use crate::auth::session::config::SessionConfig;
@@ -52,12 +54,12 @@ for _, member in ipairs(members) do
 end
 ";
 
-#[derive(Clone)]
-pub struct SessionStore {
+pub struct SessionStore<T = String> {
     inner: Arc<Inner>,
+    subject: PhantomData<fn() -> T>,
 }
 
-impl SessionStore {
+impl<T: FromStr + fmt::Display> SessionStore<T> {
     pub fn new(redis: Redis, config: SessionConfig) -> Result<Self, Exception> {
         config.check()?;
         let cookie = SessionCookie::new(config.cookie_name.clone(), config.ttl_secs);
@@ -67,31 +69,30 @@ impl SessionStore {
                 config,
                 cookie,
             }),
+            subject: PhantomData,
         })
     }
 
-    pub async fn create(&self, subject: &str) -> Result<Session, Exception> {
+    pub async fn create(&self, subject: impl Into<T>) -> Result<Session<T>, Exception> {
+        let subject = subject.into();
         let token = token::random_token()?;
         let stored = Stored {
-            subject: subject.to_owned(),
+            subject: subject.to_string(),
             expires_at: now_secs().saturating_add(self.inner.config.absolute_ttl_secs),
         };
         script(CREATE_SCRIPT)
             .key(&self.key(&token))
-            .key(&self.subject_key(subject))
+            .key(&self.subject_key(&stored.subject))
             .arg(stored.encode())
             .arg(self.inner.config.ttl_secs)
             .arg(self.inner.config.max_sessions_per_subject)
             .invoke::<()>(&self.inner.redis)
             .await
             .map_err(|err| err.with_code(SESSION_STORE_COMMAND_FAILED))?;
-        Ok(Session {
-            token,
-            subject: stored.subject,
-        })
+        Ok(Session { token, subject })
     }
 
-    pub async fn load(&self, token: &str) -> Result<Option<Session>, Exception> {
+    pub async fn load(&self, token: &str) -> Result<Option<Session<T>>, Exception> {
         let key = self.key(token);
         let mut conn = self.conn();
         let raw: Option<String> = redis::cmd("GET")
@@ -121,10 +122,11 @@ impl SessionStore {
             stored
         };
         let left = stored.expires_at.saturating_sub(now);
-        if left == 0 {
+        let subject = stored.subject.parse().ok().filter(|_| left > 0);
+        let Some(subject) = subject else {
             self.remove(token).await?;
             return Ok(None);
-        }
+        };
         let (live,): (bool,) = redis::pipe()
             .atomic()
             .cmd("EXPIRE")
@@ -142,7 +144,7 @@ impl SessionStore {
         }
         Ok(Some(Session {
             token: token.to_owned(),
-            subject: stored.subject,
+            subject,
         }))
     }
 
@@ -166,13 +168,13 @@ impl SessionStore {
             .map_err(store_err)
     }
 
-    pub async fn remove_subject(&self, subject: &str) -> Result<(), Exception> {
+    pub async fn remove_subject(&self, subject: impl fmt::Display) -> Result<(), Exception> {
         self.remove_subject_keys(subject, None).await
     }
 
     pub async fn remove_subject_except(
         &self,
-        subject: &str,
+        subject: impl fmt::Display,
         keep_token: &str,
     ) -> Result<(), Exception> {
         self.remove_subject_keys(subject, Some(&self.key(keep_token)))
@@ -192,14 +194,14 @@ impl SessionStore {
         format!("{}{hash}", self.inner.config.prefix)
     }
 
-    pub fn subject_key(&self, subject: &str) -> String {
-        let hash = hex::encode(Sha256::digest(subject.as_bytes()));
+    pub fn subject_key(&self, subject: impl fmt::Display) -> String {
+        let hash = hex::encode(Sha256::digest(subject.to_string().as_bytes()));
         format!("{}subject:{hash}", self.inner.config.prefix)
     }
 
     async fn remove_subject_keys(
         &self,
-        subject: &str,
+        subject: impl fmt::Display,
         keep_key: Option<&str>,
     ) -> Result<(), Exception> {
         script(REMOVE_SUBJECT_SCRIPT)
@@ -211,7 +213,16 @@ impl SessionStore {
     }
 }
 
-impl fmt::Debug for SessionStore {
+impl<T> Clone for SessionStore<T> {
+    fn clone(&self) -> Self {
+        Self {
+            inner: Arc::clone(&self.inner),
+            subject: PhantomData,
+        }
+    }
+}
+
+impl<T> fmt::Debug for SessionStore<T> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("SessionStore")
             .field("prefix", &self.inner.config.prefix)

@@ -1,9 +1,11 @@
+use std::fmt::Display;
+use std::str::FromStr;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use ian_framework_rs::auth::session::config::SessionConfig;
 use ian_framework_rs::auth::session::store::*;
 
-use crate::auth::{LIMIT, store_or_skip};
+use crate::auth::{LIMIT, store_or_skip, typed_store_or_skip};
 use crate::redis::connection;
 
 async fn subject_of(store: &SessionStore, token: &str) -> Option<String> {
@@ -22,7 +24,12 @@ async fn set_size(store: &SessionStore, subject: &str) -> usize {
         .unwrap()
 }
 
-async fn put_raw(store: &SessionStore, token: &str, value: &str, expiry: u64) {
+async fn put_raw<T: FromStr + Display>(
+    store: &SessionStore<T>,
+    token: &str,
+    value: &str,
+    expiry: u64,
+) {
     redis::cmd("SET")
         .arg(store.key(token))
         .arg(value)
@@ -358,6 +365,27 @@ async fn bad_config_is_refused_before_connecting() {
         ttl_secs: 0,
         ..SessionConfig::default()
     };
-    let err = SessionStore::new(redis, config).unwrap_err();
+    let err = SessionStore::<String>::new(redis, config).unwrap_err();
     assert_eq!(err.code(), "SESSION_CONFIG_INVALID");
+}
+
+#[tokio::test]
+async fn a_typed_store_parses_the_subject_and_drops_a_bad_one() {
+    let Some(store) = typed_store_or_skip::<u32>().await else {
+        return;
+    };
+    let session = store.create(7_u32).await.unwrap();
+    let loaded = store.load(&session.token).await.unwrap().unwrap();
+    assert_eq!(loaded.subject, 7);
+    let expires_at = now_secs() + 3600;
+    let value = format!(r#"{{"subject":"abc","expires_at":{expires_at}}}"#);
+    put_raw(&store, "bad", &value, 60).await;
+    assert!(store.load("bad").await.unwrap().is_none());
+    let exists: bool = redis::cmd("EXISTS")
+        .arg(store.key("bad"))
+        .query_async(&mut store.conn())
+        .await
+        .unwrap();
+    assert!(!exists);
+    store.remove_subject(7).await.unwrap();
 }

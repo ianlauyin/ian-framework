@@ -18,12 +18,12 @@ pub use store::{SESSION_STORE_COMMAND_FAILED, SessionStore};
 pub use token::RANDOM_SOURCE_FAILED;
 
 #[derive(Clone, PartialEq, Eq)]
-pub struct Session {
+pub struct Session<T = String> {
     pub token: String,
-    pub subject: String,
+    pub subject: T,
 }
 
-impl fmt::Debug for Session {
+impl<T: fmt::Debug> fmt::Debug for Session<T> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("Session")
             .field("subject", &self.subject)
@@ -31,20 +31,20 @@ impl fmt::Debug for Session {
     }
 }
 
-impl<S: Send + Sync> FromRequestParts<S> for Session {
+impl<S: Send + Sync, T: Clone + Send + Sync + 'static> FromRequestParts<S> for Session<T> {
     type Rejection = Exception;
 
     async fn from_request_parts(parts: &mut Parts, state: &S) -> Result<Self, Exception> {
         let session =
-            <Session as OptionalFromRequestParts<S>>::from_request_parts(parts, state).await?;
+            <Self as OptionalFromRequestParts<S>>::from_request_parts(parts, state).await?;
         session.ok_or_else(|| exception!(code = error_code::UNAUTHORIZED, "unauthorized"))
     }
 }
 
-impl<S: Send + Sync> OptionalFromRequestParts<S> for Session {
+impl<S: Send + Sync, T: Clone + Send + Sync + 'static> OptionalFromRequestParts<S> for Session<T> {
     type Rejection = Exception;
 
     async fn from_request_parts(parts: &mut Parts, _state: &S) -> Result<Option<Self>, Exception> {
-        Ok(parts.extensions.get::<Session>().cloned())
+        Ok(parts.extensions.get::<Self>().cloned())
     }
 }

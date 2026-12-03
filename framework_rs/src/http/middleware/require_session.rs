@@ -2,6 +2,8 @@ use axum::extract::{Request, State};
 use axum::http::{HeaderValue, StatusCode, header};
 use axum::middleware::Next;
 use axum::response::{IntoResponse as _, Response};
+use std::fmt::Display;
+use std::str::FromStr;
 
 use crate::auth::SessionStore;
 use crate::exception;
@@ -9,8 +11,8 @@ use crate::http::error_code;
 use crate::http::headers::sets_cookie;
 use crate::http::middleware::AccessLog;
 
-pub async fn require_session(
-    State(store): State<SessionStore>,
+pub async fn require_session<T: FromStr + Display + Clone + Send + Sync + 'static>(
+    State(store): State<SessionStore<T>>,
     mut request: Request,
     next: Next,
 ) -> Response {
@@ -23,7 +25,7 @@ pub async fn require_session(
         Err(err) => return err.into_response(),
     };
     if let Some(log) = request.extensions().get::<AccessLog>() {
-        log.context("subject", session.subject.as_str());
+        log.context("subject", session.subject.to_string());
     }
     request.extensions_mut().insert(session.clone());
     let mut response = next.run(request).await;

@@ -1,6 +1,9 @@
 mod password;
 mod session;
 
+use std::fmt::Display;
+use std::str::FromStr;
+
 use ian_framework_rs::auth::{SessionConfig, SessionStore};
 
 use crate::redis::connection;
@@ -8,6 +11,10 @@ use crate::redis::connection;
 pub(crate) const LIMIT: usize = 5;
 
 pub(crate) async fn store_or_skip() -> Option<SessionStore> {
+    typed_store_or_skip().await
+}
+
+pub(crate) async fn typed_store_or_skip<T: FromStr + Display>() -> Option<SessionStore<T>> {
     let redis = connection().await?;
     let mut bytes = [0_u8; 8];
     getrandom::fill(&mut bytes).unwrap();
