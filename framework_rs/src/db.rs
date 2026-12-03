@@ -24,13 +24,12 @@ pub use executor::Executor;
 pub use expr::{Assignment, Column, Condition, Order};
 pub use migration::Migration;
 pub use model::Model;
+pub use ops::{delete, insert, insert_batch, insert_or_ignore, select_one, update};
 pub use pool::{Db, parse_url};
 pub use raw::RawQuery;
 pub use tx::Tx;
 
-pub use crate::{
-    delete, insert, insert_batch, insert_or_ignore, select_all, select_one, sql, update,
-};
+pub use crate::{select_all, sql};
 
 #[doc(hidden)]
 pub mod __private {
@@ -40,8 +39,6 @@ pub mod __private {
     pub type PgQueryBuilder = super::builder::PgQueryBuilder;
     pub type Separated<'qb> = super::builder::Separated<'qb>;
 
-    pub use super::ops::{
-        delete, insert, insert_batch, insert_or_ignore, select_all, select_one, update,
-    };
+    pub use super::ops::select_all;
     pub use super::raw::raw;
 }

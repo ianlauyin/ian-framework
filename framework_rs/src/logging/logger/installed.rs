@@ -8,7 +8,7 @@ static LOGGER: OnceLock<Logger> = OnceLock::new();
 
 pub const LOGGER_ALREADY_SET: &str = "LOGGER_ALREADY_SET";
 
-pub fn set(logger: Logger) -> Result<(), Exception> {
+pub(super) fn set(logger: Logger) -> Result<(), Exception> {
     if LOGGER.set(logger).is_err() {
         return Err(exception!(
             code = LOGGER_ALREADY_SET,
@@ -18,6 +18,6 @@ pub fn set(logger: Logger) -> Result<(), Exception> {
     Ok(())
 }
 
-pub fn get() -> Option<&'static Logger> {
+pub(super) fn get() -> Option<&'static Logger> {
     LOGGER.get()
 }

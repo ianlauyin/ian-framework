@@ -6,28 +6,24 @@ pub const CAPACITY: usize = 20_000;
 pub const SHIP_CHUNK: usize = 1_000;
 pub const CAPACITY_WARN_NOTE: &str = "SHIPPER/capacityMeets80%";
 
-pub struct LogBuffer {
-    pub events: VecDeque<LogEvent>,
+pub(crate) struct LogBuffer {
+    pub(crate) events: VecDeque<LogEvent>,
     capacity_warned: bool,
 }
 
 impl LogBuffer {
-    pub const fn new() -> Self {
+    pub(crate) const fn new() -> Self {
         Self {
             events: VecDeque::new(),
             capacity_warned: false,
         }
     }
 
-    pub fn len(&self) -> usize {
+    pub(crate) fn len(&self) -> usize {
         self.events.len()
     }
 
-    pub fn is_empty(&self) -> bool {
-        self.events.is_empty()
-    }
-
-    pub fn push(&mut self, event: LogEvent) {
+    pub(crate) fn push(&mut self, event: LogEvent) {
         while self.events.len() >= CAPACITY {
             self.events.pop_front();
         }
@@ -41,12 +37,12 @@ impl LogBuffer {
         }
     }
 
-    pub fn take_chunk(&mut self, max: usize) -> Vec<LogEvent> {
+    pub(crate) fn take_chunk(&mut self, max: usize) -> Vec<LogEvent> {
         let count = max.min(self.events.len());
         self.events.drain(..count).collect()
     }
 
-    pub fn restore(&mut self, batch: Vec<LogEvent>) {
+    pub(crate) fn restore(&mut self, batch: Vec<LogEvent>) {
         for event in batch.into_iter().rev() {
             self.events.push_front(event);
         }
@@ -55,7 +51,7 @@ impl LogBuffer {
         }
     }
 
-    pub fn shipped(&mut self) {
+    pub(crate) fn shipped(&mut self) {
         if !self.meets_capacity_warn() {
             self.capacity_warned = false;
         }

@@ -8,7 +8,7 @@ use super::client::Redis;
 use super::error::{REDIS_VALUE_INVALID, to_exception};
 use crate::exception;
 use crate::exception::Exception;
-use crate::logging::{op_event, record};
+use crate::logging::request_scope::{OpKind, record_op};
 
 const REDIS_SLOW: Duration = Duration::from_millis(100);
 
@@ -118,6 +118,13 @@ pub(super) async fn with_redis_log<T>(
 ) -> Result<T, Exception> {
     let started = Instant::now();
     let result = work.await;
-    record(op_event(action, &result, started.elapsed(), REDIS_SLOW));
+    record_op(
+        OpKind::Redis,
+        action,
+        None,
+        &result,
+        started.elapsed(),
+        REDIS_SLOW,
+    );
     result
 }

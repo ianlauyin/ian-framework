@@ -20,7 +20,7 @@ use tracing::span::{Attributes, Id, Record};
 use tracing::subscriber;
 
 use ian_framework_rs::exception::Exception;
-use ian_framework_rs::logging::logger::log_buffer::{CAPACITY, CAPACITY_WARN_NOTE, SHIP_CHUNK};
+use ian_framework_rs::logging::{CAPACITY, CAPACITY_WARN_NOTE, SHIP_CHUNK};
 use ian_framework_rs::logging::{HttpLogShipper, LogEvent, LogRequest, LogShipper, Logger};
 use ian_framework_rs::shutdown::ShutdownReceiver;
 

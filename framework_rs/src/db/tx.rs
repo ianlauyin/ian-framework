@@ -1,4 +1,4 @@
-use sqlx::{Executor as _, PgConnection, Postgres, Transaction};
+use sqlx::{PgConnection, Postgres, Transaction};
 
 use super::error::to_exception;
 use super::ops::with_db_log;
@@ -17,12 +17,8 @@ impl<'a> Tx<'a> {
         &mut self.inner
     }
 
-    pub async fn commit(mut self) -> Result<(), Exception> {
+    pub async fn commit(self) -> Result<(), Exception> {
         with_db_log("DB/commit", None, async move {
-            if let Err(err) = (&mut *self.inner).execute("SELECT 1").await {
-                let _ = self.inner.rollback().await;
-                return Err(to_exception("check transaction failed", err));
-            }
             self.inner
                 .commit()
                 .await

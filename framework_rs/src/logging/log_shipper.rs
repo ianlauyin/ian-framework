@@ -3,7 +3,7 @@ use std::pin::Pin;
 use crate::exception::Exception;
 use crate::logging::LogEvent;
 
-pub mod http_log_shipper;
+mod http_log_shipper;
 
 pub use http_log_shipper::{
     API_KEY_HEADER_INVALID, HTTP_CLIENT_BUILD_FAILED, HttpLogShipper, LOG_ENCODE_FAILED,

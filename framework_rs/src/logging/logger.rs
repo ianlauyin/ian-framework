@@ -11,11 +11,12 @@ use crate::logging::log_shipper::LogShipper;
 use crate::logging::mask::Masks;
 use crate::shutdown::ShutdownReceiver;
 
-pub mod installed;
-pub mod log_buffer;
-pub mod trace_event;
+mod installed;
+mod log_buffer;
+pub(crate) mod trace_event;
 
 pub use installed::LOGGER_ALREADY_SET;
+pub use log_buffer::{CAPACITY, CAPACITY_WARN_NOTE, SHIP_CHUNK};
 
 const SHIP_EVERY: Duration = Duration::from_secs(60);
 const FLUSH_RETRY_EVERY: Duration = Duration::from_secs(1);
@@ -83,20 +84,27 @@ impl Logger {
         })
     }
 
-    pub fn lock_buffer(&self) -> sync::MutexGuard<'_, log_buffer::LogBuffer> {
+    fn lock_buffer(&self) -> sync::MutexGuard<'_, log_buffer::LogBuffer> {
         self.inner
             .buffer
             .lock()
             .unwrap_or_else(sync::PoisonError::into_inner)
     }
 
+    #[doc(hidden)]
     pub fn buffered_len(&self) -> usize {
         self.lock_buffer().len()
     }
 
+    #[doc(hidden)]
+    pub fn buffered_events(&self) -> Vec<LogEvent> {
+        self.lock_buffer().events.iter().cloned().collect()
+    }
+
+    #[doc(hidden)]
     pub async fn send_buffer(&self) -> Result<usize, Exception> {
         let _shipping = self.inner.shipping.lock().await;
-        let batch = self.lock_buffer().take_chunk(log_buffer::SHIP_CHUNK);
+        let batch = self.lock_buffer().take_chunk(SHIP_CHUNK);
         if batch.is_empty() {
             return Ok(0);
         }
