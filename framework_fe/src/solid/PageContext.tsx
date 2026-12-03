@@ -37,13 +37,13 @@ export abstract class PageContext<State extends object> {
     protected tickInterval = 60_000;
     readonly state: Store<State>;
     protected readonly setState: StoreSetter<State>;
-    private readonly loadingSignal: Accessor<boolean>;
-    private readonly setLoadingSignal: Setter<boolean>;
+    private readonly loadingCount: Accessor<number>;
+    private readonly setLoadingCount: Setter<number>;
     private readonly context: Context<this> = createContext<this>();
 
     constructor(initialState: State extends Function ? never : State) {
         [this.state, this.setState] = createStore<State>(initialState);
-        [this.loadingSignal, this.setLoadingSignal] = createSignal(false);
+        [this.loadingCount, this.setLoadingCount] = createSignal(0);
     }
 
     protected get modules(): ModuleMap {
@@ -63,16 +63,16 @@ export abstract class PageContext<State extends object> {
     }
 
     protected async withLoading<T>(work: () => Promise<T>): Promise<T> {
-        this.setLoadingSignal(true);
+        this.setLoadingCount(count => count + 1);
         try {
             return await work();
         } finally {
-            this.setLoadingSignal(false);
+            this.setLoadingCount(count => count - 1);
         }
     }
 
     get loading(): boolean {
-        return this.loadingSignal();
+        return this.loadingCount() > 0;
     }
 
     get action(): PageAction<this> {
