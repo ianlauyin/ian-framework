@@ -164,6 +164,9 @@ async fn query_futures_are_send() {
 
     assert_send(async move {
         let _ = db::select_one(&db, User::id.eq(1)).await;
+        if let Ok(mut tx) = db.begin().await {
+            let _ = db::select_one_for_update(&mut tx, User::id.eq(1)).await;
+        }
         let _ = db::select_all!(&db, User::id.eq(1)).await;
         let _ = db::select_all!(
             &db,

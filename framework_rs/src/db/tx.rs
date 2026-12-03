@@ -1,24 +1,36 @@
 use sqlx::{PgConnection, Postgres, Transaction};
 
-use super::error::to_exception;
+use super::error::{DB_QUERY_FAILED, to_exception};
 use super::ops::with_db_log;
+use crate::exception;
 use crate::exception::Exception;
 
 pub struct Tx<'a> {
     inner: Transaction<'a, Postgres>,
+    aborted: bool,
 }
 
 impl<'a> Tx<'a> {
     pub(crate) const fn new(inner: Transaction<'a, Postgres>) -> Self {
-        Self { inner }
+        Self {
+            inner,
+            aborted: false,
+        }
     }
 
-    pub(crate) fn conn(&mut self) -> &mut PgConnection {
-        &mut self.inner
+    pub(crate) fn split(&mut self) -> (&mut PgConnection, &mut bool) {
+        (&mut self.inner, &mut self.aborted)
     }
 
     pub async fn commit(self) -> Result<(), Exception> {
         with_db_log("DB/commit", None, async move {
+            if self.aborted {
+                let _ = self.inner.rollback().await;
+                return Err(exception!(
+                    code = DB_QUERY_FAILED,
+                    "commit transaction failed: transaction was aborted",
+                ));
+            }
             self.inner
                 .commit()
                 .await
