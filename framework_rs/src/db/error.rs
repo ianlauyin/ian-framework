@@ -31,6 +31,12 @@ fn error_code(err: &sqlx::Error) -> &'static str {
             Some(PG_CHECK_VIOLATION) => DB_CHECK_VIOLATION,
             _ => DB_QUERY_FAILED,
         },
+        sqlx::Error::Encode(_)
+        | sqlx::Error::Decode(_)
+        | sqlx::Error::ColumnDecode { .. }
+        | sqlx::Error::ColumnNotFound(_)
+        | sqlx::Error::ColumnIndexOutOfBounds { .. }
+        | sqlx::Error::TypeNotFound { .. } => DB_INVALID_QUERY,
         sqlx::Error::Io(_)
         | sqlx::Error::Tls(_)
         | sqlx::Error::PoolTimedOut
