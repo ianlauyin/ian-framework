@@ -12,7 +12,7 @@ impl<'a> Tx<'a> {
         Self { inner }
     }
 
-    pub fn conn(&mut self) -> &mut PgConnection {
+    pub(crate) fn conn(&mut self) -> &mut PgConnection {
         &mut self.inner
     }
 

@@ -34,7 +34,7 @@ impl Db {
         Self { pool }
     }
 
-    pub const fn pool(&self) -> &PgPool {
+    pub(crate) const fn pool(&self) -> &PgPool {
         &self.pool
     }
 
