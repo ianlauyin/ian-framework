@@ -1,0 +1,151 @@
+mod postgres;
+
+use chrono::{DateTime, Utc};
+use serde::ser::Error as _;
+use serde::{Deserialize, Serialize, Serializer};
+
+use ian_framework_rs::db;
+use ian_framework_rs::db::{
+    Condition, DB_INVALID_QUERY, DB_MIGRATION_FAILED, DB_URL_INVALID, Db, Json, Migration, Model,
+    PgPoolOptions, parse_url,
+};
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+struct Meta {
+    role: String,
+    active: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Model)]
+#[model(table = "users")]
+struct User {
+    #[model(pk, generated)]
+    id: i64,
+    email: String,
+    name: String,
+    #[model(column = "team_name")]
+    team: Option<String>,
+    #[model(json)]
+    meta: Meta,
+    #[model(generated)]
+    created_at: DateTime<Utc>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Model)]
+struct UserProfile {
+    #[model(pk)]
+    account_id: i64,
+    #[model(pk)]
+    code: String,
+    bio: Option<String>,
+}
+
+fn lazy_db() -> Db {
+    let pool = PgPoolOptions::new()
+        .connect_lazy("postgres://postgres:postgres@127.0.0.1:1/postgres")
+        .unwrap();
+    Db::from_pool(pool)
+}
+
+#[test]
+fn parse_url_accepts_postgres_schemes() {
+    parse_url("postgres://user:pass@localhost:5432/app").unwrap();
+    parse_url("postgresql://user:pass@localhost:5432/app?sslmode=require").unwrap();
+}
+
+#[test]
+fn parse_url_rejects_other_schemes_without_leaking_url() {
+    let err = parse_url("mysql://secret_user:secret_pass@localhost:3306/app").unwrap_err();
+    assert_eq!(err.code(), DB_URL_INVALID);
+    assert!(!err.message().contains("secret_pass"));
+    assert!(!err.message().contains("mysql"));
+}
+
+#[test]
+fn model_metadata_and_column_constants_work() {
+    assert_eq!(User::TABLE, "users");
+    assert_eq!(
+        User::COLUMNS,
+        &["id", "email", "name", "team_name", "meta", "created_at"]
+    );
+    assert_eq!(
+        User::INSERT_COLUMNS,
+        &["email", "name", "team_name", "meta"]
+    );
+    assert_eq!(User::id.name(), "id");
+    assert_eq!(User::team.name(), "team_name");
+    assert_eq!(UserProfile::TABLE, "user_profile");
+    assert_eq!(UserProfile::account_id.name(), "account_id");
+}
+
+#[tokio::test]
+async fn update_and_delete_reject_empty_conditions_or_assignments() {
+    let db = lazy_db();
+    let empty_conds: Vec<Condition<'_, User>> = Vec::new();
+    let err = db::delete!(&db, empty_conds).await.unwrap_err();
+    assert_eq!(err.code(), DB_INVALID_QUERY);
+
+    let empty_conds: Vec<Condition<'_, User>> = Vec::new();
+    let err = db::update!(&db, empty_conds, User::name.set("x"))
+        .await
+        .unwrap_err();
+    assert_eq!(err.code(), DB_INVALID_QUERY);
+
+    let err = db::update!(&db, User::id.eq(1), &[]).await.unwrap_err();
+    assert_eq!(err.code(), DB_INVALID_QUERY);
+}
+
+#[derive(Debug, Deserialize)]
+struct FailingJson;
+
+impl Serialize for FailingJson {
+    fn serialize<S: Serializer>(&self, _serializer: S) -> Result<S::Ok, S::Error> {
+        Err(S::Error::custom("cannot serialize"))
+    }
+}
+
+#[derive(Debug, Model)]
+#[model(table = "bad_json_rows")]
+struct BadJsonRow {
+    #[model(pk)]
+    id: i64,
+    #[model(json)]
+    payload: FailingJson,
+}
+
+#[tokio::test]
+async fn json_encoding_errors_return_invalid_query_instead_of_panicking() {
+    let db = lazy_db();
+    let row = BadJsonRow {
+        id: 1,
+        payload: FailingJson,
+    };
+
+    let insert_err = db::insert!(&db, &row).await.unwrap_err();
+    assert_eq!(insert_err.code(), DB_INVALID_QUERY);
+
+    let update_err = db::update!(
+        &db,
+        BadJsonRow::id.eq(1),
+        BadJsonRow::payload.set(Json(&row.payload))
+    )
+    .await
+    .unwrap_err();
+    assert_eq!(update_err.code(), DB_INVALID_QUERY);
+
+    let select_err = db::select_one!(&db, BadJsonRow::payload.eq(Json(&row.payload)))
+        .await
+        .unwrap_err();
+    assert_eq!(select_err.code(), DB_INVALID_QUERY);
+}
+
+#[tokio::test]
+async fn migrate_rejects_duplicate_versions_before_executing() {
+    let db = lazy_db();
+    let duplicate = [
+        Migration::new(1, "first", "SELECT 1"),
+        Migration::new(1, "second", "SELECT 2"),
+    ];
+    let err = db.migrate(&duplicate).await.unwrap_err();
+    assert_eq!(err.code(), DB_MIGRATION_FAILED);
+}

@@ -1,0 +1,301 @@
+use std::env;
+
+use chrono::{DateTime, Utc};
+use serde::{Deserialize, Serialize};
+
+use ian_framework_rs::db;
+use ian_framework_rs::db::{
+    DB_CHECK_VIOLATION, DB_FOREIGN_KEY_VIOLATION, DB_NOT_NULL_VIOLATION, DB_QUERY_FAILED,
+    DB_UNIQUE_VIOLATION, Db, Json, Migration, Model, PgPoolOptions,
+};
+use ian_framework_rs::exception;
+
+const TEST_ERR: &str = "TEST_ROLLBACK";
+
+const MIGRATIONS: &[Migration] = &[Migration::new(
+    1,
+    "create_accounts_and_items",
+    "CREATE TABLE orm_accounts (
+            id BIGSERIAL PRIMARY KEY,
+            email TEXT NOT NULL UNIQUE,
+            name TEXT NOT NULL CHECK (char_length(name) > 0),
+            team_name TEXT,
+            meta JSONB NOT NULL,
+            created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+        );
+        CREATE TABLE orm_items (
+            account_id BIGINT NOT NULL REFERENCES orm_accounts(id) ON DELETE CASCADE,
+            code TEXT NOT NULL,
+            label TEXT NOT NULL,
+            PRIMARY KEY (account_id, code)
+        );",
+)];
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+struct AccountMeta {
+    role: String,
+    tier: i32,
+}
+
+#[derive(Debug, Clone, PartialEq, Model)]
+#[model(table = "orm_accounts")]
+struct Account {
+    #[model(pk, generated)]
+    id: i64,
+    email: String,
+    name: String,
+    #[model(column = "team_name")]
+    team: Option<String>,
+    #[model(json)]
+    meta: AccountMeta,
+    #[model(generated)]
+    created_at: DateTime<Utc>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Model)]
+#[model(table = "orm_items")]
+struct Item {
+    #[model(pk)]
+    account_id: i64,
+    #[model(pk)]
+    code: String,
+    label: String,
+}
+
+async fn connect_test_db() -> Option<Db> {
+    let url = env::var("IAN_FRAMEWORK_TEST_DB_URL").ok()?;
+    let db = Db::connect(&url, PgPoolOptions::new().max_connections(4))
+        .await
+        .unwrap();
+    db.ping().await.unwrap();
+    db::sql!("DROP TABLE IF EXISTS orm_items, orm_accounts, schema_migrations")
+        .execute(&db)
+        .await
+        .unwrap();
+    db.migrate(MIGRATIONS).await.unwrap();
+    db.migrate(MIGRATIONS).await.unwrap();
+    Some(db)
+}
+
+#[tokio::test]
+async fn postgres_crud_transactions_and_error_codes() {
+    let Some(db) = connect_test_db().await else {
+        return;
+    };
+
+    let alice = verify_insert_and_select(&db).await;
+    verify_update_delete_constraints_and_tx(&db, &alice).await;
+
+    db.close().await;
+}
+
+async fn verify_insert_and_select(db: &Db) -> Account {
+    let alice_in = Account {
+        id: 0,
+        email: "alice@example.com".to_owned(),
+        name: "Alice".to_owned(),
+        team: Some("core".to_owned()),
+        meta: AccountMeta {
+            role: "admin".to_owned(),
+            tier: 2,
+        },
+        created_at: Utc::now(),
+    };
+    let alice = db::insert!(db, &alice_in).await.unwrap();
+    assert!(alice.id > 0);
+    assert_eq!(alice.email, "alice@example.com");
+    assert_eq!(alice.team.as_deref(), Some("core"));
+    assert_eq!(alice.meta, alice_in.meta);
+
+    let duplicate = db::insert!(db, &alice_in).await.unwrap_err();
+    assert_eq!(duplicate.code(), DB_UNIQUE_VIOLATION);
+
+    let bob_in = Account {
+        id: 0,
+        email: "bob@example.com".to_owned(),
+        name: "Bob".to_owned(),
+        team: None,
+        meta: AccountMeta {
+            role: "member".to_owned(),
+            tier: 1,
+        },
+        created_at: Utc::now(),
+    };
+    let carol_in = Account {
+        id: 0,
+        email: "carol@example.com".to_owned(),
+        name: "Carol".to_owned(),
+        team: Some("core".to_owned()),
+        meta: AccountMeta {
+            role: "member".to_owned(),
+            tier: 3,
+        },
+        created_at: Utc::now(),
+    };
+    let batch = db::insert_batch!(db, &[bob_in, carol_in]).await.unwrap();
+    assert_eq!(batch.len(), 2);
+
+    let found_one = db::select_one!(db, Account::id.eq(alice.id))
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(found_one, alice);
+
+    let found_multi = db::select_one!(
+        db,
+        &[
+            Account::email.eq("alice@example.com"),
+            Account::team.eq("core")
+        ]
+    )
+    .await
+    .unwrap()
+    .unwrap();
+    assert_eq!(found_multi.id, alice.id);
+
+    let missing = db::select_one!(db, Account::id.eq(999_999)).await.unwrap();
+    assert!(missing.is_none());
+
+    let core_team = db::select_all!(db, Account::team.eq("core")).await.unwrap();
+    assert_eq!(core_team.len(), 2);
+
+    let filtered = db::select_all!(
+        db,
+        &[
+            Account::team.eq("core"),
+            Account::email.ilike("%@example.com")
+        ]
+    )
+    .await
+    .unwrap();
+    assert_eq!(filtered.len(), 2);
+
+    let null_team = db::select_all!(db, Account::team.is_null()).await.unwrap();
+    assert_eq!(null_team.len(), 1);
+
+    alice
+}
+
+async fn verify_update_delete_constraints_and_tx(db: &Db, alice: &Account) {
+    let updated = db::update!(
+        db,
+        Account::id.eq(alice.id),
+        &[
+            Account::name.set("Alice Updated"),
+            Account::team.set_null(),
+            Account::meta.set(Json(&AccountMeta {
+                role: "owner".to_owned(),
+                tier: 5,
+            })),
+        ]
+    )
+    .await
+    .unwrap();
+    assert_eq!(updated, 1);
+
+    let reloaded = db::select_one!(db, Account::id.eq(alice.id))
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(reloaded.name, "Alice Updated");
+    assert!(reloaded.team.is_none());
+    assert_eq!(reloaded.meta.role, "owner");
+
+    let check_err = db::update!(db, Account::id.eq(alice.id), Account::name.set(""))
+        .await
+        .unwrap_err();
+    assert_eq!(check_err.code(), DB_CHECK_VIOLATION);
+
+    let not_null_err = db::sql!(
+        "UPDATE orm_accounts SET name = NULL WHERE id = $1",
+        alice.id
+    )
+    .execute(db)
+    .await
+    .unwrap_err();
+    assert_eq!(not_null_err.code(), DB_NOT_NULL_VIOLATION);
+
+    let bad_item = Item {
+        account_id: 999_999,
+        code: "bad".to_owned(),
+        label: "Bad".to_owned(),
+    };
+    let fk_err = db::insert!(db, &bad_item).await.unwrap_err();
+    assert_eq!(fk_err.code(), DB_FOREIGN_KEY_VIOLATION);
+
+    let item = Item {
+        account_id: alice.id,
+        code: "p1".to_owned(),
+        label: "Plan 1".to_owned(),
+    };
+    let inserted_item = db::insert!(db, &item).await.unwrap();
+    assert_eq!(inserted_item, item);
+
+    let loaded_item = db::select_one!(db, &[Item::account_id.eq(alice.id), Item::code.eq("p1")])
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(loaded_item, item);
+
+    let tx_err = db
+        .transaction(async |tx| {
+            let affected = db::update!(
+                &mut *tx,
+                Account::id.eq(alice.id),
+                Account::name.set("Rolled")
+            )
+            .await?;
+            assert_eq!(affected, 1);
+            Err::<(), _>(exception!(code = TEST_ERR, "force rollback"))
+        })
+        .await
+        .unwrap_err();
+    assert_eq!(tx_err.code(), TEST_ERR);
+
+    let after_rollback = db::select_one!(db, Account::id.eq(alice.id))
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(after_rollback.name, "Alice Updated");
+
+    verify_aborted_tx_commit_fails(db, alice).await;
+
+    let count: i64 = db::sql!(
+        "SELECT COUNT(*) FROM orm_items WHERE account_id = $1",
+        alice.id
+    )
+    .fetch_scalar(db)
+    .await
+    .unwrap();
+    assert_eq!(count, 1);
+
+    let deleted_items = db::delete!(db, &[Item::account_id.eq(alice.id), Item::code.eq("p1")])
+        .await
+        .unwrap();
+    assert_eq!(deleted_items, 1);
+
+    let deleted_accounts = db::delete!(db, Account::id.eq(alice.id)).await.unwrap();
+    assert_eq!(deleted_accounts, 1);
+}
+
+async fn verify_aborted_tx_commit_fails(db: &Db, alice: &Account) {
+    let mut tx = db.begin().await.unwrap();
+    db::update!(
+        &mut tx,
+        Account::id.eq(alice.id),
+        Account::name.set("Lost Write")
+    )
+    .await
+    .unwrap();
+    let dup = db::insert!(&mut tx, alice).await.unwrap_err();
+    assert_eq!(dup.code(), DB_UNIQUE_VIOLATION);
+
+    let commit_err = tx.commit().await.unwrap_err();
+    assert_eq!(commit_err.code(), DB_QUERY_FAILED);
+
+    let still = db::select_one!(db, Account::id.eq(alice.id))
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(still.name, "Alice Updated");
+}

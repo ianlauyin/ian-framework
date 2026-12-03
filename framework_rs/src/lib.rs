@@ -9,6 +9,9 @@ pub mod validation;
 #[cfg(feature = "auth")]
 pub mod auth;
 
+#[cfg(feature = "db")]
+pub mod db;
+
 #[cfg(feature = "redis")]
 pub mod redis;
 
