@@ -93,7 +93,6 @@ const PROJECT: Rules = Rules {
         rs::no_panic::RS_RULE,
         rs::no_framework_alias::RS_RULE,
         rs::ops_import::RS_RULE,
-        rs::model_import::RS_RULE,
         rs::json_camel_case::RS_RULE,
     ],
     folder: &[
