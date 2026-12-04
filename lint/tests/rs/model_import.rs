@@ -11,6 +11,7 @@ const SOURCE: &str = "\
 use crate::model::account::Account;
 use crate::model;
 use crate::{service, model as m};
+use {crate::model::client::Client, std::fmt::Debug};
 
 fn run() {
     let _ = crate::model::client::list();
@@ -28,7 +29,7 @@ fn a_model_path_in_a_router_file_fails() {
     ] {
         let found = with_source(Path::new(path), SOURCE, &srcs(), check);
         let lines: Vec<_> = found.iter().map(|item| item.line).collect();
-        assert_eq!(lines, [1, 2, 3, 6, 7]);
+        assert_eq!(lines, [1, 2, 3, 4, 7, 8]);
         assert_eq!(found[0].rule, "model-import");
         assert_eq!(
             found[0].problem,

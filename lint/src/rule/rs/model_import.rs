@@ -51,10 +51,12 @@ impl Visit<'_> for Pass<'_, '_> {
     }
 
     fn visit_use_tree(&mut self, tree: &UseTree) {
-        if let UseTree::Path(path) = tree
-            && path.ident == "crate"
-        {
-            report_use(&path.ident, &path.tree, self.report);
+        match tree {
+            UseTree::Path(path) if path.ident == "crate" => {
+                report_use(&path.ident, &path.tree, self.report);
+            }
+            UseTree::Group(_) => visit::visit_use_tree(self, tree),
+            _ => {}
         }
     }
 
