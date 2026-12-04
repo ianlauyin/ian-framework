@@ -1,5 +1,5 @@
 // The ajax file has no handler file `{path}`.
-// Give the ajax file the same path as the handler file.
+// Give the ajax file the path of the handler file, or put it in a folder with the path of the handler file.
 // Why a lint rule: The ajax tree matches the router tree, so the path of a call gives its handler.
 
 use std::path::{Path, PathBuf};
@@ -41,9 +41,11 @@ pub fn check(path: &Path, files: &FileSet, srcs: &[PathBuf]) -> Vec<Diagnostic> 
             continue;
         }
         let handler = relative.with_extension("rs");
-        if routers.iter().any(|router| {
-            files.has_file(&router.join(&handler))
-                && !files.has_dir(&router.join(relative.with_extension("")))
+        if relative.ancestors().any(|place| {
+            routers.iter().any(|router| {
+                files.has_file(&router.join(place.with_extension("rs")))
+                    && !files.has_dir(&router.join(place.with_extension("")))
+            })
         }) {
             continue;
         }
@@ -56,7 +58,7 @@ pub fn check(path: &Path, files: &FileSet, srcs: &[PathBuf]) -> Vec<Diagnostic> 
                 "The ajax file has no handler file `{}`.",
                 first.join(&handler).display()
             ),
-            "Give the ajax file the same path as the handler file.",
+            "Give the ajax file the path of the handler file, or put it in a folder with the path of the handler file.",
         ));
     }
     diagnostics

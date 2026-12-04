@@ -45,22 +45,14 @@ fn a_folder_outside_the_api_router_passes() {
 }
 
 #[test]
-fn a_file_directly_in_the_api_router_fails() {
+fn a_feature_file_directly_in_the_api_router_passes() {
     let files = FileSet::from_paths([
         PathBuf::from("api/src/router/api.rs"),
         PathBuf::from("api/src/router/api/account.rs"),
-        PathBuf::from("api/src/router/api/login.rs"),
+        PathBuf::from("api/src/router/api/client.rs"),
         PathBuf::from("api/src/router/api/account/logout.rs"),
     ]);
-    let found = check(Path::new("api/src/router/api"), &files, &srcs());
-    assert_eq!(found.len(), 1);
-    assert_eq!(found[0].path, PathBuf::from("api/src/router/api/login.rs"));
-    assert_eq!(found[0].rule, "router-folder");
-    assert_eq!(
-        found[0].problem,
-        "The file `login.rs` is directly in `router/api`."
-    );
-    assert_eq!(found[0].fix, "Move the file to the folder of its feature.");
+    assert!(check(Path::new("api/src/router/api"), &files, &srcs()).is_empty());
 }
 
 #[test]
@@ -76,6 +68,7 @@ fn an_access_tier_folder_fails() {
         let found = check(Path::new(path), &files, &srcs());
         assert_eq!(found.len(), 1);
         assert_eq!(found[0].path, PathBuf::from(path));
+        assert_eq!(found[0].rule, "router-folder");
         assert_eq!(
             found[0].problem,
             format!("The folder `{name}` is an access tier.")
