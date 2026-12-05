@@ -30,8 +30,8 @@ pub use raw::RawQuery;
 pub use tx::Tx;
 
 pub use crate::{
-    delete, insert, insert_batch, insert_or_ignore, select_all, select_one, select_one_for_update,
-    sql, update,
+    delete, insert, insert_batch, insert_or_ignore, select_all, select_all_for_update, select_one,
+    select_one_for_update, sql, update,
 };
 
 #[doc(hidden)]
@@ -44,7 +44,8 @@ pub mod __private {
 
     pub use super::ops::{
         delete, delete_returning, insert, insert_batch, insert_batch_returning, insert_or_ignore,
-        select_all, select_one, select_one_for_update, update, update_returning,
+        select_all, select_all_for_update, select_one, select_one_for_update, update,
+        update_returning,
     };
     pub use super::raw::raw;
     pub use super::returning::Whole;

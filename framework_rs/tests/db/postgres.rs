@@ -297,6 +297,21 @@ async fn verify_returns_of_select_update_delete(db: &Db, erin_id: i64, erin_in: 
         .unwrap();
     assert_eq!(locked, Some((3,)));
 
+    let locked_names = db
+        .transaction(async |tx| {
+            db::select_all_for_update!(
+                &mut *tx,
+                Account::team.eq("returns"),
+                order_by = &[Account::name.asc()],
+                limit = 2,
+                returns = [Account::name],
+            )
+            .await
+        })
+        .await
+        .unwrap();
+    assert_eq!(locked_names, names);
+
     let updated = db::update!(
         db,
         Account::team.eq("returns"),
