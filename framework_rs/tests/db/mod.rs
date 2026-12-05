@@ -93,6 +93,17 @@ async fn update_and_delete_reject_empty_conditions_or_assignments() {
 
     let err = db::update!(&db, User::id.eq(1), []).await.unwrap_err();
     assert_eq!(err.code(), DB_INVALID_QUERY);
+
+    let empty_conds: Vec<Condition<'_, User>> = Vec::new();
+    let err = db::delete!(&db, empty_conds, returns = [User::id])
+        .await
+        .unwrap_err();
+    assert_eq!(err.code(), DB_INVALID_QUERY);
+
+    let err = db::update!(&db, User::id.eq(1), [], returns = [User::id])
+        .await
+        .unwrap_err();
+    assert_eq!(err.code(), DB_INVALID_QUERY);
 }
 
 #[derive(Debug, Deserialize)]
@@ -180,6 +191,58 @@ async fn query_futures_are_send() {
         let _ = db::insert_batch!(&db, &profiles).await;
         let _ = db::update!(&db, User::id.eq(1), User::name.set("x")).await;
         let _ = db::delete!(&db, User::id.eq(1)).await;
+        let _: Option<(i64, Option<String>)> =
+            db::select_one!(&db, User::id.eq(1), returns = [User::id, User::team])
+                .await
+                .unwrap_or_default();
+        if let Ok(mut tx) = db.begin().await {
+            let _: Option<(String,)> =
+                db::select_one_for_update!(&mut tx, &[User::id.eq(1)], returns = [User::name])
+                    .await
+                    .unwrap_or_default();
+        }
+        let _: Vec<(i64, Json<Meta>)> = db::select_all!(
+            &db,
+            &[],
+            order_by = &[User::id.desc()],
+            limit = 10,
+            returns = [User::id, User::meta],
+        )
+        .await
+        .unwrap_or_default();
+        let _: Option<(i64,)> = db::insert!(&db, &profile, returns = [UserProfile::account_id])
+            .await
+            .ok();
+        let _: Option<(String,)> =
+            db::insert_or_ignore!(&db, &profile, returns = [UserProfile::code])
+                .await
+                .unwrap_or_default();
+        let _: Vec<(i64, String)> = db::insert_batch!(
+            &db,
+            &profiles,
+            returns = [UserProfile::account_id, UserProfile::code],
+        )
+        .await
+        .unwrap_or_default();
+        let _: Vec<(String,)> = db::update!(
+            &db,
+            User::id.eq(1),
+            User::name.set("x"),
+            returns = [User::name]
+        )
+        .await
+        .unwrap_or_default();
+        let _: Vec<(i64,)> = db::update!(
+            &db,
+            &[User::id.eq(1)],
+            &[User::name.set("x")],
+            returns = [User::id],
+        )
+        .await
+        .unwrap_or_default();
+        let _: Vec<(String,)> = db::delete!(&db, User::id.eq(1), returns = [User::email])
+            .await
+            .unwrap_or_default();
         let _ = db::sql!("SELECT $1", 1_i32).execute(&db).await;
         let _ = db::sql!("SELECT $1", 1_i32)
             .fetch_scalar::<_, i32>(&db)

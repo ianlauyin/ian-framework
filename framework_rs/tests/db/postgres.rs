@@ -88,6 +88,7 @@ async fn postgres_crud_transactions_and_error_codes() {
     let alice = verify_insert_and_select(&db).await;
     verify_insert_or_ignore(&db, &alice).await;
     verify_update_delete_constraints_and_tx(&db, &alice).await;
+    verify_returns(&db).await;
 
     db.close().await;
 }
@@ -203,6 +204,129 @@ async fn verify_insert_and_select(db: &Db) -> Account {
     assert_eq!(null_team.len(), 1);
 
     alice
+}
+
+async fn verify_returns(db: &Db) {
+    let erin_in = Account {
+        id: 0,
+        email: "erin@example.com".to_owned(),
+        name: "Erin".to_owned(),
+        team: Some("returns".to_owned()),
+        points: 3,
+        meta: AccountMeta {
+            role: "member".to_owned(),
+            tier: 1,
+        },
+        created_at: Utc::now(),
+    };
+    let (erin_id, erin_email) = db::insert!(db, &erin_in, returns = [Account::id, Account::email])
+        .await
+        .unwrap();
+    assert!(erin_id > 0);
+    assert_eq!(erin_email, "erin@example.com");
+
+    let ignored = db::insert_or_ignore!(db, &erin_in, returns = [Account::id])
+        .await
+        .unwrap();
+    assert!(ignored.is_none());
+
+    let frank_in = Account {
+        email: "frank@example.com".to_owned(),
+        name: "Frank".to_owned(),
+        ..erin_in.clone()
+    };
+    let frank = db::insert_or_ignore!(db, &frank_in, returns = [Account::name])
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(frank.0, "Frank");
+
+    let grace_in = Account {
+        email: "grace@example.com".to_owned(),
+        name: "Grace".to_owned(),
+        ..erin_in.clone()
+    };
+    let batch = db::insert_batch!(db, &[grace_in], returns = [Account::id, Account::name])
+        .await
+        .unwrap();
+    assert_eq!(batch.len(), 1);
+    assert_eq!(batch[0].1, "Grace");
+    let empty: &[Account] = &[];
+    let none = db::insert_batch!(db, empty, returns = [Account::id])
+        .await
+        .unwrap();
+    assert!(none.is_empty());
+
+    verify_returns_of_select_update_delete(db, erin_id, &erin_in).await;
+}
+
+async fn verify_returns_of_select_update_delete(db: &Db, erin_id: i64, erin_in: &Account) {
+    let one = db::select_one!(
+        db,
+        Account::id.eq(erin_id),
+        returns = [Account::name, Account::team, Account::meta],
+    )
+    .await
+    .unwrap()
+    .unwrap();
+    assert_eq!(one.0, "Erin");
+    assert_eq!(one.1.as_deref(), Some("returns"));
+    assert_eq!(one.2.0, erin_in.meta);
+
+    let names = db::select_all!(
+        db,
+        Account::team.eq("returns"),
+        order_by = &[Account::name.asc()],
+        limit = 2,
+        returns = [Account::name],
+    )
+    .await
+    .unwrap();
+    assert_eq!(names, [("Erin".to_owned(),), ("Frank".to_owned(),)]);
+
+    let locked = db
+        .transaction(async |tx| {
+            db::select_one_for_update!(
+                &mut *tx,
+                Account::id.eq(erin_id),
+                returns = [Account::points]
+            )
+            .await
+        })
+        .await
+        .unwrap();
+    assert_eq!(locked, Some((3,)));
+
+    let updated = db::update!(
+        db,
+        Account::team.eq("returns"),
+        Account::points.add(2_i64),
+        returns = [Account::id, Account::points],
+    )
+    .await
+    .unwrap();
+    assert_eq!(updated.len(), 3);
+    assert!(updated.iter().all(|row| row.1 == 5));
+
+    let updated_name = db::update!(
+        db,
+        Account::id.eq(erin_id),
+        Account::name.set("Erin Updated"),
+        returns = [Account::name],
+    )
+    .await
+    .unwrap();
+    assert_eq!(updated_name, [("Erin Updated".to_owned(),)]);
+
+    let deleted = db::delete!(db, Account::id.eq(erin_id), returns = [Account::email])
+        .await
+        .unwrap();
+    assert_eq!(deleted, [("erin@example.com".to_owned(),)]);
+
+    let deleted_rest = db::delete!(db, Account::team.eq("returns"), returns = [Account::id])
+        .await
+        .unwrap();
+    assert_eq!(deleted_rest.len(), 2);
 }
 
 async fn verify_insert_or_ignore(db: &Db, alice: &Account) {

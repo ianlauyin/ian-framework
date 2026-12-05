@@ -8,6 +8,7 @@ mod model;
 mod ops;
 mod pool;
 mod raw;
+mod returning;
 mod tx;
 
 pub use ian_framework_rs_macros::Model;
@@ -42,8 +43,9 @@ pub mod __private {
     pub type Separated<'qb> = super::builder::Separated<'qb>;
 
     pub use super::ops::{
-        delete, insert, insert_batch, insert_or_ignore, select_all, select_one,
-        select_one_for_update, update,
+        delete, delete_returning, insert, insert_batch, insert_batch_returning, insert_or_ignore,
+        select_all, select_one, select_one_for_update, update, update_returning,
     };
     pub use super::raw::raw;
+    pub use super::returning::Whole;
 }
