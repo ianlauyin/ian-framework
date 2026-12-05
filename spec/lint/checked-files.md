@@ -1,0 +1,6 @@
+# Checked files
+
+- The linter checks the files in `src` and in `tests` of each package. It does not check the other files in a package.
+- The walk skips each `node_modules` folder, also when no ignore file names it.
+- A file that the linter cannot read is a failure. A TypeScript or Rust file that does not parse is a failure, and the rules do not check that file.
+- A folder rule starts only at a folder in `src`. A folder rule for the two sides runs with each side argument and gets the src folders of the frontend and of Rust.

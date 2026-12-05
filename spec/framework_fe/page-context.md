@@ -1,0 +1,11 @@
+# Page context
+
+`PageContext` is a base class that holds a store and gives its instance to its children through a context. `registerPage` gives `action` and `data` to the children.
+
+- `PageContext` does not extend `Module`.
+- Only a class that extends `PageContext` can write to the store. `state` is public, so a child can read the store.
+- Each page instance has its own context, so no page shares a context with a different page.
+- `provide` gets the children as a function, because a child that is made before the call is outside the context. `provide` is an arrow function, so a caller can use it without the instance.
+- `action` gives only the public methods of the extended class. It throws when the reader is not in the children of that page. `registerPage` reads `action` each time the caller reads it, because `action` reads the context of the caller.
+- `data` gives only the public members that are not methods, so a child reads a getter through `data` and calls a method through `action`. The type splits a getter from a method by the type of the value, because TypeScript cannot see a getter in a type. `data` does not read the context, so a reader outside the page can read it.
+- `modules` is protected, so only the extended class reads the modules, and `action` does not give them. `modules` reads the map each time, so a page that is made before a module is registered gets that module. A page that reads a module that is not registered throws.
