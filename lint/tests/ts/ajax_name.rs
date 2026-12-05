@@ -4,7 +4,7 @@ use crate::source::with_srcs;
 use ian_lint::rule::diagnostic::Diagnostic;
 use ian_lint::rule::ts::ajax_name::check;
 
-const PATH: &str = "web/src/util/ajax/api/account/register_verify.ts";
+const PATH: &str = "web/src/util/ajax/api/account_setting.ts";
 
 fn diagnostics(path: &str, source: &str) -> Vec<Diagnostic> {
     with_srcs(Path::new(path), source, &[PathBuf::from("web/src")], check)
@@ -13,40 +13,41 @@ fn diagnostics(path: &str, source: &str) -> Vec<Diagnostic> {
 const SOURCE: &str = "\
 import {ajax} from \"ian-framework-fe\";
 
-interface Detail {
-    name: string;
+export interface AccountSettingsRequest {
+    username: string;
 }
 
-export interface AccountRegisterVerifyRequest {
-    code: string;
+export interface ImageUploadResponse {
+    url: string;
 }
 
-export interface AccountRegisterVerifyResponse {
-    detail: Detail;
+export function accountSettingUpdateAjax(request: AccountSettingsRequest) {
+    return ajax(\"/account/settings\", \"PUT\", request);
 }
 
-export function accountRegisterVerifyAjax(request: AccountRegisterVerifyRequest) {
-    return ajax(\"/account/register/verify\", \"POST\", request);
-}
+export function accountSettingLogoUploadAjax(file: File) {}
 ";
 
 #[test]
-fn a_call_with_the_name_of_its_path_passes() {
+fn a_service_file_with_the_names_of_its_path_passes() {
     assert!(diagnostics(PATH, SOURCE).is_empty());
-    let source = "export function accountLogoutAjax() {}\n";
-    for path in [
-        "web/src/util/ajax/api/account/logout.ts",
-        "web/src/util/ajax/account/logout.ts",
-    ] {
-        assert!(diagnostics(path, source).is_empty());
-    }
 }
 
 #[test]
-fn a_file_that_is_not_an_ajax_file_passes() {
+fn a_file_with_one_function_that_has_the_name_of_its_path_passes() {
+    let found = diagnostics(
+        "web/src/util/ajax/api/account/logout.ts",
+        "export function accountLogoutAjax() {}\n",
+    );
+    assert!(found.is_empty());
+}
+
+#[test]
+fn a_file_that_is_not_in_the_ajax_tree_passes() {
     let source = "export interface PageRequest {}\n";
     for path in [
-        "web/src/util/ajax/shared-types.ts",
+        "web/src/util/ajax/shared-type.ts",
+        "web/src/util/ajax/view/account_view.ts",
         "web/src/util/format.ts",
     ] {
         assert!(diagnostics(path, source).is_empty());
@@ -55,53 +56,11 @@ fn a_file_that_is_not_an_ajax_file_passes() {
 
 #[test]
 fn a_function_with_a_different_name_fails() {
-    let source = "export function registerVerifyAjax() {}\n";
-    let found = diagnostics(PATH, source);
-    assert_eq!(found.len(), 1);
-    assert_eq!(found[0].rule, "ajax-name");
-    assert_eq!(
-        found[0].problem,
-        "The function `registerVerifyAjax` does not have the name `accountRegisterVerifyAjax`."
-    );
-    assert_eq!(
-        found[0].fix,
-        "Name the function from the path of the file, and end the name with `Ajax`."
-    );
-}
-
-#[test]
-fn an_access_tier_folder_is_a_part_of_the_name() {
-    let found = diagnostics(
-        "web/src/util/ajax/api/public/account/logout.ts",
-        "export function accountLogoutAjax() {}\n",
-    );
-    assert_eq!(found.len(), 1);
-    assert_eq!(
-        found[0].problem,
-        "The function `accountLogoutAjax` does not have the name `publicAccountLogoutAjax`."
-    );
-}
-
-#[test]
-fn a_file_with_no_exported_function_fails() {
-    let found = diagnostics(PATH, "function accountRegisterVerifyAjax() {}\n");
-    assert_eq!(found.len(), 1);
-    assert_eq!(
-        found[0].problem,
-        "The file has no exported function `accountRegisterVerifyAjax`."
-    );
-}
-
-#[test]
-fn a_type_with_a_different_name_or_place_fails() {
     let source = "\
-export interface VerifyRequest {}
-
-const PATH = \"/account/register/verify\";
-
-export function accountRegisterVerifyAjax() {}
-
-export interface AccountRegisterVerifyResponse {}
+export function accountSettingUpdateAjax() {}
+export function settingUpdateAjax() {}
+export function accountSettingsUpdateAjax() {}
+export function accountSettingUpdate() {}
 ";
     let found = diagnostics(PATH, source);
     let problems: Vec<_> = found
@@ -112,22 +71,45 @@ export interface AccountRegisterVerifyResponse {}
         problems,
         [
             (
-                1,
-                "The type `VerifyRequest` does not have the name `AccountRegisterVerifyRequest`."
+                2,
+                "The function `settingUpdateAjax` does not have a name that starts with `accountSetting` and ends with `Ajax`."
             ),
             (
-                1,
-                "The type `VerifyRequest` is not immediately before its function."
+                3,
+                "The function `accountSettingsUpdateAjax` does not have a name that starts with `accountSetting` and ends with `Ajax`."
             ),
             (
-                7,
-                "The type `AccountRegisterVerifyResponse` is not immediately before its function."
+                4,
+                "The function `accountSettingUpdate` does not have a name that starts with `accountSetting` and ends with `Ajax`."
             ),
         ]
     );
-    assert_eq!(found[0].fix, "Name the type from the name of the function.");
+    assert_eq!(found[0].rule, "ajax-name");
     assert_eq!(
-        found[1].fix,
-        "Put the type immediately before the function."
+        found[0].fix,
+        "Name the function from the path of the file and the name of the handler, and end the name with `Ajax`."
+    );
+}
+
+#[test]
+fn an_access_tier_folder_is_a_part_of_the_name() {
+    let found = diagnostics(
+        "web/src/util/ajax/api/public/account.ts",
+        "export function accountLogoutAjax() {}\n",
+    );
+    assert_eq!(found.len(), 1);
+    assert_eq!(
+        found[0].problem,
+        "The function `accountLogoutAjax` does not have a name that starts with `publicAccount` and ends with `Ajax`."
+    );
+}
+
+#[test]
+fn a_file_with_no_exported_function_fails() {
+    let found = diagnostics(PATH, "function accountSettingUpdateAjax() {}\n");
+    assert_eq!(found.len(), 1);
+    assert_eq!(
+        found[0].problem,
+        "The file has no exported function with a name that starts with `accountSetting` and ends with `Ajax`."
     );
 }

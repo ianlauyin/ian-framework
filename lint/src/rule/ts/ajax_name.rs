@@ -1,11 +1,7 @@
-// The file has no exported function `{name}`.
-// The function `{found}` does not have the name `{name}`.
-// Name the function from the path of the file, and end the name with `Ajax`.
-// The type `{found}` does not have the name `{name}`.
-// Name the type from the name of the function.
-// The type `{name}` is not immediately before its function.
-// Put the type immediately before the function.
-// Why a lint rule: The name of a call gives its handler, and the types of a call are next to the call.
+// The file has no exported function with a name that starts with `{name}` and ends with `Ajax`.
+// The function `{found}` does not have a name that starts with `{name}` and ends with `Ajax`.
+// Name the function from the path of the file and the name of the handler, and end the name with `Ajax`.
+// Why a lint rule: The name of a call gives its handler file and its handler.
 
 use oxc_ast::ast::{Declaration, Statement};
 use oxc_span::GetSpan as _;
@@ -18,17 +14,10 @@ use crate::rule::ts::TsRule;
 
 const RULE: &str = "ajax-name";
 
-const SHARED: &str = "shared-types.ts";
-const SUFFIXES: [&str; 2] = ["Request", "Response"];
-const NAME_FIX: &str = "Name the function from the path of the file, and end the name with `Ajax`.";
+const SUFFIX: &str = "Ajax";
+const FIX: &str = "Name the function from the path of the file and the name of the handler, and end the name with `Ajax`.";
 
 pub(crate) const TS_RULE: TsRule = TsRule::source(check);
-
-enum Kind<'a> {
-    Function(&'a str),
-    Type(&'a str),
-    Other,
-}
 
 pub fn check(file: &TsFile) -> Vec<Diagnostic> {
     let Some(program) = file.program else {
@@ -36,93 +25,50 @@ pub fn check(file: &TsFile) -> Vec<Diagnostic> {
     };
     let place = Place::new(file.path, file.srcs);
     let parts = place.parts();
-    let ["util", "ajax", rest @ ..] = &*parts else {
+    let ["util", "ajax", "api", rest @ ..] = &*parts else {
         return Vec::new();
     };
-    if rest.is_empty() || rest == [SHARED] {
+    if rest.is_empty() {
         return Vec::new();
     }
-    let rest = match rest {
-        ["api", tail @ ..] if !tail.is_empty() => tail,
-        _ => rest,
-    };
-    let base = pascal_case(rest);
-    let function = format!("{}Ajax", lower_first(&base));
-    let kinds: Vec<_> = program.body.iter().map(kind).collect();
+    let prefix = lower_first(&pascal_case(rest));
     let mut report = RuleReport::new(file.path, file.source, RULE);
-    if !kinds.iter().any(|kind| matches!(kind, Kind::Function(_))) {
-        report.at_offset(
-            0,
-            format!("The file has no exported function `{function}`."),
-            NAME_FIX,
-        );
-    }
-    for (index, statement) in program.body.iter().enumerate() {
-        let offset = statement.span().start;
-        match kinds[index] {
-            Kind::Function(name) if name != function => report.at_offset(
-                offset,
-                format!("The function `{name}` does not have the name `{function}`."),
-                NAME_FIX,
-            ),
-            Kind::Type(name) => {
-                let expected = SUFFIXES
-                    .iter()
-                    .find(|suffix| name.ends_with(**suffix))
-                    .map(|suffix| format!("{base}{suffix}"));
-                if expected.as_deref() != Some(name) {
-                    report.at_offset(
-                        offset,
-                        format!(
-                            "The type `{name}` does not have the name `{}`.",
-                            expected.unwrap_or_default()
-                        ),
-                        "Name the type from the name of the function.",
-                    );
-                }
-                if !before_function(&kinds[index + 1..]) {
-                    report.at_offset(
-                        offset,
-                        format!("The type `{name}` is not immediately before its function."),
-                        "Put the type immediately before the function.",
-                    );
-                }
-            }
-            _ => {}
+    let mut has_function = false;
+    for statement in &program.body {
+        let Statement::ExportDeclaration(export) = statement else {
+            continue;
+        };
+        let Declaration::FunctionDeclaration(function) = &export.declaration else {
+            continue;
+        };
+        let Some(id) = &function.id else {
+            continue;
+        };
+        has_function = true;
+        let name = id.name.as_str();
+        let handler = name
+            .strip_prefix(prefix.as_str())
+            .and_then(|rest| rest.strip_suffix(SUFFIX));
+        if !handler.is_some_and(|handler| !handler.starts_with(char::is_lowercase)) {
+            report.at_offset(
+                statement.span().start,
+                format!(
+                    "The function `{name}` does not have a name that starts with `{prefix}` and ends with `{SUFFIX}`."
+                ),
+                FIX,
+            );
         }
     }
-    report.finish()
-}
-
-fn before_function(rest: &[Kind<'_>]) -> bool {
-    matches!(
-        rest.iter().find(|kind| !matches!(kind, Kind::Type(_))),
-        Some(Kind::Function(_))
-    )
-}
-
-fn kind<'a>(statement: &'a Statement<'_>) -> Kind<'a> {
-    let name = match statement {
-        Statement::TSTypeAliasDeclaration(item) => item.id.name.as_str(),
-        Statement::TSInterfaceDeclaration(item) => item.id.name.as_str(),
-        Statement::ExportDeclaration(export) => match &export.declaration {
-            Declaration::FunctionDeclaration(function) => {
-                return function
-                    .id
-                    .as_ref()
-                    .map_or(Kind::Other, |id| Kind::Function(id.name.as_str()));
-            }
-            Declaration::TSTypeAliasDeclaration(item) => item.id.name.as_str(),
-            Declaration::TSInterfaceDeclaration(item) => item.id.name.as_str(),
-            _ => return Kind::Other,
-        },
-        _ => return Kind::Other,
-    };
-    if SUFFIXES.iter().any(|suffix| name.ends_with(suffix)) {
-        Kind::Type(name)
-    } else {
-        Kind::Other
+    if !has_function {
+        report.at_offset(
+            0,
+            format!(
+                "The file has no exported function with a name that starts with `{prefix}` and ends with `{SUFFIX}`."
+            ),
+            FIX,
+        );
     }
+    report.finish()
 }
 
 fn pascal_case(parts: &[&str]) -> String {
