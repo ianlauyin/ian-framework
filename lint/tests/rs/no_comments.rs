@@ -44,7 +44,7 @@ fn sample() {
     assert_eq!(found[0].problem, "The file has a comment.");
     assert_eq!(
         found[0].fix,
-        "Put the decision in the catalog. Or add a test that prevents that reason."
+        "Put the decision in `spec/`. Or add a test that prevents that reason."
     );
     assert_eq!(found[1].line, 3);
     assert_eq!(found[1].column, 1);

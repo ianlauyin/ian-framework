@@ -1,7 +1,3 @@
-// The file has a comment.
-// Put the decision in the catalog. Or add a test that prevents that reason.
-// Why a lint rule: A comment hides a decision that belongs in the catalog.
-
 use ra_ap_rustc_lexer::{FrontmatterAllowed, TokenKind, strip_shebang, tokenize};
 
 use crate::file::rs::source::RsFile;
@@ -25,7 +21,7 @@ pub fn check(file: &RsFile) -> Vec<Diagnostic> {
             report.at_offset(
                 offset,
                 "The file has a comment.",
-                "Put the decision in the catalog. Or add a test that prevents that reason.",
+                "Put the decision in `spec/`. Or add a test that prevents that reason.",
             );
         }
         offset += token.len;

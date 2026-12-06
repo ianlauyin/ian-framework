@@ -1,7 +1,3 @@
-// The file has a comment.
-// Put the decision in the catalog. Or add a test that prevents that reason.
-// Why a lint rule: A comment hides a decision that belongs in the catalog.
-
 use crate::file::ts::source::TsFile;
 use crate::rule::diagnostic::Diagnostic;
 use crate::rule::report::RuleReport;
@@ -20,7 +16,7 @@ pub fn check(file: &TsFile) -> Vec<Diagnostic> {
         report.at_offset(
             comment.span.start,
             "The file has a comment.",
-            "Put the decision in the catalog. Or add a test that prevents that reason.",
+            "Put the decision in `spec/`. Or add a test that prevents that reason.",
         );
     }
     report.finish()
