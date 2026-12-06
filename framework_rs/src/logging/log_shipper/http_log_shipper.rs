@@ -92,7 +92,7 @@ impl LogShipper for HttpLogShipper {
                 Err(err) => Err(exception!(
                     code = LOG_SHIP_FAILED,
                     "cannot reach the log server",
-                    source = err,
+                    source = err.without_url(),
                 )),
             }
         })
