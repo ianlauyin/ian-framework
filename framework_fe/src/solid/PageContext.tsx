@@ -50,17 +50,11 @@ export abstract class PageContext<State extends object> {
         return moduleMap();
     }
 
-    protected onEnter(): Promise<void> {
-        return Promise.resolve();
-    }
+    protected onEnter(): void | Promise<void> {}
 
-    protected onTick(): Promise<void> {
-        return Promise.resolve();
-    }
+    protected onTick(): void | Promise<void> {}
 
-    protected onLeave(): Promise<void> {
-        return Promise.resolve();
-    }
+    protected onLeave(): void | Promise<void> {}
 
     protected async withLoading<T>(work: () => Promise<T>): Promise<T> {
         this.setLoadingCount(count => count + 1);
@@ -92,7 +86,7 @@ export abstract class PageContext<State extends object> {
         return <Provider value={this}>{children()}</Provider>;
     };
 
-    private log(hook: string, run: () => Promise<void>): void {
-        Logger.capture(`${this.name}.${hook}`, run).catch(() => undefined);
+    private log(hook: string, run: () => void | Promise<void>): void {
+        Logger.capture(`${this.name}.${hook}`, run);
     }
 }

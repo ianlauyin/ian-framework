@@ -248,8 +248,9 @@ describe(PageContext, () => {
         expect(capture.mock.calls.map(call => call[0])).toStrictEqual(["lifecycle.onEnter", "lifecycle.onTick", "lifecycle.onLeave"]);
     });
 
-    it("calls onTick each minute by default and catches a hook error after the log", async () => {
+    it("calls onTick each minute by default and gives a hook error to the caller of the log", async () => {
         setup();
+        const capture = vi.spyOn(Logger, "capture");
         vi.useFakeTimers();
         const page = new DefaultTickPage();
         const root = document.createElement("div");
@@ -262,8 +263,6 @@ describe(PageContext, () => {
         expect(page.ticks).toBe(1);
 
         vi.useRealTimers();
-        await new Promise(resolve => {
-            setTimeout(resolve, 0);
-        });
+        await expect(capture.mock.results[1]?.value).rejects.toThrow("tick failed");
     });
 });
