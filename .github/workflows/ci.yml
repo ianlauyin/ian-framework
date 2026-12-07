@@ -7,6 +7,26 @@ jobs:
   rust:
     runs-on: ubuntu-latest
     container: debian:13
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: postgres
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+      redis:
+        image: redis:7
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      IAN_FRAMEWORK_TEST_DB_URL: postgres://postgres:postgres@postgres:5432/postgres
+      REDIS_URL: redis://redis:6379
     steps:
       - name: Install base packages
         run: apt-get update && apt-get install -y --no-install-recommends ca-certificates curl git build-essential
@@ -27,7 +47,7 @@ jobs:
         run: cargo clippy --all-targets --all-features -- -D warnings
       - name: framework_rs test
         working-directory: framework_rs
-        run: cargo test
+        run: cargo test --all-features
       - name: lint crate fmt
         working-directory: lint
         run: cargo fmt --check
