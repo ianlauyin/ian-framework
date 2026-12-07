@@ -3,7 +3,6 @@ mod error;
 mod executor;
 mod expr;
 mod macros;
-mod migration;
 mod model;
 mod ops;
 mod pool;
@@ -23,7 +22,6 @@ pub use error::{
 };
 pub use executor::Executor;
 pub use expr::{Assignment, Column, Condition, Order};
-pub use migration::Migration;
 pub use model::Model;
 pub use pool::{Db, parse_url};
 pub use raw::RawQuery;

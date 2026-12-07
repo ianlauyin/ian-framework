@@ -6,8 +6,7 @@ use serde::{Deserialize, Serialize, Serializer};
 
 use ian_framework_rs::db;
 use ian_framework_rs::db::{
-    Condition, DB_INVALID_QUERY, DB_MIGRATION_FAILED, DB_URL_INVALID, Db, Json, Migration, Model,
-    PgPoolOptions, parse_url,
+    Condition, DB_INVALID_QUERY, DB_URL_INVALID, Db, Json, Model, PgPoolOptions, parse_url,
 };
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -148,17 +147,6 @@ async fn json_encoding_errors_return_invalid_query_instead_of_panicking() {
         .await
         .unwrap_err();
     assert_eq!(select_err.code(), DB_INVALID_QUERY);
-}
-
-#[tokio::test]
-async fn migrate_rejects_duplicate_versions_before_executing() {
-    let db = lazy_db();
-    let duplicate = [
-        Migration::new(1, "first", "SELECT 1"),
-        Migration::new(1, "second", "SELECT 2"),
-    ];
-    let err = db.migrate(&duplicate).await.unwrap_err();
-    assert_eq!(err.code(), DB_MIGRATION_FAILED);
 }
 
 fn assert_send<T: Send>(_value: T) {}

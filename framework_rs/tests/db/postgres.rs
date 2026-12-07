@@ -1,37 +1,20 @@
 use std::env;
+use std::path::Path;
 
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
+use sqlx::migrate::Migrator;
 
 use ian_framework_rs::db;
 use ian_framework_rs::db::{
     DB_CHECK_VIOLATION, DB_FOREIGN_KEY_VIOLATION, DB_INVALID_QUERY, DB_NOT_FOUND,
-    DB_NOT_NULL_VIOLATION, DB_QUERY_FAILED, DB_UNIQUE_VIOLATION, Db, Json, Migration, Model,
-    PgPoolOptions,
+    DB_NOT_NULL_VIOLATION, DB_QUERY_FAILED, DB_UNIQUE_VIOLATION, Db, Json, Model, PgPoolOptions,
 };
 use ian_framework_rs::exception;
 
 const TEST_ERR: &str = "TEST_ROLLBACK";
 
-const MIGRATIONS: &[Migration] = &[Migration::new(
-    1,
-    "create_accounts_and_items",
-    "CREATE TABLE orm_accounts (
-            id BIGSERIAL PRIMARY KEY,
-            email TEXT NOT NULL UNIQUE,
-            name TEXT NOT NULL CHECK (char_length(name) > 0),
-            team_name TEXT,
-            points BIGINT NOT NULL DEFAULT 0,
-            meta JSONB NOT NULL,
-            created_at TIMESTAMPTZ NOT NULL DEFAULT now()
-        );
-        CREATE TABLE orm_items (
-            account_id BIGINT NOT NULL REFERENCES orm_accounts(id) ON DELETE CASCADE,
-            code TEXT NOT NULL,
-            label TEXT NOT NULL,
-            PRIMARY KEY (account_id, code)
-        );",
-)];
+const MIGRATIONS: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/db/migrations");
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 struct AccountMeta {
@@ -70,12 +53,13 @@ async fn connect_test_db() -> Option<Db> {
     let db = Db::connect(&url, PgPoolOptions::new().max_connections(4))
         .await
         .unwrap();
-    db::sql!("DROP TABLE IF EXISTS orm_items, orm_accounts, schema_migrations")
+    db::sql!("DROP TABLE IF EXISTS orm_items, orm_accounts, _sqlx_migrations")
         .execute(&db)
         .await
         .unwrap();
-    db.migrate(MIGRATIONS).await.unwrap();
-    db.migrate(MIGRATIONS).await.unwrap();
+    let migrator = Migrator::new(Path::new(MIGRATIONS)).await.unwrap();
+    db.migrate_sqlx(&migrator).await.unwrap();
+    db.migrate_sqlx(&migrator).await.unwrap();
     Some(db)
 }
 

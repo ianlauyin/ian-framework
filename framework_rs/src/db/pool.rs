@@ -2,8 +2,7 @@ use sqlx::PgPool;
 use sqlx::migrate::Migrator;
 use sqlx::postgres::{PgConnectOptions, PgPoolOptions};
 
-use super::error::{DB_CONNECT_FAILED, DB_URL_INVALID, to_exception};
-use super::migration::{Migration, run_migrations, run_sqlx_migrations};
+use super::error::{DB_CONNECT_FAILED, DB_MIGRATION_FAILED, DB_URL_INVALID, to_exception};
 use super::ops::with_db_log;
 use super::tx::Tx;
 use crate::exception;
@@ -77,16 +76,16 @@ impl Db {
         }
     }
 
-    pub async fn migrate(&self, migrations: &[Migration]) -> Result<(), Exception> {
-        with_db_log("DB/migrate", None, run_migrations(&self.pool, migrations)).await
-    }
-
     pub async fn migrate_sqlx(&self, migrator: &Migrator) -> Result<(), Exception> {
-        with_db_log(
-            "DB/migrate",
-            None,
-            run_sqlx_migrations(&self.pool, migrator),
-        )
+        with_db_log("DB/migrate", None, async {
+            migrator.run(&self.pool).await.map_err(|err| {
+                exception!(
+                    code = DB_MIGRATION_FAILED,
+                    "database migration failed",
+                    source = err
+                )
+            })
+        })
         .await
     }
 
