@@ -23,6 +23,8 @@ class C {
     run = () => {};
 }
 export default function () {}
+const initialState = (): State => ({});
+const initialStore = (): Store => ({});
 ";
     assert!(diagnostics(source).is_empty());
 }

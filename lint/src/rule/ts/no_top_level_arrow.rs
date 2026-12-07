@@ -15,6 +15,8 @@ const RULE: &str = "no-top-level-arrow";
 
 const FIX: &str = "Write a `function` declaration.";
 
+const ALLOWED: [&str; 2] = ["initialState", "initialStore"];
+
 pub(crate) const TS_RULE: TsRule = TsRule::file(check);
 
 pub fn check(file: &TsFile) -> Vec<Diagnostic> {
@@ -57,7 +59,11 @@ fn variables(report: &mut RuleReport<'_>, variable: &VariableDeclaration<'_>) {
         ) {
             continue;
         }
-        let name = declarator.id.get_identifier_name().map_or_else(
+        let name = declarator.id.get_identifier_name();
+        if name.is_some_and(|name| ALLOWED.contains(&name.as_str())) {
+            continue;
+        }
+        let name = name.map_or_else(
             || "A top-level declaration".to_owned(),
             |name| format!("`{name}`"),
         );

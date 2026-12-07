@@ -126,7 +126,7 @@ fn an_initial_store_with_a_type_that_is_not_from_types_fails() {
 fn an_initial_store_that_is_a_function_passes() {
     let source = SOURCE.replace(
         "const initialStore: UserSettingStore = {name: null};",
-        "function initialStore(): UserSettingStore { return {name: null}; }",
+        "const initialStore = (): UserSettingStore => ({name: null});",
     );
     assert!(diagnostics("web/src/module/user-setting/index.ts", &source).is_empty());
 }

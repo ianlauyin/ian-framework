@@ -1,7 +1,7 @@
 use oxc_ast::ast::{
-    BindingPattern, Class, Declaration, Expression, Function, ImportDeclarationSpecifier,
-    ModuleExportName, Program, Statement, TSType, TSTypeAnnotation, TSTypeName,
-    VariableDeclaration, VariableDeclarationKind,
+    BindingPattern, Class, Declaration, Expression, ImportDeclarationSpecifier, ModuleExportName,
+    Program, Statement, TSType, TSTypeAnnotation, TSTypeName, VariableDeclaration,
+    VariableDeclarationKind,
 };
 
 pub(crate) enum Constant<'a> {
@@ -36,17 +36,15 @@ pub(crate) fn imports<'a>(program: &'a Program<'_>, specifier: &str) -> Vec<(&'a
 
 pub(crate) fn constant<'a>(program: &'a Program<'_>, name: &str) -> Constant<'a> {
     for statement in &program.body {
-        let found = match statement {
-            Statement::VariableDeclaration(variable) => constant_in(variable, name),
-            Statement::FunctionDeclaration(function) => function_in(function, name),
+        let variable = match statement {
+            Statement::VariableDeclaration(variable) => variable,
             Statement::ExportDeclaration(export) => match &export.declaration {
-                Declaration::VariableDeclaration(variable) => constant_in(variable, name),
-                Declaration::FunctionDeclaration(function) => function_in(function, name),
-                _ => None,
+                Declaration::VariableDeclaration(variable) => variable,
+                _ => continue,
             },
-            _ => None,
+            _ => continue,
         };
-        if let Some(found) = found {
+        if let Some(found) = constant_in(variable, name) {
             return found;
         }
     }
@@ -71,24 +69,17 @@ fn constant_in<'a>(variable: &'a VariableDeclaration<'_>, name: &str) -> Option<
     let declarator = variable.declarations.iter().find(|declarator| {
         matches!(&declarator.id, BindingPattern::BindingIdentifier(id) if id.name.as_str() == name)
     })?;
-    Some(typed(
-        declarator.span.start,
-        declarator.type_annotation.as_deref(),
-    ))
-}
-
-fn function_in<'a>(function: &'a Function<'_>, name: &str) -> Option<Constant<'a>> {
-    if function.id.as_ref()?.name.as_str() != name {
-        return None;
-    }
-    Some(typed(function.span.start, function.return_type.as_deref()))
-}
-
-fn typed<'a>(offset: u32, annotation: Option<&'a TSTypeAnnotation<'_>>) -> Constant<'a> {
-    match annotation.and_then(type_name) {
-        Some(name) => Constant::Typed(offset, name),
-        None => Constant::Untyped(offset),
-    }
+    let annotation = match &declarator.init {
+        Some(Expression::ArrowFunctionExpression(arrow)) => arrow.return_type.as_ref(),
+        _ => declarator.type_annotation.as_ref(),
+    };
+    let offset = declarator.span.start;
+    Some(
+        match annotation.and_then(|annotation| type_name(annotation)) {
+            Some(name) => Constant::Typed(offset, name),
+            None => Constant::Untyped(offset),
+        },
+    )
 }
 
 fn type_name<'a>(annotation: &'a TSTypeAnnotation<'_>) -> Option<&'a str> {
