@@ -5,21 +5,20 @@ function Boom(): never {
     throw new Error("boom");
 }
 
-async function sentEvents(): Promise<{action: string; errorMessage: string | null}[]> {
-    const body = sendBeacon.mock.calls.at(-1)?.[1] as Blob;
-    const text = await body.text();
-    return JSON.parse(text).events as {action: string; errorMessage: string | null}[];
+function sentEvents(): {action: string; errorMessage: string | null}[] {
+    const body = fetchLog.mock.calls.at(-1)?.[1].body as string;
+    return JSON.parse(body).events as {action: string; errorMessage: string | null}[];
 }
 
-let sendBeacon: ReturnType<typeof vi.fn>;
+let fetchLog: ReturnType<typeof vi.fn>;
 let dispose: (() => void) | undefined;
 
 function setup(): void {
     vi.resetModules();
     vi.useFakeTimers();
     vi.setSystemTime(new Date("2026-10-25T12:00:00Z"));
-    sendBeacon = vi.fn().mockReturnValue(true);
-    vi.stubGlobal("navigator", {sendBeacon});
+    fetchLog = vi.fn().mockResolvedValue({status: 204});
+    vi.stubGlobal("fetch", fetchLog);
     onTestFinished(() => {
         dispose?.();
         dispose = undefined;
@@ -52,7 +51,7 @@ describe("ErrorBoundary", () => {
         expect(typeof props?.reset).toBe("function");
 
         await vi.advanceTimersByTimeAsync(60_000);
-        const events = await sentEvents();
+        const events = sentEvents();
         const logged = events.find(event => event.action === "ERROR-BOUNDARY/caughtError");
         expect(logged?.errorMessage).toContain("boom");
     });

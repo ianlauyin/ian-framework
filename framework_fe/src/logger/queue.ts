@@ -7,6 +7,7 @@ const BATCH_OVERHEAD_BYTES: number = '{"events":[]}'.length;
 
 export class Queue {
     private events: ClientLogEvent[] = [];
+    private isSending = false;
 
     push(event: ClientLogEvent): void {
         this.events.push(event);
@@ -31,6 +32,29 @@ export class Queue {
         }
     }
 
+    async sendWithRetry(): Promise<void> {
+        if (this.isSending) {
+            return;
+        }
+        this.isSending = true;
+        try {
+            while (this.events.length > 0) {
+                const count = this.batchSize();
+                if (count === 0) {
+                    this.events.shift();
+                    continue;
+                }
+                const events = this.events.splice(0, count);
+                if (!(await post(JSON.stringify({events})))) {
+                    this.events = [...events, ...this.events].slice(-MAX_BUFFERED_EVENTS);
+                    return;
+                }
+            }
+        } finally {
+            this.isSending = false;
+        }
+    }
+
     private batchSize(): number {
         const encoder = new TextEncoder();
         let bytes = BATCH_OVERHEAD_BYTES;
@@ -43,5 +67,20 @@ export class Queue {
             count += 1;
         }
         return count;
+    }
+}
+
+async function post(body: string): Promise<boolean> {
+    try {
+        const response = await fetch(LOG_URL, {
+            method: "POST",
+            headers: {"Content-Type": "application/json"},
+            body,
+            credentials: "same-origin",
+            keepalive: true,
+        });
+        return response.status !== 429 && response.status < 500;
+    } catch {
+        return false;
     }
 }

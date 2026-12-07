@@ -32,7 +32,7 @@ export const Logger = {
         });
         window.addEventListener("pagehide", () => queue.send());
         watchWindowError((action, error) => Logger.error(action, error));
-        setInterval(() => queue.send(), sendInterval);
+        setInterval(() => queue.sendWithRetry(), sendInterval);
     },
 
     trackNavigation(): void {

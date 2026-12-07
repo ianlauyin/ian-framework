@@ -8,6 +8,7 @@ interface FakeDocument {
 
 let fakeDocument: FakeDocument;
 let sendBeacon: ReturnType<typeof vi.fn>;
+let fetchLog: ReturnType<typeof vi.fn>;
 
 function hidePage(): void {
     fakeDocument.visibilityState = "hidden";
@@ -18,6 +19,10 @@ function hidePage(): void {
 
 function sentEvents(call: number): any {
     return JSON.parse(sendBeacon.mock.calls[call][1].parts[0]).events;
+}
+
+function fetchedEvents(call: number): any {
+    return JSON.parse(fetchLog.mock.calls[call][1].body).events;
 }
 
 async function loadLogger(): Promise<typeof import("../../src").Logger> {
@@ -42,7 +47,9 @@ function setup(): void {
     vi.stubGlobal("document", fakeDocument);
     vi.stubGlobal("window", {addEventListener: (): void => undefined});
     vi.stubGlobal("location", {pathname: "/home", href: "https://app.example/home?a=1"});
+    fetchLog = vi.fn().mockResolvedValue({status: 204});
     vi.stubGlobal("navigator", {sendBeacon});
+    vi.stubGlobal("fetch", fetchLog);
     vi.stubGlobal(
         "Blob",
         class {
@@ -68,13 +75,13 @@ describe("Logger", () => {
         Logger.info("started");
         Logger.error("boom", new Error("it broke"), {code: 42});
         await vi.advanceTimersByTimeAsync(59_999);
-        expect(sendBeacon).not.toHaveBeenCalled();
+        expect(fetchLog).not.toHaveBeenCalled();
 
         await vi.advanceTimersByTimeAsync(1);
-        expect(sendBeacon).toHaveBeenCalledTimes(1);
-        expect(sendBeacon.mock.calls[0][0]).toBe("/log");
-        expect(sendBeacon.mock.calls[0][1].options).toStrictEqual({type: "application/json"});
-        expect(sentEvents(0)).toStrictEqual([
+        expect(fetchLog).toHaveBeenCalledTimes(1);
+        expect(fetchLog.mock.calls[0][0]).toBe("/log");
+        expect(fetchLog.mock.calls[0][1]).toMatchObject({method: "POST", headers: {"Content-Type": "application/json"}, credentials: "same-origin", keepalive: true});
+        expect(fetchedEvents(0)).toStrictEqual([
             {
                 ts: "2026-10-25T12:00:00.000Z",
                 action: "started",
@@ -96,12 +103,12 @@ describe("Logger", () => {
         ]);
 
         await vi.advanceTimersByTimeAsync(60_000);
-        expect(sendBeacon).toHaveBeenCalledTimes(1);
+        expect(fetchLog).toHaveBeenCalledTimes(1);
 
         Logger.info("later");
         await vi.advanceTimersByTimeAsync(60_000);
-        expect(sendBeacon).toHaveBeenCalledTimes(2);
-        expect(sentEvents(1)).toHaveLength(1);
+        expect(fetchLog).toHaveBeenCalledTimes(2);
+        expect(fetchedEvents(1)).toHaveLength(1);
     });
 
     it("sends on the interval that the options give", async () => {
@@ -110,9 +117,9 @@ describe("Logger", () => {
         Logger.init({maskPatterns: [], sendInterval: 5000});
         Logger.info("started");
         await vi.advanceTimersByTimeAsync(4999);
-        expect(sendBeacon).not.toHaveBeenCalled();
+        expect(fetchLog).not.toHaveBeenCalled();
         await vi.advanceTimersByTimeAsync(1);
-        expect(sendBeacon).toHaveBeenCalledTimes(1);
+        expect(fetchLog).toHaveBeenCalledTimes(1);
     });
 
     it("throws and does not start when the interval is less than 1 second", async () => {
@@ -134,6 +141,7 @@ describe("Logger", () => {
 
         await vi.advanceTimersByTimeAsync(60_000);
         expect(sendBeacon).toHaveBeenCalledTimes(1);
+        expect(fetchLog).not.toHaveBeenCalled();
     });
 
     it("masks the value of a matching extra key and each match in a string value", async () => {
@@ -177,17 +185,51 @@ describe("Logger", () => {
         expect(sentEvents(0)[0].extra).toStrictEqual({step: 1});
     });
 
-    it("sends the events again after a refused beacon, before the newer events", async () => {
+    it("sends the events again after a failed send, before the newer events", async () => {
         setup();
         const Logger = await loadLogger();
         Logger.init({maskPatterns: []});
-        sendBeacon.mockReturnValueOnce(false);
+        fetchLog.mockResolvedValueOnce({status: 502});
+        fetchLog.mockResolvedValueOnce({status: 429});
+        fetchLog.mockRejectedValueOnce(new TypeError("offline"));
+        Logger.info("first");
+        await vi.advanceTimersByTimeAsync(180_000);
+        Logger.info("second");
+        await vi.advanceTimersByTimeAsync(60_000);
+        expect(fetchLog).toHaveBeenCalledTimes(4);
+        expect(fetchedEvents(3).map((event: {action: string}) => event.action)).toStrictEqual(["first", "second"]);
+    });
+
+    it("drops the events that the log route refuses with a status that is not 429 and is less than 500", async () => {
+        setup();
+        const Logger = await loadLogger();
+        Logger.init({maskPatterns: []});
+        fetchLog.mockResolvedValueOnce({status: 400});
         Logger.info("first");
         await vi.advanceTimersByTimeAsync(60_000);
         Logger.info("second");
         await vi.advanceTimersByTimeAsync(60_000);
-        expect(sendBeacon).toHaveBeenCalledTimes(2);
-        expect(sentEvents(1).map((event: {action: string}) => event.action)).toStrictEqual(["first", "second"]);
+        expect(fetchedEvents(1).map((event: {action: string}) => event.action)).toStrictEqual(["second"]);
+    });
+
+    it("does not put the events of a send that is in progress in a beacon", async () => {
+        setup();
+        const Logger = await loadLogger();
+        Logger.init({maskPatterns: []});
+        let finish: (response: {status: number}) => void = () => undefined;
+        fetchLog.mockReturnValueOnce(
+            new Promise(resolve => {
+                finish = resolve;
+            })
+        );
+        Logger.info("first");
+        await vi.advanceTimersByTimeAsync(60_000);
+        Logger.info("second");
+        hidePage();
+        expect(sentEvents(0).map((event: {action: string}) => event.action)).toStrictEqual(["second"]);
+        finish({status: 502});
+        await vi.advanceTimersByTimeAsync(60_000);
+        expect(fetchedEvents(1).map((event: {action: string}) => event.action)).toStrictEqual(["first"]);
     });
 
     it("sends a large queue in batches that are each below the beacon limit", async () => {
@@ -512,7 +554,7 @@ describe("Logger", () => {
             Logger.addContext("beta", "on");
             Logger.addContext("user", "u2");
             Logger.info("after");
-            vi.advanceTimersByTime(60_000);
+            hidePage();
 
             const events = sentEvents(0);
             expect(events[0].context).toStrictEqual({});
@@ -527,7 +569,7 @@ describe("Logger", () => {
             Logger.addContext("beta", "on");
             Logger.removeContext("user", "missing");
             Logger.info("after");
-            vi.advanceTimersByTime(60_000);
+            hidePage();
 
             expect(sentEvents(0)[0].context).toStrictEqual({beta: "on"});
         });
