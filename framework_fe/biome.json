@@ -239,7 +239,6 @@
                 "noCommonJs": "on",
                 "noDefaultExport": "on",
                 "noDoneCallback": "on",
-                "noEnum": "on",
                 "noExportedImports": "on",
                 "noInferrableTypes": "on",
                 "noMultiAssign": "on",
