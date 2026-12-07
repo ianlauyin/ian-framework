@@ -230,6 +230,38 @@ async fn in_flight_records_stay_out_of_a_successful_batch() {
 }
 
 #[tokio::test]
+async fn a_full_chunk_is_sent_before_the_next_tick() {
+    let (endpoint, mut rx) = capture_server(StatusAction::NoContent).await;
+    let shipper = logger(http_shipper("api", &endpoint));
+    let shutdown = ShutdownReceiver::new();
+    let handle = shipper.spawn_ship_loop(shutdown.clone());
+    sleep(Duration::from_millis(20)).await;
+    fill(&shipper, SHIP_CHUNK - 1);
+    sleep(Duration::from_millis(50)).await;
+    assert_eq!(shipper.buffered_len(), SHIP_CHUNK - 1);
+    shipper.record(LogEvent::info("last"));
+    let captured = timeout(Duration::from_secs(2), rx.recv()).await.unwrap();
+    assert_eq!(parse_body(&captured.unwrap().body).len(), SHIP_CHUNK);
+    shutdown.trigger();
+    handle.await.unwrap();
+}
+
+#[tokio::test]
+async fn a_failed_chunk_waits_for_the_next_tick() {
+    let (endpoint, mut rx) = capture_server(StatusAction::Unavailable).await;
+    let shipper = logger(http_shipper("api", &endpoint));
+    let handle = shipper.spawn_ship_loop(ShutdownReceiver::new());
+    sleep(Duration::from_millis(20)).await;
+    fill(&shipper, SHIP_CHUNK);
+    timeout(Duration::from_secs(2), rx.recv()).await.unwrap();
+    fill(&shipper, 5);
+    sleep(Duration::from_millis(100)).await;
+    assert!(rx.try_recv().is_err());
+    assert_eq!(shipper.buffered_len(), SHIP_CHUNK + 5);
+    handle.abort();
+}
+
+#[tokio::test]
 async fn shutdown_flushes_every_chunk_and_ends_the_loop() {
     let (endpoint, mut rx) = capture_server(StatusAction::NoContent).await;
     let shipper = logger(http_shipper("api", &endpoint));

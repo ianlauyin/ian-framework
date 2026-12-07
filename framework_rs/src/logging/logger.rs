@@ -1,7 +1,7 @@
 use std::sync;
 use std::time::Duration;
 
-use tokio::sync::Mutex;
+use tokio::sync::{Mutex, Notify};
 use tokio::task::JoinHandle;
 use tokio::time::{MissedTickBehavior, interval, sleep};
 
@@ -38,6 +38,7 @@ impl Logger {
                 masks: Masks::new(&mask_patterns)?,
                 buffer: sync::Mutex::new(log_buffer::LogBuffer::new()),
                 shipping: Mutex::new(()),
+                chunk_ready: Notify::new(),
             }),
         })
     }
@@ -52,7 +53,11 @@ impl Logger {
 
     pub fn record(&self, mut event: LogEvent) {
         self.inner.masks.mask_event(&mut event);
-        self.lock_buffer().push(event);
+        let mut buffer = self.lock_buffer();
+        buffer.push(event);
+        if buffer.len() == SHIP_CHUNK {
+            self.inner.chunk_ready.notify_one();
+        }
     }
 
     pub async fn direct_send(mut events: Vec<LogEvent>) -> Result<(), Exception> {
@@ -78,6 +83,7 @@ impl Logger {
                     biased;
                     () = &mut stop => break,
                     _ = ticker.tick() => logger.send_all().await,
+                    () = logger.inner.chunk_ready.notified() => logger.send_all().await,
                 }
             }
             logger.flush().await;
@@ -151,4 +157,5 @@ struct Inner {
     masks: Masks,
     buffer: sync::Mutex<log_buffer::LogBuffer>,
     shipping: Mutex<()>,
+    chunk_ready: Notify,
 }
