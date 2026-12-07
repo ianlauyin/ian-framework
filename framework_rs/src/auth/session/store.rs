@@ -10,7 +10,7 @@ use crate::auth::session::cookie::SessionCookie;
 use crate::auth::session::{Session, token};
 use crate::exception;
 use crate::exception::Exception;
-use crate::redis::{ConnectionManager, Redis, script};
+use crate::redis::{ConnectionManager, Redis, script, with_redis_log};
 use crate::time::hkt_now;
 
 pub const SESSION_STORE_COMMAND_FAILED: &str = "SESSION_STORE_COMMAND_FAILED";
@@ -95,11 +95,14 @@ impl<T: FromStr + fmt::Display> SessionStore<T> {
     pub async fn load(&self, token: &str) -> Result<Option<Session<T>>, Exception> {
         let key = self.key(token);
         let mut conn = self.conn();
-        let raw: Option<String> = redis::cmd("GET")
-            .arg(&key)
-            .query_async(&mut conn)
-            .await
-            .map_err(store_err)?;
+        let raw: Option<String> = with_redis_log("Redis/get", async {
+            redis::cmd("GET")
+                .arg(&key)
+                .query_async(&mut conn)
+                .await
+                .map_err(store_err)
+        })
+        .await?;
         let Some(raw) = raw else {
             return Ok(None);
         };
@@ -111,14 +114,17 @@ impl<T: FromStr + fmt::Display> SessionStore<T> {
                 subject: raw,
                 expires_at: now.saturating_add(self.inner.config.absolute_ttl_secs),
             };
-            redis::cmd("SET")
-                .arg(&key)
-                .arg(stored.encode())
-                .arg("XX")
-                .arg("KEEPTTL")
-                .query_async::<()>(&mut conn)
-                .await
-                .map_err(store_err)?;
+            with_redis_log("Redis/set", async {
+                redis::cmd("SET")
+                    .arg(&key)
+                    .arg(stored.encode())
+                    .arg("XX")
+                    .arg("KEEPTTL")
+                    .query_async::<()>(&mut conn)
+                    .await
+                    .map_err(store_err)
+            })
+            .await?;
             stored
         };
         let left = stored.expires_at.saturating_sub(now);
@@ -127,18 +133,21 @@ impl<T: FromStr + fmt::Display> SessionStore<T> {
             self.remove(token).await?;
             return Ok(None);
         };
-        let (live,): (bool,) = redis::pipe()
-            .atomic()
-            .cmd("EXPIRE")
-            .arg(self.subject_key(&stored.subject))
-            .arg(self.inner.config.ttl_secs)
-            .ignore()
-            .cmd("EXPIRE")
-            .arg(&key)
-            .arg(left.min(self.inner.config.ttl_secs))
-            .query_async(&mut conn)
-            .await
-            .map_err(store_err)?;
+        let (live,): (bool,) = with_redis_log("Redis/expire", async {
+            redis::pipe()
+                .atomic()
+                .cmd("EXPIRE")
+                .arg(self.subject_key(&stored.subject))
+                .arg(self.inner.config.ttl_secs)
+                .ignore()
+                .cmd("EXPIRE")
+                .arg(&key)
+                .arg(left.min(self.inner.config.ttl_secs))
+                .query_async(&mut conn)
+                .await
+                .map_err(store_err)
+        })
+        .await?;
         if !live {
             return Ok(None);
         }
@@ -151,21 +160,27 @@ impl<T: FromStr + fmt::Display> SessionStore<T> {
     pub async fn remove(&self, token: &str) -> Result<(), Exception> {
         let key = self.key(token);
         let mut conn = self.conn();
-        let raw: Option<String> = redis::cmd("GETDEL")
-            .arg(&key)
-            .query_async(&mut conn)
-            .await
-            .map_err(store_err)?;
+        let raw: Option<String> = with_redis_log("Redis/getdel", async {
+            redis::cmd("GETDEL")
+                .arg(&key)
+                .query_async(&mut conn)
+                .await
+                .map_err(store_err)
+        })
+        .await?;
         let Some(raw) = raw else {
             return Ok(());
         };
         let subject = Stored::parse(&raw).map_or(raw, |stored| stored.subject);
-        redis::cmd("SREM")
-            .arg(self.subject_key(&subject))
-            .arg(&key)
-            .query_async::<()>(&mut conn)
-            .await
-            .map_err(store_err)
+        with_redis_log("Redis/remove", async {
+            redis::cmd("SREM")
+                .arg(self.subject_key(&subject))
+                .arg(&key)
+                .query_async::<()>(&mut conn)
+                .await
+                .map_err(store_err)
+        })
+        .await
     }
 
     pub async fn remove_subject(&self, subject: impl fmt::Display) -> Result<(), Exception> {

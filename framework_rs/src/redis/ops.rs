@@ -112,7 +112,7 @@ fn decode<T: DeserializeOwned>(raw: &[u8]) -> Result<T, Exception> {
     })
 }
 
-pub(super) async fn with_redis_log<T>(
+pub(crate) async fn with_redis_log<T>(
     action: &'static str,
     work: impl Future<Output = Result<T, Exception>>,
 ) -> Result<T, Exception> {

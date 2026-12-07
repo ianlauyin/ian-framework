@@ -13,4 +13,5 @@ Cookie sessions are in Redis.
 - The subject set gets the session TTL each time a session of the subject starts or loads, in the same transaction as the expiry of the session. Thus the set does not expire before its sessions, and a subject that does not come back leaves no key.
 - `create` runs as one script, so two sessions that start at the same time do not go above the session limit.
 - `remove_subject` runs as one script, so a session that starts at the same time is removed or is fully made after the removal.
+- `load` and `remove` record each Redis command as a `Redis/{op}` event, so the commands of a session are in `redis_count` and `redis_ms` of the access log. Thus `require_session` adds 2 events to each request of a session.
 - `SessionStore::conn` stays public for the tests of the session store.

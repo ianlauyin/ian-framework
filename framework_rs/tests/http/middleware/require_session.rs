@@ -10,6 +10,7 @@ use tower::ServiceExt as _;
 use ian_framework_rs::auth::{Session, SessionStore};
 use ian_framework_rs::http::middleware;
 use ian_framework_rs::http::middleware::require_session::*;
+use ian_framework_rs::logging::LogValue;
 
 use crate::auth::store_or_skip;
 use crate::logging;
@@ -153,5 +154,9 @@ async fn the_access_log_gets_the_subject() {
         .collect();
     assert_eq!(events.len(), 1);
     assert_eq!(events[0].context["subject"], "7");
+    assert_eq!(
+        events[0].extra.get("redis_count"),
+        Some(&LogValue::from(2_u64))
+    );
     store.remove_subject("7").await.unwrap();
 }
