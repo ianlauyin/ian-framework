@@ -43,6 +43,33 @@ async fn get(root: &Path, uri: &str) -> (StatusCode, String, String) {
     )
 }
 
+async fn cache_control(root: &Path, uri: &str) -> String {
+    let _guard = WORKING_DIR.lock().await;
+    env::set_current_dir(root).unwrap();
+    let response = spa_router()
+        .oneshot(Request::builder().uri(uri).body(Body::empty()).unwrap())
+        .await
+        .unwrap();
+    response
+        .headers()
+        .get("cache-control")
+        .map_or_default(|value| value.to_str().unwrap().to_owned())
+}
+
+#[tokio::test]
+async fn only_a_file_in_assets_is_cached() {
+    let root = make_root("cache", true);
+    fs::write(root.join("frontend/dist/favicon.ico"), "icon").unwrap();
+    assert_eq!(
+        cache_control(&root, "/assets/app.js").await,
+        "public, max-age=31536000, immutable"
+    );
+    for uri in ["/", "/assets", "/some/route", "/favicon.ico"] {
+        assert_eq!(cache_control(&root, uri).await, "no-cache");
+    }
+    assert_eq!(cache_control(&root, "/assets/old.js").await, "");
+}
+
 #[tokio::test]
 async fn existing_file_is_served_with_its_type() {
     let root = make_root("file", true);

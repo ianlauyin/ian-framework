@@ -14,6 +14,9 @@ use crate::logging::LogEvent;
 use crate::logging::record;
 
 const DIST: &str = "frontend/dist";
+const HASHED_DIR: &str = "assets";
+const CACHE_HASHED: &str = "public, max-age=31536000, immutable";
+const CACHE_CHECKED: &str = "no-cache";
 
 pub fn spa_router() -> Router {
     Router::new().fallback(spa)
@@ -64,8 +67,13 @@ async fn spa(request: Request<Body>) -> Response {
             return internal_error("SPA/fileUnreadable", &target, "spa is missing", error);
         }
     };
+    let hashed = target
+        .strip_prefix(&root)
+        .is_ok_and(|path| path.starts_with(HASHED_DIR));
+    let cache = if hashed { CACHE_HASHED } else { CACHE_CHECKED };
     Response::builder()
         .header(header::CONTENT_TYPE, static_type(&target))
+        .header(header::CACHE_CONTROL, cache)
         .body(Body::from(bytes))
         .unwrap_or_else(|_| StatusCode::INTERNAL_SERVER_ERROR.into_response())
 }
