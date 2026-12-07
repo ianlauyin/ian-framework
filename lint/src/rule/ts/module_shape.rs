@@ -13,7 +13,7 @@
 // Why a lint rule: Each module has the same shape, and only a page or a module gets the module, through `this.modules`.
 
 use oxc_ast::ast::{
-    BindingPattern, Declaration, Statement, VariableDeclaration, VariableDeclarationKind,
+    BindingPattern, Declaration, Function, Statement, VariableDeclaration, VariableDeclarationKind,
 };
 use oxc_span::GetSpan as _;
 
@@ -154,15 +154,23 @@ fn is_class(statement: &Statement<'_>) -> bool {
 }
 
 fn is_initial_store(statement: &Statement<'_>) -> bool {
-    let variable = match statement {
-        Statement::VariableDeclaration(variable) => variable,
+    match statement {
+        Statement::VariableDeclaration(variable) => is_initial_store_variable(variable),
+        Statement::FunctionDeclaration(function) => is_initial_store_function(function),
         Statement::ExportDeclaration(export) => match &export.declaration {
-            Declaration::VariableDeclaration(variable) => variable,
-            _ => return false,
+            Declaration::VariableDeclaration(variable) => is_initial_store_variable(variable),
+            Declaration::FunctionDeclaration(function) => is_initial_store_function(function),
+            _ => false,
         },
-        _ => return false,
-    };
-    is_initial_store_variable(variable)
+        _ => false,
+    }
+}
+
+fn is_initial_store_function(function: &Function<'_>) -> bool {
+    function
+        .id
+        .as_ref()
+        .is_some_and(|id| id.name.as_str() == INITIAL)
 }
 
 fn is_initial_store_variable(variable: &VariableDeclaration<'_>) -> bool {

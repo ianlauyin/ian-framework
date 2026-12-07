@@ -8,12 +8,12 @@ type PathParamValues<Url extends string> = Url extends `${string}{${infer Name}}
 
 type PathParamsArgument<Url extends string> = keyof PathParamValues<Url> extends never ? [pathParams?: PathParams] : [pathParams: PathParamValues<Url>];
 
-export const ajax = async <Url extends string, Req extends AJAXRequest = AJAXRequest, Res extends AJAXResponse = AJAXResponse>(
+export async function ajax<Url extends string, Req extends AJAXRequest = AJAXRequest, Res extends AJAXResponse = AJAXResponse>(
     url: Url,
     method: "GET" | "DELETE" | "POST" | "PUT" | "PATCH",
     request?: Req,
     ...[pathParams]: PathParamsArgument<Url>
-): Promise<Res> => {
+): Promise<Res> {
     const isGetOrDelete = method === "GET" || method === "DELETE";
 
     let parsedUrl =
@@ -42,7 +42,7 @@ export const ajax = async <Url extends string, Req extends AJAXRequest = AJAXReq
         headers,
         body: isGetOrDelete ? undefined : JSON.stringify(request),
     });
-};
+}
 
 function queryString(request: object): string {
     const query = new URLSearchParams();

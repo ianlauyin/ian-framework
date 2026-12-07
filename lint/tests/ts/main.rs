@@ -8,6 +8,7 @@ mod module_registration;
 mod module_shape;
 mod no_arrow_method;
 mod no_comments;
+mod no_top_level_arrow;
 mod override_method_order;
 mod page_context;
 mod page_import;

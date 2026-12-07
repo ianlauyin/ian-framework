@@ -16,7 +16,7 @@ const SOURCE: &str = "\
 import {Logger, PageContext} from \"ian-framework-fe\";
 import type {LoginPageStore} from \"./type\";
 
-const initialState = (): LoginPageStore => ({email: \"\"});
+function initialState(): LoginPageStore { return {email: \"\"}; }
 
 export class LoginPage extends PageContext<LoginPageStore> {
     constructor() {
@@ -31,7 +31,7 @@ export const loginPage = new LoginPage();
 fn a_page_context_with_the_class_and_the_initial_state_passes() {
     assert!(diagnostics("web/src/page/login/context.ts", SOURCE).is_empty());
     let constant = SOURCE.replace(
-        "const initialState = (): LoginPageStore => ({email: \"\"});",
+        "function initialState(): LoginPageStore { return {email: \"\"}; }",
         "const initialState: LoginPageStore = {email: \"\"};",
     );
     assert!(diagnostics("web/src/page/login/context.ts", &constant).is_empty());
@@ -84,12 +84,13 @@ class LoginPage extends PageContext<object> {}
 #[test]
 fn an_initial_state_with_a_type_that_is_not_from_types_fails() {
     for line in [
-        "const initialState = () => ({email: \"\"});",
-        "const initialState = (): Local => ({email: \"\"});",
+        "function initialState() { return {email: \"\"}; }",
+        "const initialState = (): LoginPageStore => ({email: \"\"});",
+        "function initialState(): Local { return {email: \"\"}; }",
         "const initialState: object = {};",
     ] {
         let source = SOURCE.replace(
-            "const initialState = (): LoginPageStore => ({email: \"\"});",
+            "function initialState(): LoginPageStore { return {email: \"\"}; }",
             line,
         );
         let found = diagnostics("web/src/page/login/context.ts", &source);

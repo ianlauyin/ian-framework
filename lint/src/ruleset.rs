@@ -22,6 +22,7 @@ const FRAMEWORK: Rules = Rules {
     ],
     ts: &[
         ts::no_comments::TS_RULE,
+        ts::no_top_level_arrow::TS_RULE,
         ts::declaration_order::TS_RULE,
         ts::test_path::TS_RULE,
         ts::private_method_order::TS_RULE,
@@ -57,6 +58,7 @@ const PROJECT: Rules = Rules {
     ],
     ts: &[
         ts::no_comments::TS_RULE,
+        ts::no_top_level_arrow::TS_RULE,
         ts::declaration_order::TS_RULE,
         ts::test_path::TS_RULE,
         ts::no_arrow_method::TS_RULE,
