@@ -21,7 +21,6 @@ const FRAMEWORK: Rules = Rules {
         css::selector_nested_pattern::CSS_RULE,
     ],
     ts: &[
-        ts::no_comments::TS_RULE,
         ts::no_top_level_arrow::TS_RULE,
         ts::declaration_order::TS_RULE,
         ts::test_path::TS_RULE,
@@ -30,7 +29,6 @@ const FRAMEWORK: Rules = Rules {
     ],
     rs: &[
         rs::private_static::RS_RULE,
-        rs::no_comments::RS_RULE,
         rs::super_path::RS_RULE,
         rs::env_name::FRAMEWORK_RS_RULE,
         rs::exception_new::FRAMEWORK_RS_RULE,
@@ -57,7 +55,6 @@ const PROJECT: Rules = Rules {
         css::class_prefix::CSS_RULE,
     ],
     ts: &[
-        ts::no_comments::TS_RULE,
         ts::no_top_level_arrow::TS_RULE,
         ts::declaration_order::TS_RULE,
         ts::test_path::TS_RULE,
@@ -77,7 +74,6 @@ const PROJECT: Rules = Rules {
     rs: &[
         rs::env_name::RS_RULE,
         rs::private_static::RS_RULE,
-        rs::no_comments::RS_RULE,
         rs::super_path::RS_RULE,
         rs::exception_new::RS_RULE,
         rs::exception_code::RS_RULE,
