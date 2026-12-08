@@ -12,6 +12,7 @@ pub mod module_shape;
 pub mod no_arrow_method;
 pub mod no_top_level_arrow;
 pub mod override_method_order;
+pub mod page_action_first;
 pub mod page_context;
 pub mod page_import;
 pub mod private_method_order;

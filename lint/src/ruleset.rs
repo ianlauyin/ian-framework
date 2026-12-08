@@ -68,6 +68,7 @@ const PROJECT: Rules = Rules {
         ts::ajax_no_extends::TS_RULE,
         ts::capture_action_name::TS_RULE,
         ts::page_context::TS_RULE,
+        ts::page_action_first::TS_RULE,
         ts::private_method_order::TS_RULE,
         ts::override_method_order::TS_RULE,
     ],

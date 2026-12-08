@@ -9,6 +9,7 @@ mod module_shape;
 mod no_arrow_method;
 mod no_top_level_arrow;
 mod override_method_order;
+mod page_action_first;
 mod page_context;
 mod page_import;
 mod private_method_order;
