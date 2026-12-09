@@ -1,3 +1,5 @@
+export {Loading} from "./decorator/loading";
+export {Log} from "./decorator/log";
 export {ajax} from "./http/ajax";
 export {downloadFile} from "./http/download-file";
 export {type ExceptionHandler, setupExceptionHandler} from "./http/exception-handler";
