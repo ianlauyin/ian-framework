@@ -1,3 +1,4 @@
+import {ApiError} from "../http/network";
 import {buildEvent, type EventInput, toError} from "./event";
 import {Mask} from "./mask";
 import {watchNavigation} from "./navigation";
@@ -72,7 +73,11 @@ export const Logger = {
             record({action: actionName, level: "info", extra, latencyMs: latencyMs()});
             return output;
         } catch (error) {
-            record({action: actionName, level: "error", error: toError(error), extra, latencyMs: latencyMs()});
+            if (error instanceof ApiError && error.code >= 400 && error.code < 500) {
+                record({action: actionName, level: "warn", error, extra, latencyMs: latencyMs()});
+            } else {
+                record({action: actionName, level: "error", error: toError(error), extra, latencyMs: latencyMs()});
+            }
             throw error;
         }
     },

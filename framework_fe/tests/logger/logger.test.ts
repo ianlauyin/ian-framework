@@ -542,6 +542,25 @@ describe("Logger", () => {
                 ["error", "text reason"],
             ]);
         });
+
+        it("records a warn event for a client error and an error event for a server error", async () => {
+            setup();
+            const Logger = await loadLogger();
+            const {ApiError} = await import("../../src/http/network");
+            Logger.init({maskPatterns: []});
+            const rejected = [new ApiError(400, {message: "login_failed"}), new ApiError(499, null), new ApiError(399, null), new ApiError(500, {message: "internal_error"})];
+            for (const error of rejected) {
+                await expect(Logger.capture("save", () => Promise.reject(error))).rejects.toBe(error);
+            }
+            hidePage();
+            const events = sentEvents(0);
+            expect(events.map((event: {level: string; errorMessage: string}) => [event.level, event.errorMessage])).toStrictEqual([
+                ["warn", "login_failed"],
+                ["warn", "Unknown error"],
+                ["error", "Unknown error"],
+                ["error", "internal_error"],
+            ]);
+        });
     });
 
     describe("context", () => {
