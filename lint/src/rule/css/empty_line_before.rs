@@ -4,20 +4,24 @@
 // Remove the empty line before the rule.
 // Why a lint rule: An empty line separates a rule from the node before it. The first child of a block and a rule after a single-line comment stay on the next line.
 
+use crate::diagnostic::Diagnostic;
 use crate::file::css::parse::{Item, Kind};
 use crate::file::css::source::CssFile;
+use crate::rule::Rule;
 use crate::rule::css::CssRule;
-use crate::rule::diagnostic::Diagnostic;
 use crate::rule::report::RuleReport;
 
-const RULE: &str = "rule-empty-line-before";
+pub const RULE: Rule = Rule {
+    id: "rule-empty-line-before",
+    reason: "An empty line separates a rule from the node before it. The first child of a block and a rule after a single-line comment stay on the next line.",
+};
 
 pub(crate) const CSS_RULE: CssRule = CssRule::new(check);
 
 pub fn check(file: &CssFile) -> Vec<Diagnostic> {
     let lines = Lines::new(file.source);
     let mut report = RuleReport::new(file.path, file.source, RULE);
-    walk(file.items, None, file.source, &lines, &mut report);
+    walk(&file.items, None, file.source, &lines, &mut report);
     report.finish()
 }
 

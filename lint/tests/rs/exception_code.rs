@@ -44,7 +44,7 @@ fn build() {
     let found = with_source(Path::new("api/src/app.rs"), source, &[], check);
     assert_eq!(found.len(), 3);
     assert_eq!(found[0].line, 2);
-    assert_eq!(found[0].rule, "exception-code");
+    assert_eq!(found[0].rule.id, "exception-code");
     assert_eq!(
         found[0].problem,
         "The error code in `exception!` is a string literal."

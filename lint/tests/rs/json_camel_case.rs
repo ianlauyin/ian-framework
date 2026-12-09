@@ -47,7 +47,7 @@ async fn login(Json(request): Json<LoginRequest>) -> Result<Json<Vec<Item>>, Exc
 ";
     let found = with_source(Path::new(PATH), source, &srcs(), check);
     assert_eq!(found.len(), 2);
-    assert_eq!(found[0].rule, "json-camel-case");
+    assert_eq!(found[0].rule.id, "json-camel-case");
     assert_eq!(found[0].line, 2);
     assert_eq!(
         found[0].problem,

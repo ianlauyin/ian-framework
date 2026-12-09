@@ -1,7 +1,7 @@
 use std::path::{Path, PathBuf};
 
 use crate::source::with_source;
-use ian_lint::rule::diagnostic::Diagnostic;
+use ian_lint::diagnostic::Diagnostic;
 use ian_lint::rule::rs::test_attr::check;
 
 fn check_source(path: &str, source: &str) -> Vec<Diagnostic> {
@@ -67,7 +67,7 @@ mod tests {}
     let found = check_source("api/src/read.rs", source);
     assert_eq!(found.len(), 4);
     assert_eq!(found[0].line, 1);
-    assert_eq!(found[0].rule, "test-attr");
+    assert_eq!(found[0].rule.id, "test-attr");
     assert_eq!(found[0].problem, "A test is outside the `tests` folder.");
     assert_eq!(found[0].fix, "Move the test under the `tests` folder.");
     assert_eq!(found[1].line, 4);

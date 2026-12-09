@@ -10,21 +10,20 @@
 // Keep only module imports, the `ModuleMap` declaration, and the `registerModule` calls.
 // Why a lint rule: Module registration has one shape, so each module is in `ModuleMap` and has one instance.
 
-use oxc_ast::ast::{
-    Argument, Expression, ImportDeclaration, ImportDeclarationSpecifier, ModuleExportName,
-    Statement,
-};
-use oxc_ast::ast::{ExpressionStatement, TSExternalModuleDeclaration};
-use oxc_span::GetSpan as _;
-
+use crate::diagnostic::Diagnostic;
 use crate::file::place::Place;
 use crate::file::ts::declaration::imports;
+use crate::file::ts::kind::Kind;
+use crate::file::ts::node::NodeIndex;
 use crate::file::ts::source::TsFile;
-use crate::rule::diagnostic::Diagnostic;
+use crate::rule::Rule;
 use crate::rule::report::RuleReport;
 use crate::rule::ts::TsRule;
 
-const RULE: &str = "module-registration";
+pub const RULE: Rule = Rule {
+    id: "module-registration",
+    reason: "Module registration has one shape, so each module is in `ModuleMap` and has one instance.",
+};
 
 const BASE: &str = "Module";
 const REGISTER: &str = "registerModule";
@@ -34,9 +33,6 @@ const PACKAGE: &str = "ian-framework-fe";
 pub(crate) const TS_RULE: TsRule = TsRule::source(check);
 
 pub fn check(file: &TsFile) -> Vec<Diagnostic> {
-    let Some(program) = file.program else {
-        return Vec::new();
-    };
     let place = Place::new(file.path, file.srcs);
     if !place.is_file("module/index.ts") {
         return Vec::new();
@@ -44,21 +40,23 @@ pub fn check(file: &TsFile) -> Vec<Diagnostic> {
     let mut report = RuleReport::new(file.path, file.source, RULE);
     let mut has_module_map = false;
     let mut modules = Vec::new();
-    for statement in &program.body {
-        match statement {
-            Statement::ImportDeclaration(import) => {
-                if let Some(module) = check_index_import(&mut report, import) {
+    for (statement, node) in file.children(0) {
+        match node.kind {
+            Kind::Import { from, is_type } => {
+                if let Some(module) = check_index_import(&mut report, file, statement, from, is_type) {
                     modules.push(module);
                 }
             }
-            Statement::ExpressionStatement(expression) if is_register_call(expression) => {}
-            Statement::TSExternalModuleDeclaration(module) if is_module_map(module) => {
-                has_module_map = true;
-            }
-            _ => report_index_code(&mut report, statement.span().start),
+            Kind::ExpressionStatement { expression } if is_register_call(file, expression) => {}
+            Kind::ModuleDeclaration { name: PACKAGE, is_declare: true } if is_module_map(file, statement) => has_module_map = true,
+            _ => report.at_offset(
+                node.span.start,
+                "`module/index.ts` has code outside the module registration shape.",
+                format!("Keep only module imports, the `{MODULE_MAP}` declaration, and the `{REGISTER}` calls."),
+            ),
         }
     }
-    if !imports(program, PACKAGE)
+    if !imports(file, PACKAGE)
         .iter()
         .any(|(imported, _)| *imported == REGISTER)
     {
@@ -76,11 +74,9 @@ pub fn check(file: &TsFile) -> Vec<Diagnostic> {
         );
     }
     for module in modules {
-        if !program
-            .body
-            .iter()
-            .any(|statement| is_module_registration(statement, &module.class, &module.key))
-        {
+        if !file.children(0).any(|(_, statement)| {
+            is_module_registration(file, &statement.kind, &module.class, &module.key)
+        }) {
             report.at_offset(
                 module.offset,
                 format!("The module index does not register `{}`.", module.class),
@@ -102,72 +98,63 @@ struct ModuleImport {
 
 fn check_index_import(
     report: &mut RuleReport<'_>,
-    import: &ImportDeclaration<'_>,
+    file: &TsFile,
+    import: NodeIndex,
+    from: &str,
+    is_type: bool,
 ) -> Option<ModuleImport> {
-    if is_register_import(import) {
+    let single = if is_type {
+        None
+    } else {
+        single_import(file, import)
+    };
+    let is_single = |name: &str| {
+        single.is_some_and(|(imported, local, type_only)| {
+            imported == name && local == name && !type_only
+        })
+    };
+    if from == PACKAGE && is_single(REGISTER) {
         return None;
     }
-    if let Some(module) = module_import(import) {
-        return Some(module);
+    let offset = file.span(import).start;
+    if let Some(folder) = module_folder(from) {
+        let class = format!("{}{BASE}", pascal_case(folder));
+        if is_single(&class) {
+            return Some(ModuleImport {
+                class,
+                key: camel_case(folder),
+                offset,
+            });
+        }
     }
-    let source = import.source.value.as_str().unwrap_or("");
     report.at_offset(
-        import.span.start,
-        format!("The module index import `{source}` is not `{REGISTER}` or a module class."),
-        format!(
-            "Import only `{REGISTER}` from `{PACKAGE}` and one module class from each module folder."
-        ),
+        offset,
+        format!("The module index import `{from}` is not `{REGISTER}` or a module class."),
+        format!("Import only `{REGISTER}` from `{PACKAGE}` and one module class from each module folder."),
     );
     None
 }
 
-fn is_register_import(import: &ImportDeclaration<'_>) -> bool {
-    if import.source.value.as_str() != Some(PACKAGE) || import.import_kind.is_type() {
-        return false;
-    }
-    single_import(import).is_some_and(|(imported, local, type_only)| {
-        imported == REGISTER && local == REGISTER && !type_only
-    })
-}
-
-fn module_import(import: &ImportDeclaration<'_>) -> Option<ModuleImport> {
-    if import.import_kind.is_type() {
-        return None;
-    }
-    let source = import.source.value.as_str()?;
-    let folder = module_folder(source)?;
-    let class = format!("{}{BASE}", pascal_case(folder));
-    let valid = single_import(import).is_some_and(|(imported, local, type_only)| {
-        imported == class && local == class && !type_only
+/// The imported name, the local name, and if it has `type`, when the import is only one `{x}`.
+fn single_import<'a>(file: &TsFile<'a>, import: NodeIndex) -> Option<(&'a str, &'a str, bool)> {
+    let mut names = file.children(import).filter(|(_, child)| {
+        matches!(
+            child.kind,
+            Kind::ImportName { .. } | Kind::ImportDefault { .. } | Kind::ImportNamespace
+        )
     });
-    if !valid {
-        return None;
-    }
-    Some(ModuleImport {
-        class,
-        key: camel_case(folder),
-        offset: import.span.start,
-    })
-}
-
-fn single_import<'a>(import: &'a ImportDeclaration<'a>) -> Option<(&'a str, &'a str, bool)> {
-    let specifiers = import.specifiers.as_ref()?;
-    let [ImportDeclarationSpecifier::ImportSpecifier(item)] = specifiers.as_slice() else {
+    let (Some((_, name)), None) = (names.next(), names.next()) else {
         return None;
     };
-    Some((
-        module_export_name(&item.imported),
-        item.local.name.as_str(),
-        item.import_kind.is_type(),
-    ))
-}
-
-fn module_export_name<'a>(name: &'a ModuleExportName<'a>) -> &'a str {
-    match name {
-        ModuleExportName::IdentifierName(name) => name.name.as_str(),
-        ModuleExportName::IdentifierReference(name) => name.name.as_str(),
-        ModuleExportName::StringLiteral(name) => name.value.as_str().unwrap_or(""),
-    }
+    let Kind::ImportName {
+        imported,
+        local,
+        is_type,
+    } = name.kind
+    else {
+        return None;
+    };
+    Some((imported, local, is_type))
 }
 
 fn module_folder(source: &str) -> Option<&str> {
@@ -180,57 +167,49 @@ fn module_folder(source: &str) -> Option<&str> {
     Some(name)
 }
 
-fn is_register_call(statement: &ExpressionStatement<'_>) -> bool {
-    let Expression::CallExpression(call) = &statement.expression else {
+fn is_register_call(file: &TsFile, expression: NodeIndex) -> bool {
+    let Kind::Call { callee, .. } = file.kind(expression) else {
         return false;
     };
-    matches!(&call.callee, Expression::Identifier(callee) if callee.name.as_str() == REGISTER)
+    file.identifier_name(*callee) == Some(REGISTER)
 }
 
-fn is_module_registration(statement: &Statement<'_>, class: &str, key: &str) -> bool {
-    let Statement::ExpressionStatement(statement) = statement else {
+fn is_module_registration(file: &TsFile, statement: &Kind, class: &str, key: &str) -> bool {
+    let Kind::ExpressionStatement { expression } = statement else {
         return false;
     };
-    let Expression::CallExpression(call) = &statement.expression else {
+    let Kind::Call { callee, arguments } = file.kind(*expression) else {
         return false;
     };
-    let Expression::Identifier(callee) = &call.callee else {
+    let [name, new] = arguments[..] else {
         return false;
     };
-    let [Argument::StringLiteral(name), Argument::NewExpression(new)] = call.arguments.as_slice()
+    let Kind::New {
+        callee: module,
+        arguments: new_arguments,
+    } = file.kind(new)
     else {
         return false;
     };
-    let Expression::Identifier(module) = &new.callee else {
-        return false;
-    };
-    callee.name.as_str() == REGISTER
-        && name.value.as_str() == Some(key)
-        && module.name.as_str() == class
-        && new.arguments.is_empty()
+    file.identifier_name(*callee) == Some(REGISTER)
+        && matches!(file.kind(name), Kind::String { value } if *value == key)
+        && file.identifier_name(*module) == Some(class)
+        && new_arguments.is_empty()
 }
 
-fn is_module_map(module: &TSExternalModuleDeclaration<'_>) -> bool {
-    if !module.declare || module.id.value.as_str() != Some(PACKAGE) {
-        return false;
-    }
-    let Some(body) = &module.body else {
+/// The block of the module declaration at `module` has only the interface `ModuleMap`.
+fn is_module_map(file: &TsFile, module: NodeIndex) -> bool {
+    let Some((block, _)) = file
+        .children(module)
+        .find(|(_, child)| matches!(child.kind, Kind::ModuleBlock))
+    else {
         return false;
     };
+    let mut statements = file.children(block);
     matches!(
-        body.body.as_slice(),
-        [Statement::TSInterfaceDeclaration(interface)] if interface.id.name.as_str() == MODULE_MAP
+        (statements.next(), statements.next()),
+        (Some((_, interface)), None) if matches!(interface.kind, Kind::TypeDeclaration { name: MODULE_MAP, is_interface: true, .. })
     )
-}
-
-fn report_index_code(report: &mut RuleReport<'_>, offset: u32) {
-    report.at_offset(
-        offset,
-        "`module/index.ts` has code outside the module registration shape.",
-        format!(
-            "Keep only module imports, the `{MODULE_MAP}` declaration, and the `{REGISTER}` calls."
-        ),
-    );
 }
 
 fn pascal_case(name: &str) -> String {

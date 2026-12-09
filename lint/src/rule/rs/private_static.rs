@@ -4,12 +4,16 @@
 
 use syn::spanned::Spanned as _;
 
+use crate::diagnostic::Diagnostic;
 use crate::file::rs::source::RsFile;
-use crate::rule::diagnostic::Diagnostic;
+use crate::rule::Rule;
 use crate::rule::report::RuleReport;
 use crate::rule::rs::RsRule;
 
-const RULE: &str = "private-static";
+pub const RULE: Rule = Rule {
+    id: "private-static",
+    reason: "A static is private. Visibility on a static exposes the value.",
+};
 
 pub(crate) const RS_RULE: RsRule = RsRule::file(check);
 

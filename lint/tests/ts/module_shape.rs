@@ -1,7 +1,7 @@
 use std::path::{Path, PathBuf};
 
 use crate::source::with_srcs;
-use ian_lint::rule::diagnostic::Diagnostic;
+use ian_lint::diagnostic::Diagnostic;
 use ian_lint::rule::ts::module_shape::check;
 
 fn diagnostics(path: &str, source: &str) -> Vec<Diagnostic> {
@@ -47,7 +47,7 @@ fn a_type_in_the_index_of_a_module_fails() {
     let found = diagnostics("web/src/module/user-setting/index.ts", &source);
     assert_eq!(found.len(), 2);
     assert_eq!(found[0].line, 4);
-    assert_eq!(found[0].rule, "module-shape");
+    assert_eq!(found[0].rule.id, "module-shape");
     assert_eq!(
         found[0].problem,
         "The type `Local` is in the `index.ts` of a module."

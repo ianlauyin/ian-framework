@@ -3,9 +3,9 @@ use std::{env, process};
 
 use crate::source::with_source;
 use ian_lint::config::Ruleset;
+use ian_lint::diagnostic::Diagnostic;
+use ian_lint::rule::check::check_file;
 use ian_lint::rule::css::empty_line_before::check;
-use ian_lint::rule::diagnostic::Diagnostic;
-use ian_lint::rule::run;
 
 fn diagnostics(source: &str) -> Vec<Diagnostic> {
     with_source(Path::new("src/a.css"), source, check)
@@ -42,7 +42,7 @@ b {}
     assert_eq!(found[0].path, Path::new("src/a.css"));
     assert_eq!(found[0].line, 2);
     assert_eq!(found[0].column, 1);
-    assert_eq!(found[0].rule, "rule-empty-line-before");
+    assert_eq!(found[0].rule.id, "rule-empty-line-before");
     assert_eq!(found[0].problem, "The rule has no empty line before it.");
     assert_eq!(found[0].fix, "Add an empty line before the rule.");
 }
@@ -299,7 +299,13 @@ fn a_file_that_cannot_be_read_is_a_failure() {
         "ian-lint-rule-empty-line-missing-{}",
         process::id()
     ));
-    run::check(&path.with_extension("css"), &[], Ruleset::Framework).unwrap_err();
+    check_file(
+        Path::new(""),
+        &path.with_extension("css"),
+        &[],
+        Ruleset::Framework,
+    )
+    .unwrap_err();
 }
 
 #[test]

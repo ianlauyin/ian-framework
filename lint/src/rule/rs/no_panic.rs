@@ -5,14 +5,18 @@
 use syn::visit::Visit;
 use syn::{ExprMethodCall, ImplItemConst, ItemConst, Macro, visit};
 
+use crate::diagnostic::Diagnostic;
 use crate::file::place::Place;
 use crate::file::rs::macro_body::stmts;
 use crate::file::rs::source::RsFile;
-use crate::rule::diagnostic::Diagnostic;
+use crate::rule::Rule;
 use crate::rule::report::RuleReport;
 use crate::rule::rs::RsRule;
 
-const RULE: &str = "no-panic";
+pub const RULE: Rule = Rule {
+    id: "no-panic",
+    reason: "A panic in request-time code stops the server.",
+};
 
 pub(crate) const RS_RULE: RsRule = RsRule::file(check);
 pub(crate) const FRAMEWORK_RS_RULE: RsRule = RsRule::file(check_framework);

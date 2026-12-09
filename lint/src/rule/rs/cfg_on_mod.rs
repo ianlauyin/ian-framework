@@ -9,13 +9,17 @@ use syn::spanned::Spanned as _;
 use syn::visit::Visit;
 use syn::{Attribute, ExprBlock, ItemMod, Meta};
 
+use crate::diagnostic::Diagnostic;
 use crate::file::place::Place;
 use crate::file::rs::source::RsFile;
-use crate::rule::diagnostic::Diagnostic;
+use crate::rule::Rule;
 use crate::rule::report::RuleReport;
 use crate::rule::rs::RsRule;
 
-const RULE: &str = "cfg-on-mod";
+pub const RULE: Rule = Rule {
+    id: "cfg-on-mod",
+    reason: "The code for one target stays in its module, and `main.rs` starts it in one place.",
+};
 
 pub(crate) const RS_RULE: RsRule = RsRule::file(check);
 

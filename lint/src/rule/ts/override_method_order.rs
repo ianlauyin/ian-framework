@@ -2,62 +2,52 @@
 // Move the override methods below the constructor and above the other methods of the class.
 // Why a lint rule: That order keeps the constructor at the top of a class, and the methods that change the base class directly below it.
 
-use oxc_ast::ast::{Class, ClassElement, MethodDefinition, MethodDefinitionKind};
-use oxc_ast_visit::Visit;
-use oxc_ast_visit::walk::walk_class;
-
+use crate::diagnostic::Diagnostic;
+use crate::file::ts::kind::Kind;
 use crate::file::ts::source::TsFile;
-use crate::rule::diagnostic::Diagnostic;
+use crate::rule::Rule;
 use crate::rule::report::RuleReport;
 use crate::rule::ts::TsRule;
 
-const RULE: &str = "override-method-order";
+pub const RULE: Rule = Rule {
+    id: "override-method-order",
+    reason: "That order keeps the constructor at the top of a class, and the methods that change the base class directly below it.",
+};
 
 pub(crate) const TS_RULE: TsRule = TsRule::source(check);
 
 pub fn check(file: &TsFile) -> Vec<Diagnostic> {
-    let Some(program) = file.program else {
-        return Vec::new();
-    };
     let mut report = RuleReport::new(file.path, file.source, RULE);
-    let mut classes = Classes {
-        report: &mut report,
-    };
-    classes.visit_program(program);
-    report.finish()
-}
-
-struct Classes<'a, 'b> {
-    report: &'b mut RuleReport<'a>,
-}
-
-impl<'ast> Visit<'ast> for Classes<'_, '_> {
-    fn visit_class(&mut self, it: &Class<'ast>) {
-        self.members(it);
-        walk_class(self, it);
-    }
-}
-
-impl Classes<'_, '_> {
-    fn members(&mut self, class: &Class<'_>) {
-        let methods: Vec<&MethodDefinition> = class
-            .body
-            .body
-            .iter()
-            .filter_map(|element| match element {
-                ClassElement::MethodDefinition(method) => Some(&**method),
-                _ => None,
-            })
+    for (class, node) in file.nodes.iter().enumerate() {
+        if !matches!(node.kind, Kind::Class { .. }) {
+            continue;
+        }
+        let methods: Vec<_> = file
+            .members(class)
+            .filter(|member| matches!(member.kind, Kind::ClassMethod { .. }))
             .collect();
-        let constructor = methods
-            .iter()
-            .position(|method| method.kind == MethodDefinitionKind::Constructor);
+        let constructor = methods.iter().position(|method| {
+            matches!(
+                method.kind,
+                Kind::ClassMethod {
+                    is_constructor: true,
+                    ..
+                }
+            )
+        });
         let mut other = false;
         for (index, method) in methods.iter().enumerate() {
-            if method.kind == MethodDefinitionKind::Constructor {
+            let Kind::ClassMethod {
+                name,
+                hash_name,
+                is_constructor: false,
+                is_override,
+                ..
+            } = method.kind
+            else {
                 continue;
-            }
-            if !method.r#override {
+            };
+            if !is_override {
                 other = true;
                 continue;
             }
@@ -68,16 +58,20 @@ impl Classes<'_, '_> {
             } else {
                 continue;
             };
-            let name = match (method.key.private_name(), method.key.static_name()) {
-                (Some(name), _) => format!("`#{name}`"),
-                (None, Some(name)) => format!("`{}`", name.display()),
-                (None, None) => "a method".to_owned(),
-            };
-            self.report.at_offset(
+            report.at_offset(
                 method.span.start,
-                format!("The override method {name} is {place}."),
+                format!("The override method {} is {place}.", method_name(hash_name, name)),
                 "Move the override methods below the constructor and above the other methods of the class.",
             );
         }
+    }
+    report.finish()
+}
+
+fn method_name(hash_name: Option<&str>, name: &str) -> String {
+    match hash_name {
+        Some(name) => format!("`#{name}`"),
+        None if name.is_empty() => "a method".to_owned(),
+        None => format!("`{name}`"),
     }
 }

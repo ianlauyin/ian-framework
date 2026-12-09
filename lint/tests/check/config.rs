@@ -1,4 +1,5 @@
 use std::fs;
+use std::path::PathBuf;
 
 use ian_lint::config::{Config, Ruleset, load};
 
@@ -20,8 +21,8 @@ fn a_config_with_two_package_folders_passes() {
         config,
         Ok(Config {
             ruleset: Ruleset::Project,
-            fe: vec![root.join("web")],
-            be: vec![root.join("api")],
+            fe: vec![PathBuf::from("web")],
+            be: vec![PathBuf::from("api")],
         })
     );
     let framework = CONFIG

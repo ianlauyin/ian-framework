@@ -72,7 +72,7 @@ fn read() {
 ";
     let found = with_source(Path::new("api/src/app.rs"), source, &srcs(), check);
     assert_eq!(found.len(), 5);
-    assert_eq!(found[0].rule, "env-name");
+    assert_eq!(found[0].rule.id, "env-name");
     assert_eq!(found[0].problem, "An env value is read outside `env.rs`.");
     assert_eq!(found[0].fix, "Read the env value through `env.rs`.");
     assert_eq!(found[1].problem, "The env name `APP_PORT` is not allowed.");
@@ -80,7 +80,7 @@ fn read() {
     assert_eq!(found[2].problem, "The env name `APP_KEY` is not allowed.");
     assert_eq!(found[3].problem, "An env value is read outside `env.rs`.");
     assert_eq!(found[4].problem, "An env value is read outside `env.rs`.");
-    assert!(found.iter().all(|item| item.rule == "env-name"));
+    assert!(found.iter().all(|item| item.rule.id == "env-name"));
 }
 
 #[test]

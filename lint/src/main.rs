@@ -1,15 +1,11 @@
+use std::collections::BTreeMap;
 use std::env;
 use std::io::{IsTerminal as _, Write as _, stderr, stdout};
 use std::process::ExitCode;
 
 use ian_lint::args::{Command, USAGE};
-use ian_lint::{Diagnostic, Failure, Report, args};
-
-const RED: &str = "38;2;220;107;106";
-const YELLOW: &str = "38;2;255;215;1";
-const GREEN: &str = "32";
-const CYAN: &str = "36";
-const DIM: &str = "2";
+use ian_lint::color::{DIM, GREEN, RED, YELLOW, paint};
+use ian_lint::{Failure, Report, args};
 
 fn main() -> ExitCode {
     let mut out = stdout().lock();
@@ -21,25 +17,43 @@ fn main() -> ExitCode {
             let _ = writeln!(out, "{USAGE}");
             return ExitCode::SUCCESS;
         }
-        Ok(Command::Check { root, side }) => ian_lint::check(&root, side),
+        Ok(Command::Check { root, side }) => ian_lint::lint(&root, side),
         Err(output) => Report {
             diagnostics: Vec::new(),
             failures: vec![Failure { output }],
         },
     };
     for diagnostic in &report.diagnostics {
-        let _ = writeln!(out, "{}", render(diagnostic, out_color));
+        let _ = writeln!(out, "{}\n", diagnostic.render(out_color));
+    }
+    let reason_by_rule: BTreeMap<_, _> = report
+        .diagnostics
+        .iter()
+        .map(|diagnostic| (diagnostic.rule.id, diagnostic.rule.reason))
+        .collect();
+    if !reason_by_rule.is_empty() {
+        let _ = writeln!(
+            out,
+            "{}",
+            paint("why each rule exists:", out_color.then_some(GREEN))
+        );
+    }
+    for (id, reason) in reason_by_rule {
+        let _ = writeln!(
+            out,
+            "{} {reason}",
+            paint(&format!("ian-lint/{id}:"), out_color.then_some(RED))
+        );
     }
     for failure in &report.failures {
         let title = paint(
             "ian-lint did not run correctly. This is not a lint error.",
-            YELLOW,
-            err_color,
+            err_color.then_some(YELLOW),
         );
         let _ = writeln!(
             err,
             "{title} {}\n{}",
-            paint("Its output:", DIM, err_color),
+            paint("Its output:", err_color.then_some(DIM)),
             failure.output
         );
     }
@@ -51,8 +65,7 @@ fn main() -> ExitCode {
             "{}",
             paint(
                 "lint failed. Correct each error, then run the command again.",
-                RED,
-                err_color
+                err_color.then_some(RED)
             )
         );
     }
@@ -61,7 +74,7 @@ fn main() -> ExitCode {
     } else if has_errors {
         ExitCode::FAILURE
     } else {
-        let _ = writeln!(out, "{}", paint("lint okay", GREEN, out_color));
+        let _ = writeln!(out, "{}", paint("lint okay", out_color.then_some(GREEN)));
         ExitCode::SUCCESS
     }
 }
@@ -72,47 +85,4 @@ fn use_color(is_terminal: bool) -> bool {
         return false;
     }
     set("FORCE_COLOR") || is_terminal
-}
-
-fn paint(text: &str, code: &str, color: bool) -> String {
-    if color {
-        format!("\x1b[{code}m{text}\x1b[0m")
-    } else {
-        text.to_owned()
-    }
-}
-
-fn highlight(text: &str, color: bool) -> String {
-    let mut out = String::new();
-    let mut rest = text;
-    while let Some((before, after)) = rest.split_once('`') {
-        let Some((quoted, tail)) = after.split_once('`') else {
-            break;
-        };
-        out += before;
-        out += &paint(&format!("`{quoted}`"), YELLOW, color);
-        rest = tail;
-    }
-    out + rest
-}
-
-fn render(diagnostic: &Diagnostic, color: bool) -> String {
-    let location = format!(
-        "{}:{}:{}",
-        diagnostic.path.display(),
-        diagnostic.line,
-        diagnostic.column
-    );
-    let rule = format!("ian-lint/{}", diagnostic.rule);
-    let text = format!(
-        "{} {}: {}",
-        paint(&location, CYAN, color),
-        paint(&rule, RED, color),
-        highlight(&diagnostic.problem, color)
-    );
-    format!(
-        "{text}\n    {} {}\n",
-        paint("fix:", GREEN, color),
-        highlight(&diagnostic.fix, color)
-    )
 }

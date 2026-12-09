@@ -1,7 +1,7 @@
 use std::path::{Path, PathBuf};
 
 use crate::source::with_srcs;
-use ian_lint::rule::diagnostic::Diagnostic;
+use ian_lint::diagnostic::Diagnostic;
 use ian_lint::rule::ts::ajax_name::check;
 
 const PATH: &str = "web/src/util/ajax/api/account_setting.ts";
@@ -84,7 +84,7 @@ export function accountSettingUpdate() {}
             ),
         ]
     );
-    assert_eq!(found[0].rule, "ajax-name");
+    assert_eq!(found[0].rule.id, "ajax-name");
     assert_eq!(
         found[0].fix,
         "Name the function from the path of the file and the name of the handler, and end the name with `Ajax`."

@@ -27,7 +27,7 @@ fn a_panic_in_a_source_file_fails() {
     let found = with_source(Path::new("api/src/app.rs"), SOURCE, &srcs(), check);
     let lines: Vec<_> = found.iter().map(|item| item.line).collect();
     assert_eq!(lines, [2, 3, 5, 8, 9, 10]);
-    assert_eq!(found[0].rule, "no-panic");
+    assert_eq!(found[0].rule.id, "no-panic");
     assert_eq!(found[0].problem, "`unwrap` can stop the process.");
     assert_eq!(found[0].fix, "Return an error.");
     assert_eq!(found[2].problem, "`panic!` can stop the process.");

@@ -1,7 +1,7 @@
 use std::path::Path;
 
 use crate::source::with_source;
-use ian_lint::rule::diagnostic::Diagnostic;
+use ian_lint::diagnostic::Diagnostic;
 use ian_lint::rule::ts::page_action_first::check;
 
 fn diagnostics(source: &str) -> Vec<Diagnostic> {
@@ -42,7 +42,7 @@ export function Field(props) {
     assert_eq!(found.len(), 2);
     assert_eq!(found[0].line, 2);
     assert_eq!(found[0].column, 31);
-    assert_eq!(found[0].rule, "page-action-first");
+    assert_eq!(found[0].rule.id, "page-action-first");
     assert_eq!(
         found[0].problem,
         "`loginPage.action` is not a constant at the top of a component."

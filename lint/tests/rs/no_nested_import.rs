@@ -27,7 +27,7 @@ fn sample() {
     let found = with_source(Path::new("api/src/name.rs"), source, &[], check);
     let lines: Vec<_> = found.iter().map(|item| item.line).collect();
     assert_eq!(lines, vec![1, 2, 3, 6]);
-    assert_eq!(found[0].rule, "no-nested-import");
+    assert_eq!(found[0].rule.id, "no-nested-import");
     assert_eq!(
         found[0].problem,
         "The braces of this `use` contain a path or braces."

@@ -6,12 +6,16 @@ use syn::spanned::Spanned as _;
 use syn::visit::Visit;
 use syn::{ItemUse, UseTree};
 
+use crate::diagnostic::Diagnostic;
 use crate::file::rs::source::RsFile;
-use crate::rule::diagnostic::Diagnostic;
+use crate::rule::Rule;
 use crate::rule::report::RuleReport;
 use crate::rule::rs::RsRule;
 
-const RULE: &str = "no-nested-import";
+pub const RULE: Rule = Rule {
+    id: "no-nested-import",
+    reason: "A `use` with one path is easy to read, to sort, and to change.",
+};
 
 pub(crate) const RS_RULE: RsRule = RsRule::file(check);
 

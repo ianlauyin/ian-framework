@@ -1,7 +1,7 @@
 use std::path::Path;
 
 use crate::source::with_source;
-use ian_lint::rule::diagnostic::Diagnostic;
+use ian_lint::diagnostic::Diagnostic;
 use ian_lint::rule::ts::capture_action_name::check;
 
 fn diagnostics(source: &str) -> Vec<Diagnostic> {
@@ -48,7 +48,7 @@ export class LoginPage extends PageContext<Store> {
     assert_eq!(found.len(), 2);
     assert_eq!(found[0].line, 3);
     assert_eq!(found[0].column, 31);
-    assert_eq!(found[0].rule, "capture-action-name");
+    assert_eq!(found[0].rule.id, "capture-action-name");
     assert_eq!(
         found[0].problem,
         "The action name of `Logger.capture` is not `login/submit`."

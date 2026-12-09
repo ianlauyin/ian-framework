@@ -6,13 +6,17 @@ use proc_macro2::{TokenStream, TokenTree};
 use syn::spanned::Spanned as _;
 use syn::{Attribute, ImplItem, Item, Meta, TraitItem};
 
+use crate::diagnostic::Diagnostic;
 use crate::file::place::Place;
 use crate::file::rs::source::RsFile;
-use crate::rule::diagnostic::Diagnostic;
+use crate::rule::Rule;
 use crate::rule::report::RuleReport;
 use crate::rule::rs::RsRule;
 
-const RULE: &str = "test-attr";
+pub const RULE: Rule = Rule {
+    id: "test-attr",
+    reason: "Tests live in the `tests` folder. `mod tests` in `lib.rs` or `main.rs` stays.",
+};
 
 pub(crate) const RS_RULE: RsRule = RsRule::file(check);
 const TEST_ATTRS: &[&str] = &["test", "rstest", "test_case"];

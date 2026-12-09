@@ -36,7 +36,7 @@ use crate::store::Inner;
     let found = with_source(Path::new("api/src/name.rs"), source, &[], check);
     let lines: Vec<_> = found.iter().map(|item| item.line).collect();
     assert_eq!(lines, vec![2, 3, 4]);
-    assert_eq!(found[0].rule, "import-order");
+    assert_eq!(found[0].rule.id, "import-order");
     assert_eq!(found[0].problem, "This `use` is out of import order.");
     assert_eq!(found[0].fix, FIX);
     assert!(found.iter().all(|item| item.problem == found[0].problem));

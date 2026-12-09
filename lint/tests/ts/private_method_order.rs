@@ -1,7 +1,7 @@
 use std::path::Path;
 
 use crate::source::with_source;
-use ian_lint::rule::diagnostic::Diagnostic;
+use ian_lint::diagnostic::Diagnostic;
 use ian_lint::rule::ts::private_method_order::check;
 
 fn diagnostics(source: &str) -> Vec<Diagnostic> {
@@ -49,7 +49,7 @@ class B {
     let found = diagnostics(source);
     assert_eq!(found.len(), 3);
     assert_eq!(found[0].line, 2);
-    assert_eq!(found[0].rule, "private-method-order");
+    assert_eq!(found[0].rule.id, "private-method-order");
     assert_eq!(
         found[0].problem,
         "The private method `helper` is before a method that is not private."

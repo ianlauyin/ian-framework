@@ -1,7 +1,7 @@
 use std::path::{Path, PathBuf};
 
 use crate::source::with_srcs;
-use ian_lint::rule::diagnostic::Diagnostic;
+use ian_lint::diagnostic::Diagnostic;
 use ian_lint::rule::ts::component_folder::check;
 
 fn diagnostics(path: &str, source: &str) -> Vec<Diagnostic> {
@@ -47,7 +47,7 @@ fn a_component_with_a_different_name_fails() {
     let found = diagnostics("web/src/component/Button/index.tsx", source);
     assert_eq!(found.len(), 1);
     assert_eq!(found[0].line, 1);
-    assert_eq!(found[0].rule, "component-folder");
+    assert_eq!(found[0].rule.id, "component-folder");
     assert_eq!(found[0].problem, "The file has no named export `Button`.");
     assert_eq!(
         found[0].fix,
@@ -75,7 +75,7 @@ fn a_props_type_that_is_not_exported_fails() {
     let found = diagnostics("web/src/component/Button/index.tsx", source);
     assert_eq!(found.len(), 1);
     assert_eq!(found[0].line, 1);
-    assert_eq!(found[0].rule, "component-folder");
+    assert_eq!(found[0].rule.id, "component-folder");
     assert_eq!(found[0].problem, "The props type `Props` is not exported.");
     assert_eq!(found[0].fix, "Export the props type.");
 }

@@ -1,7 +1,7 @@
 use std::path::{Path, PathBuf};
 
 use crate::source::with_srcs;
-use ian_lint::rule::diagnostic::Diagnostic;
+use ian_lint::diagnostic::Diagnostic;
 use ian_lint::rule::ts::ajax_no_extends::check;
 
 const PATH: &str = "web/src/util/ajax/api/account/logout.ts";

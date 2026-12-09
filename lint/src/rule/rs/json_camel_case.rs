@@ -7,13 +7,17 @@ use syn::{
     Attribute, FnArg, GenericArgument, Item, ItemFn, PathArguments, ReturnType, Type, TypePath,
 };
 
+use crate::diagnostic::Diagnostic;
 use crate::file::place::Place;
 use crate::file::rs::source::RsFile;
-use crate::rule::diagnostic::Diagnostic;
+use crate::rule::Rule;
 use crate::rule::report::RuleReport;
 use crate::rule::rs::RsRule;
 
-const RULE: &str = "json-camel-case";
+pub const RULE: Rule = Rule {
+    id: "json-camel-case",
+    reason: "Each JSON request and response uses the same key case.",
+};
 
 pub(crate) const RS_RULE: RsRule = RsRule::file(check);
 

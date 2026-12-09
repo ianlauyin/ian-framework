@@ -7,13 +7,17 @@ use std::collections::BTreeSet;
 use syn::Item;
 use syn::spanned::Spanned as _;
 
+use crate::diagnostic::Diagnostic;
 use crate::file::rs::item::type_name;
 use crate::file::rs::source::RsFile;
-use crate::rule::diagnostic::Diagnostic;
+use crate::rule::Rule;
 use crate::rule::report::RuleReport;
 use crate::rule::rs::RsRule;
 
-const RULE: &str = "inherent-impl";
+pub const RULE: Rule = Rule {
+    id: "inherent-impl",
+    reason: "The type and its methods stay in one file. A trait impl can be in another file.",
+};
 
 pub(crate) const RS_RULE: RsRule = RsRule::file(check);
 

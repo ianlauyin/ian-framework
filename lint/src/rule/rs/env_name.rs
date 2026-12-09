@@ -12,14 +12,18 @@ use syn::spanned::Spanned as _;
 use syn::visit::Visit;
 use syn::{Expr, ExprCall, ExprLit, Ident, Item, Lit, Macro, UseTree, visit};
 
+use crate::diagnostic::Diagnostic;
 use crate::file::place::Place;
 use crate::file::rs::macro_body::stmts;
 use crate::file::rs::source::RsFile;
-use crate::rule::diagnostic::Diagnostic;
+use crate::rule::Rule;
 use crate::rule::report::RuleReport;
 use crate::rule::rs::RsRule;
 
-const RULE: &str = "env-name";
+pub const RULE: Rule = Rule {
+    id: "env-name",
+    reason: "The library does not choose an app env name.",
+};
 
 pub(crate) const RS_RULE: RsRule = RsRule::file(check);
 pub(crate) const FRAMEWORK_RS_RULE: RsRule = RsRule::file(check_framework);

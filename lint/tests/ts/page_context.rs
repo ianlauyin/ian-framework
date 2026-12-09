@@ -1,7 +1,7 @@
 use std::path::{Path, PathBuf};
 
 use crate::source::with_srcs;
-use ian_lint::rule::diagnostic::Diagnostic;
+use ian_lint::diagnostic::Diagnostic;
 use ian_lint::rule::ts::page_context::check;
 
 fn diagnostics(path: &str, source: &str) -> Vec<Diagnostic> {
@@ -66,7 +66,7 @@ class LoginPage extends PageContext<object> {}
             "The page context has no constant `initialState`.",
         ]
     );
-    assert!(found.iter().all(|item| item.rule == "page-context"));
+    assert!(found.iter().all(|item| item.rule.id == "page-context"));
     assert_eq!(
         found[0].fix,
         "Import `PageContext` from `ian-framework-fe`."

@@ -1,7 +1,7 @@
 use std::path::{Path, PathBuf};
 
 use crate::source::with_srcs;
-use ian_lint::rule::diagnostic::Diagnostic;
+use ian_lint::diagnostic::Diagnostic;
 use ian_lint::rule::ts::module_registration::check;
 
 fn diagnostics(path: &str, source: &str) -> Vec<Diagnostic> {
@@ -57,7 +57,7 @@ fn a_module_index_with_a_bad_import_fails() {
                 "The module index import `{}` is not `registerModule` or a module class.",
                 import_source(line)
             )));
-        assert_eq!(found[0].rule, "module-registration");
+        assert_eq!(found[0].rule.id, "module-registration");
     }
 }
 

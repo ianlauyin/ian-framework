@@ -31,6 +31,7 @@ impl Side {
 #[derive(Debug, PartialEq, Eq)]
 pub struct Config {
     pub ruleset: Ruleset,
+    /// The package folders. Each path is relative to the root.
     pub fe: Vec<PathBuf>,
     pub be: Vec<PathBuf>,
 }
@@ -86,7 +87,7 @@ fn package_path(root: &Path, path: &str) -> Result<PathBuf, String> {
     if path.is_empty() || relative.is_absolute() {
         return Err(format!("{FILE_NAME}: `{path}` is not a package path"));
     }
-    let mut out = root.to_path_buf();
+    let mut out = PathBuf::new();
     for part in relative.components() {
         match part {
             Component::Normal(name) => out.push(name),
@@ -94,7 +95,7 @@ fn package_path(root: &Path, path: &str) -> Result<PathBuf, String> {
             _ => return Err(format!("{FILE_NAME}: `{path}` is not a package path")),
         }
     }
-    if !out.is_dir() {
+    if !root.join(&out).is_dir() {
         return Err(format!("{FILE_NAME}: `{path}` is not a folder"));
     }
     Ok(out)

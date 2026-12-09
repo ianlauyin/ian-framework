@@ -28,7 +28,7 @@ fn run() {
     let lines: Vec<_> = found.iter().map(|item| item.line).collect();
     assert_eq!(lines, [1, 2, 5]);
     assert_eq!(found[0].column, 16);
-    assert_eq!(found[0].rule, "no-self-import");
+    assert_eq!(found[0].rule.id, "no-self-import");
     assert_eq!(found[0].problem, "The braces of this `use` contain `self`.");
     assert_eq!(found[0].fix, "Import only the module.");
 }

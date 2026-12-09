@@ -30,7 +30,7 @@ impl Item {
     }
 }
 
-pub fn parse(source: &str) -> Vec<Item> {
+pub(crate) fn parse(source: &str) -> Vec<Item> {
     let bom = if source.starts_with('\u{feff}') {
         '\u{feff}'.len_utf8()
     } else {

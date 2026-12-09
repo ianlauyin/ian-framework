@@ -5,12 +5,16 @@
 use syn::visit::Visit;
 use syn::{ItemUse, UseTree};
 
+use crate::diagnostic::Diagnostic;
 use crate::file::rs::source::RsFile;
-use crate::rule::diagnostic::Diagnostic;
+use crate::rule::Rule;
 use crate::rule::report::RuleReport;
 use crate::rule::rs::RsRule;
 
-const RULE: &str = "no-self-import";
+pub const RULE: Rule = Rule {
+    id: "no-self-import",
+    reason: "One `use` imports one thing. The module path shows the source of each item.",
+};
 
 pub(crate) const RS_RULE: RsRule = RsRule::file(check);
 

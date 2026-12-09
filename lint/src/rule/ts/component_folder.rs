@@ -12,34 +12,34 @@
 // Declare the props type before the component.
 // Why a lint rule: The folder name gives the component name, and each component has the same name for its props type. An exported props type before the component lets a caller read the props first and import them.
 
-use oxc_ast::ast::{
-    BindingPattern, Declaration, Expression, FormalParameter, Statement, TSType, TSTypeName,
-};
-use oxc_span::GetSpan as _;
-
+use crate::diagnostic::Diagnostic;
 use crate::file::place::Place;
+use crate::file::ts::declaration::declaration;
+use crate::file::ts::declared::Declared;
+use crate::file::ts::kind::Kind;
+use crate::file::ts::node::NodeIndex;
 use crate::file::ts::source::TsFile;
-use crate::rule::diagnostic::Diagnostic;
+use crate::rule::Rule;
 use crate::rule::report::RuleReport;
 use crate::rule::ts::TsRule;
 
-const RULE: &str = "component-folder";
+pub const RULE: Rule = Rule {
+    id: "component-folder",
+    reason: "The folder name gives the component name, and each component has the same name for its props type. An exported props type before the component lets a caller read the props first and import them.",
+};
 
 const PROPS: &str = "Props";
 
 pub(crate) const TS_RULE: TsRule = TsRule::source(check);
 
 pub fn check(file: &TsFile) -> Vec<Diagnostic> {
-    let Some(program) = file.program else {
-        return Vec::new();
-    };
     let place = Place::new(file.path, file.srcs);
     let ["component", .., folder, "index.tsx"] = place.parts()[..] else {
         return Vec::new();
     };
     let mut report = RuleReport::new(file.path, file.source, RULE);
-    let Some((start, params)) = program.body.iter().find_map(|statement| {
-        component(statement, folder).map(|params| (statement.span().start, params))
+    let Some((start, component)) = file.children(0).find_map(|(statement, node)| {
+        component(file, statement, folder).map(|component| (node.span.start, component))
     }) else {
         report.at_offset(
             0,
@@ -48,57 +48,50 @@ pub fn check(file: &TsFile) -> Vec<Diagnostic> {
         );
         return report.finish();
     };
-    let Some(annotation) = params
-        .first()
-        .and_then(|first| first.type_annotation.as_ref())
-    else {
+    let Some(props_type) = first_param_type(file, component) else {
         return report.finish();
     };
-    let props_type = &annotation.type_annotation;
-    let TSType::TSTypeReference(reference) = props_type else {
-        report.at_offset(
-            props_type.span().start,
-            format!("The props type does not have the name `{PROPS}`."),
-            format!("Name the props type `{PROPS}`, and declare it as an interface."),
-        );
-        return report.finish();
-    };
-    let TSTypeName::IdentifierReference(name) = &reference.type_name else {
-        report.at_offset(
-            reference.span.start,
-            format!("The props type does not have the name `{PROPS}`."),
-            format!("Name the props type `{PROPS}`, and declare it as an interface."),
-        );
-        return report.finish();
-    };
-    if name.name.as_str() != PROPS {
-        report.at_offset(
-            name.span.start,
-            format!(
-                "The props type `{}` does not have the name `{PROPS}`.",
-                name.name
-            ),
+    let offset = file.span(props_type).start;
+    match file.kind(props_type) {
+        Kind::TypeReference { name: PROPS } => check_props(&mut report, file, start),
+        Kind::TypeReference { name } if !name.contains('.') => report.at_offset(
+            offset,
+            format!("The props type `{name}` does not have the name `{PROPS}`."),
             format!("Name the props type `{PROPS}`."),
-        );
-        return report.finish();
+        ),
+        _ => report.at_offset(
+            offset,
+            format!("The props type does not have the name `{PROPS}`."),
+            format!("Name the props type `{PROPS}`, and declare it as an interface."),
+        ),
     }
-    check_props(&mut report, &program.body, start);
     report.finish()
 }
 
-fn check_props(report: &mut RuleReport<'_>, body: &[Statement<'_>], component_start: u32) {
-    let Some(props) = body.iter().find_map(props_declaration) else {
+fn check_props(report: &mut RuleReport<'_>, file: &TsFile, component_start: u32) {
+    let props = file.children(0).find_map(|(statement, node)| {
+        let (declared, exported) = declaration(file, statement);
+        let Kind::TypeDeclaration {
+            name: PROPS,
+            is_interface,
+            ..
+        } = *file.kind(declared)
+        else {
+            return None;
+        };
+        Some((node.span.start, exported, is_interface))
+    });
+    let Some((offset, exported, is_interface)) = props else {
         return;
     };
-    let offset = props.offset;
-    if !props.interface {
+    if !is_interface {
         report.at_offset(
             offset,
             format!("The props type `{PROPS}` is not an interface."),
             "Declare the props type as an interface.",
         );
     }
-    if !props.exported {
+    if !exported {
         report.at_offset(
             offset,
             format!("The props type `{PROPS}` is not exported."),
@@ -114,53 +107,39 @@ fn check_props(report: &mut RuleReport<'_>, body: &[Statement<'_>], component_st
     }
 }
 
-struct PropsDeclaration {
-    offset: u32,
-    exported: bool,
-    interface: bool,
-}
-
-fn props_declaration(statement: &Statement<'_>) -> Option<PropsDeclaration> {
-    let (declaration, exported) = match statement {
-        Statement::ExportDeclaration(export) => (&export.declaration, true),
-        _ => (statement.as_declaration()?, false),
-    };
-    let (name, interface) = match declaration {
-        Declaration::TSInterfaceDeclaration(interface) => (interface.id.name.as_str(), true),
-        Declaration::TSTypeAliasDeclaration(alias) => (alias.id.name.as_str(), false),
-        _ => return None,
-    };
-    (name == PROPS).then_some(PropsDeclaration {
-        offset: statement.span().start,
-        exported,
-        interface,
-    })
-}
-
-fn component<'a, 'ast>(
-    statement: &'a Statement<'ast>,
-    name: &str,
-) -> Option<&'a [FormalParameter<'ast>]> {
-    let Statement::ExportDeclaration(export) = statement else {
+/// The function or the declarator of the component `name`, when the statement exports it.
+fn component(file: &TsFile, statement: NodeIndex, name: &str) -> Option<NodeIndex> {
+    let (declared, true) = declaration(file, statement) else {
         return None;
     };
-    match &export.declaration {
-        Declaration::FunctionDeclaration(function) => function
-            .id
-            .as_ref()
-            .is_some_and(|id| id.name.as_str() == name)
-            .then_some(function.params.items.as_slice()),
-        Declaration::VariableDeclaration(variable) => variable
-            .declarations
-            .iter()
-            .find(|declarator| {
-                matches!(&declarator.id, BindingPattern::BindingIdentifier(id) if id.name.as_str() == name)
-            })
-            .map(|declarator| match &declarator.init {
-                Some(Expression::ArrowFunctionExpression(arrow)) => arrow.params.items.as_slice(),
-                Some(Expression::FunctionExpression(function)) => function.params.items.as_slice(),
-                _ => &[],
-            }),
+    match file.kind(declared) {
+        Kind::Function(function) => function.name.is_some_and(|found| found.text == name).then_some(declared),
+        Kind::Variables { .. } => file
+            .children(declared)
+            .find(|(_, declarator)| matches!(&declarator.kind, Kind::Declarator { declared: Declared::Name(found), .. } if found.text == name))
+            .map(|(declarator, _)| declarator),
         _ => None,
     }
+}
+
+fn first_param_type(file: &TsFile, component: NodeIndex) -> Option<NodeIndex> {
+    let function = if let Kind::Declarator { init, .. } = file.kind(component) {
+        (*init)?
+    } else {
+        component
+    };
+    if !matches!(file.kind(function), Kind::Function(_)) {
+        return None;
+    }
+    let (params, _) = file
+        .children(function)
+        .find(|(_, child)| matches!(child.kind, Kind::Params))?;
+    let (_, first) = file.children(params).next()?;
+    let Kind::Param {
+        type_annotation, ..
+    } = first.kind
+    else {
+        return None;
+    };
+    type_annotation
 }

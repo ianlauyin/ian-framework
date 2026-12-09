@@ -6,13 +6,17 @@ use syn::spanned::Spanned as _;
 use syn::visit::Visit;
 use syn::{Macro, Path as SynPath, UseTree, visit};
 
+use crate::diagnostic::Diagnostic;
 use crate::file::rs::macro_body::stmts;
 use crate::file::rs::source::RsFile;
-use crate::rule::diagnostic::Diagnostic;
+use crate::rule::Rule;
 use crate::rule::report::RuleReport;
 use crate::rule::rs::RsRule;
 
-const RULE: &str = "super-path";
+pub const RULE: Rule = Rule {
+    id: "super-path",
+    reason: "A `super::super` path breaks when the module moves.",
+};
 
 pub(crate) const RS_RULE: RsRule = RsRule::file(check);
 

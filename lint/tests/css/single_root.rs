@@ -1,8 +1,8 @@
 use std::path::{Path, PathBuf};
 
 use crate::source::with_srcs;
+use ian_lint::diagnostic::Diagnostic;
 use ian_lint::rule::css::single_root::check;
-use ian_lint::rule::diagnostic::Diagnostic;
 
 fn diagnostics(path: &str, source: &str) -> Vec<Diagnostic> {
     with_srcs(Path::new(path), source, &[PathBuf::from("web/src")], check)
@@ -44,7 +44,7 @@ fn an_index_css_with_more_than_one_root_selector_fails() {
     let found = diagnostics("web/src/component/Button/index.css", SOURCE);
     let lines: Vec<_> = found.iter().map(|item| item.line).collect();
     assert_eq!(lines, [5, 6]);
-    assert_eq!(found[0].rule, "css-single-root");
+    assert_eq!(found[0].rule.id, "css-single-root");
     assert_eq!(
         found[0].problem,
         "The file has more than one root selector."

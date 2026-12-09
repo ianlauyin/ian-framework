@@ -1,7 +1,7 @@
 use std::path::Path;
 
 use crate::source::with_source;
-use ian_lint::rule::diagnostic::Diagnostic;
+use ian_lint::diagnostic::Diagnostic;
 use ian_lint::rule::rs::private_static::check;
 
 fn lint(source: &str) -> Vec<Diagnostic> {
@@ -36,7 +36,7 @@ extern \"C\" {
     assert_eq!(found.len(), 4);
     assert_eq!(found[0].line, 1);
     assert_eq!(found[0].column, 1);
-    assert_eq!(found[0].rule, "private-static");
+    assert_eq!(found[0].rule.id, "private-static");
     assert_eq!(found[0].problem, "`LEFT` is not a private static.");
     assert_eq!(found[0].fix, "Remove the visibility.");
     assert_eq!(found[1].line, 2);

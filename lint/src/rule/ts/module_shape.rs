@@ -12,19 +12,21 @@
 // Keep only `initialStore` and the module class in the file.
 // Why a lint rule: Each module has the same shape, and only a page or a module gets the module, through `this.modules`.
 
-use oxc_ast::ast::{
-    BindingPattern, Declaration, Statement, VariableDeclaration, VariableDeclarationKind,
-};
-use oxc_span::GetSpan as _;
-
+use crate::diagnostic::Diagnostic;
 use crate::file::place::Place;
-use crate::file::ts::declaration::{Constant, constant, extends, imports};
+use crate::file::ts::declaration::{Constant, constant, declaration, imports};
+use crate::file::ts::declared::Declared;
+use crate::file::ts::kind::Kind;
+use crate::file::ts::node::NodeIndex;
 use crate::file::ts::source::TsFile;
-use crate::rule::diagnostic::Diagnostic;
+use crate::rule::Rule;
 use crate::rule::report::RuleReport;
 use crate::rule::ts::TsRule;
 
-const RULE: &str = "module-shape";
+pub const RULE: Rule = Rule {
+    id: "module-shape",
+    reason: "Each module has the same shape, and only a page or a module gets the module, through `this.modules`.",
+};
 
 const BASE: &str = "Module";
 const PACKAGE: &str = "ian-framework-fe";
@@ -34,16 +36,13 @@ const TYPES: &str = "./type";
 pub(crate) const TS_RULE: TsRule = TsRule::source(check);
 
 pub fn check(file: &TsFile) -> Vec<Diagnostic> {
-    let Some(program) = file.program else {
-        return Vec::new();
-    };
     let place = Place::new(file.path, file.srcs);
     let ["module", folder, "index.ts"] = place.parts()[..] else {
         return Vec::new();
     };
     let class = format!("{}{BASE}", pascal_case(folder));
     let mut report = RuleReport::new(file.path, file.source, RULE);
-    if !imports(program, PACKAGE)
+    if !imports(file, PACKAGE)
         .iter()
         .any(|(imported, local)| *imported == BASE && *local == BASE)
     {
@@ -53,7 +52,7 @@ pub fn check(file: &TsFile) -> Vec<Diagnostic> {
             format!("Import `{BASE}` from `{PACKAGE}`."),
         );
     }
-    match constant(program, INITIAL) {
+    match constant(file, INITIAL) {
         Constant::Absent => report.at_offset(
             0,
             format!("The module has no constant `{INITIAL}`."),
@@ -61,38 +60,35 @@ pub fn check(file: &TsFile) -> Vec<Diagnostic> {
         ),
         Constant::Untyped(offset) => report_type(&mut report, offset),
         Constant::Typed(offset, name) => {
-            if !imports(program, TYPES)
-                .iter()
-                .any(|(_, local)| *local == name)
-            {
+            if !imports(file, TYPES).iter().any(|(_, local)| *local == name) {
                 report_type(&mut report, offset);
             }
         }
     }
-    let has_class = program
-        .body
-        .iter()
-        .any(|statement| is_module_class(statement, &class));
-    for statement in &program.body {
-        if matches!(statement, Statement::ImportDeclaration(_)) {
+    let has_class = file
+        .children(0)
+        .any(|(statement, _)| is_module_class(file, statement, &class));
+    for (statement, node) in file.children(0) {
+        if matches!(node.kind, Kind::Import { .. }) {
             continue;
         }
-        if let Some(name) = type_name(statement) {
+        let (declared, _) = declaration(file, statement);
+        if let Kind::TypeDeclaration { name, .. } = file.kind(declared) {
             report.at_offset(
-                statement.span().start,
+                node.span.start,
                 format!("The type `{name}` is in the `index.ts` of a module."),
                 "Move the type to `type.ts`.",
             );
             continue;
         }
-        if is_module_class(statement, &class) || is_initial_store(statement) {
+        if is_module_class(file, statement, &class) || is_initial_store(file, declared) {
             continue;
         }
-        if !has_class && is_class(statement) {
+        if !has_class && matches!(file.kind(declared), Kind::Class { .. }) {
             continue;
         }
         report.at_offset(
-            statement.span().start,
+            node.span.start,
             format!(
                 "The `index.ts` of a module has code that is not `{INITIAL}` or the module class."
             ),
@@ -120,58 +116,23 @@ fn report_type(report: &mut RuleReport<'_>, offset: u32) {
     );
 }
 
-fn type_name<'a>(statement: &'a Statement<'_>) -> Option<&'a str> {
-    match statement {
-        Statement::TSTypeAliasDeclaration(item) => Some(item.id.name.as_str()),
-        Statement::TSInterfaceDeclaration(item) => Some(item.id.name.as_str()),
-        Statement::ExportDeclaration(export) => match &export.declaration {
-            Declaration::TSTypeAliasDeclaration(item) => Some(item.id.name.as_str()),
-            Declaration::TSInterfaceDeclaration(item) => Some(item.id.name.as_str()),
-            _ => None,
-        },
-        _ => None,
-    }
+fn is_module_class(file: &TsFile, statement: NodeIndex, name: &str) -> bool {
+    let (class, exported) = declaration(file, statement);
+    exported
+        && matches!(file.kind(class), Kind::Class { name: Some(found), extends: Some(BASE), .. } if *found == name)
 }
 
-fn is_module_class(statement: &Statement<'_>, name: &str) -> bool {
-    let Statement::ExportDeclaration(export) = statement else {
-        return false;
-    };
-    let Declaration::ClassDeclaration(class) = &export.declaration else {
-        return false;
-    };
-    extends(class, BASE) && class.id.as_ref().is_some_and(|id| id.name.as_str() == name)
-}
-
-fn is_class(statement: &Statement<'_>) -> bool {
-    match statement {
-        Statement::ClassDeclaration(_) => true,
-        Statement::ExportDeclaration(export) => {
-            matches!(export.declaration, Declaration::ClassDeclaration(_))
-        }
-        _ => false,
-    }
-}
-
-fn is_initial_store(statement: &Statement<'_>) -> bool {
-    let variable = match statement {
-        Statement::VariableDeclaration(variable) => variable,
-        Statement::ExportDeclaration(export) => match &export.declaration {
-            Declaration::VariableDeclaration(variable) => variable,
-            _ => return false,
-        },
-        _ => return false,
-    };
-    is_initial_store_variable(variable)
-}
-
-fn is_initial_store_variable(variable: &VariableDeclaration<'_>) -> bool {
-    if variable.kind != VariableDeclarationKind::Const || variable.declarations.len() != 1 {
+fn is_initial_store(file: &TsFile, variables: NodeIndex) -> bool {
+    if !matches!(file.kind(variables), Kind::Variables { is_const: true, .. }) {
         return false;
     }
-    variable.declarations.iter().any(|declarator| {
-        matches!(&declarator.id, BindingPattern::BindingIdentifier(id) if id.name.as_str() == INITIAL)
-    })
+    let mut declarators = file
+        .children(variables)
+        .filter(|(_, child)| matches!(child.kind, Kind::Declarator { .. }));
+    matches!(
+        (declarators.next(), declarators.next()),
+        (Some((_, declarator)), None) if matches!(&declarator.kind, Kind::Declarator { declared: Declared::Name(name), .. } if name.text == INITIAL)
+    )
 }
 
 fn pascal_case(name: &str) -> String {

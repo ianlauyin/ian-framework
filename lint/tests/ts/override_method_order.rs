@@ -1,7 +1,7 @@
 use std::path::Path;
 
 use crate::source::with_source;
-use ian_lint::rule::diagnostic::Diagnostic;
+use ian_lint::diagnostic::Diagnostic;
 use ian_lint::rule::ts::override_method_order::check;
 
 fn diagnostics(source: &str) -> Vec<Diagnostic> {
@@ -47,7 +47,7 @@ class C {
     let found = diagnostics(source);
     assert_eq!(found.len(), 3);
     assert_eq!(found[0].line, 2);
-    assert_eq!(found[0].rule, "override-method-order");
+    assert_eq!(found[0].rule.id, "override-method-order");
     assert_eq!(
         found[0].problem,
         "The override method `save` is before the constructor."

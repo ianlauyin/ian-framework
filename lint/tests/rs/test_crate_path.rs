@@ -23,7 +23,7 @@ fn a_super_path_in_a_test_file_fails() {
         let found = with_source(Path::new(path), SOURCE, &srcs(), check);
         let lines: Vec<_> = found.iter().map(|item| item.line).collect();
         assert_eq!(lines, [1, 2, 5, 6]);
-        assert_eq!(found[0].rule, "test-crate-path");
+        assert_eq!(found[0].rule.id, "test-crate-path");
         assert_eq!(found[0].problem, "A test file uses a `super` path.");
         assert_eq!(found[0].fix, "Use a `crate::` path.");
     }

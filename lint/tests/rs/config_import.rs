@@ -65,7 +65,7 @@ fn env_and_secret_outside_config_rs_fail() {
         let found = with_source(Path::new(path), SOURCE, &srcs(), check);
         let lines: Vec<_> = found.iter().map(|item| item.line).collect();
         assert_eq!(lines, [1, 2, 3, 4, 5, 6, 7, 10, 11]);
-        assert!(found.iter().all(|item| item.rule == "config-import"));
+        assert!(found.iter().all(|item| item.rule.id == "config-import"));
         assert_eq!(
             found[0].problem,
             "`ian_framework_rs::env` is used outside `config.rs`."

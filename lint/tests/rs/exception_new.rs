@@ -43,7 +43,7 @@ fn build() {
     let found = with_source(Path::new("api/src/exception.rs"), source, &srcs(), check);
     assert_eq!(found.len(), 1);
     assert_eq!(found[0].line, 2);
-    assert_eq!(found[0].rule, "exception-new");
+    assert_eq!(found[0].rule.id, "exception-new");
     assert_eq!(
         found[0].problem,
         "`Exception::__new` builds an `Exception` outside `exception.rs`."
@@ -63,7 +63,7 @@ fn build() {
         let found = with_source(Path::new("api/src/app.rs"), source, &srcs(), check_file);
         assert_eq!(found.len(), 2);
         assert_eq!(found[0].line, 2);
-        assert_eq!(found[0].rule, "exception-new");
+        assert_eq!(found[0].rule.id, "exception-new");
         assert_eq!(
             found[0].problem,
             "`Exception::__new` builds an `Exception` outside `exception.rs`."

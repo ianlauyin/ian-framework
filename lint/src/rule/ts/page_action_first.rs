@@ -2,19 +2,17 @@
 // Declare `const pageAction = {page}.action;` as a statement of the component body, and use the constant.
 // Why a lint rule: `action` reads the page from the context. An event handler runs with no owner, so the read throws there.
 
-use oxc_ast::ast::{
-    Declaration, ExportDefaultDeclarationKind, Expression, Function, Statement,
-    StaticMemberExpression, VariableDeclarationKind,
-};
-use oxc_ast_visit::Visit;
-use oxc_ast_visit::walk::walk_static_member_expression;
-
+use crate::diagnostic::Diagnostic;
+use crate::file::ts::kind::Kind;
 use crate::file::ts::source::TsFile;
-use crate::rule::diagnostic::Diagnostic;
+use crate::rule::Rule;
 use crate::rule::report::RuleReport;
 use crate::rule::ts::TsRule;
 
-const RULE: &str = "page-action-first";
+pub const RULE: Rule = Rule {
+    id: "page-action-first",
+    reason: "`action` reads the page from the context. An event handler runs with no owner, so the read throws there.",
+};
 
 const PROPERTY: &str = "action";
 const SUFFIX: &str = "Page";
@@ -22,87 +20,56 @@ const SUFFIX: &str = "Page";
 pub(crate) const TS_RULE: TsRule = TsRule::source(check);
 
 pub fn check(file: &TsFile) -> Vec<Diagnostic> {
-    let Some(program) = file.program else {
-        return Vec::new();
-    };
     let mut report = RuleReport::new(file.path, file.source, RULE);
-    let mut allowed = Vec::new();
-    for statement in &program.body {
-        match statement {
-            Statement::FunctionDeclaration(function) => constants(&mut allowed, function),
-            Statement::ExportDeclaration(export) => {
-                if let Declaration::FunctionDeclaration(function) = &export.declaration {
-                    constants(&mut allowed, function);
-                }
-            }
-            Statement::ExportDefaultDeclaration(export) => {
-                if let ExportDefaultDeclarationKind::FunctionDeclaration(function) =
-                    &export.declaration
-                {
-                    constants(&mut allowed, function);
-                }
-            }
-            _ => {}
+    for (member, node) in file.nodes.iter().enumerate() {
+        let Kind::Member {
+            object,
+            property: PROPERTY,
+        } = node.kind
+        else {
+            continue;
+        };
+        let Some(page) = file
+            .identifier_name(object)
+            .filter(|name| name.ends_with(SUFFIX))
+        else {
+            continue;
+        };
+        if is_component_constant(file, member) {
+            continue;
         }
+        report.at_offset(
+            node.span.start,
+            format!("`{page}.{PROPERTY}` is not a constant at the top of a component."),
+            format!("Declare `const pageAction = {page}.{PROPERTY};` as a statement of the component body, and use the constant."),
+        );
     }
-    let mut reads = Reads {
-        report: &mut report,
-        allowed,
-    };
-    reads.visit_program(program);
     report.finish()
 }
 
-struct Reads<'a, 'b> {
-    report: &'b mut RuleReport<'a>,
-    allowed: Vec<u32>,
-}
-
-impl<'ast> Visit<'ast> for Reads<'_, '_> {
-    fn visit_static_member_expression(&mut self, it: &StaticMemberExpression<'ast>) {
-        if let Some(page) = page(it)
-            && !self.allowed.contains(&it.span.start)
-        {
-            self.report.at_offset(
-                it.span.start,
-                format!("`{page}.{PROPERTY}` is not a constant at the top of a component."),
-                format!(
-                    "Declare `const pageAction = {page}.{PROPERTY};` as a statement of the component body, and use the constant."
-                ),
-            );
-        }
-        walk_static_member_expression(self, it);
-    }
-}
-
-fn constants(allowed: &mut Vec<u32>, function: &Function<'_>) {
-    let Some(body) = &function.body else {
-        return;
+/// The node at `member` is the full value of a `const` that is a direct statement of the body of a top-level function declaration.
+fn is_component_constant(file: &TsFile, member: usize) -> bool {
+    let mut ancestors = file.ancestors(member);
+    let mut next = || {
+        ancestors
+            .next()
+            .map(|ancestor| (ancestor, file.kind(ancestor)))
     };
-    for statement in &body.statements {
-        let Statement::VariableDeclaration(variable) = statement else {
-            continue;
-        };
-        if variable.kind != VariableDeclarationKind::Const {
-            continue;
-        }
-        for declarator in &variable.declarations {
-            if let Some(Expression::StaticMemberExpression(member)) = &declarator.init
-                && page(member).is_some()
-            {
-                allowed.push(member.span.start);
-            }
-        }
+    if !matches!(next(), Some((_, Kind::Declarator { init: Some(init), .. })) if *init == member) {
+        return false;
     }
-}
-
-fn page<'a>(member: &'a StaticMemberExpression<'_>) -> Option<&'a str> {
-    if member.property.name.as_str() != PROPERTY {
-        return None;
+    if !matches!(next(), Some((_, Kind::Variables { is_const: true, .. }))) {
+        return false;
     }
-    let Expression::Identifier(object) = &member.object else {
-        return None;
-    };
-    let name = object.name.as_str();
-    name.ends_with(SUFFIX).then_some(name)
+    if !matches!(next(), Some((_, Kind::FunctionBody))) {
+        return false;
+    }
+    if !matches!(next(), Some((_, Kind::Function(function))) if !function.is_arrow) {
+        return false;
+    }
+    match next() {
+        Some((0, _)) => true,
+        Some((_, Kind::Export | Kind::ExportDefault)) => matches!(next(), Some((0, _))),
+        _ => false,
+    }
 }

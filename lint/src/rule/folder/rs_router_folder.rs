@@ -5,17 +5,21 @@
 use std::path::{Path, PathBuf};
 
 use crate::config::Side;
-use crate::files::{FileSet, file_name, without_dot};
-use crate::rule::diagnostic::Diagnostic;
+use crate::diagnostic::Diagnostic;
+use crate::file_tree::{FileTree, file_name, without_dot};
+use crate::rule::Rule;
 use crate::rule::folder::FolderRule;
 
-const RULE: &str = "router-folder";
+pub const RULE: Rule = Rule {
+    id: "router-folder",
+    reason: "Each feature of the API is one folder or one file, so a new access tier or a new permission does not move a file.",
+};
 
 const TIERS: [&str; 2] = ["public", "protected"];
 
 pub(crate) const FOLDER_RULE: FolderRule = FolderRule::new(Side::Be, check);
 
-pub fn check(path: &Path, _files: &FileSet, srcs: &[PathBuf]) -> Vec<Diagnostic> {
+pub fn check(path: &Path, _files: &FileTree, srcs: &[PathBuf]) -> Vec<Diagnostic> {
     let folder = without_dot(path);
     let name = file_name(path);
     if !TIERS.contains(&name)

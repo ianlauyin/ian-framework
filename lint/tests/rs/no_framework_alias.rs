@@ -23,7 +23,7 @@ use ian_framework_rs::exception::{Exception as Error, Severity};
     let found = with_source(Path::new("api/src/app.rs"), source, &[], check);
     let lines: Vec<_> = found.iter().map(|item| item.line).collect();
     assert_eq!(lines, [1, 2]);
-    assert_eq!(found[0].rule, "no-framework-alias");
+    assert_eq!(found[0].rule.id, "no-framework-alias");
     assert_eq!(
         found[0].problem,
         "This `use` gives an alias to an `ian_framework_rs` item."

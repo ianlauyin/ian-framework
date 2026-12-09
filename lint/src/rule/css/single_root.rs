@@ -2,16 +2,20 @@
 // Keep one root selector. Nest each other selector in its block.
 // Why a lint rule: The styles of one `index.css` stay under the root of its component.
 
+use crate::diagnostic::Diagnostic;
 use crate::file::css::parse::Kind;
 use crate::file::css::selector::selectors;
 use crate::file::css::source::CssFile;
 use crate::file::place::Place;
-use crate::files::file_name;
+use crate::file_tree::file_name;
+use crate::rule::Rule;
 use crate::rule::css::CssRule;
-use crate::rule::diagnostic::Diagnostic;
 use crate::rule::report::RuleReport;
 
-const RULE: &str = "css-single-root";
+pub const RULE: Rule = Rule {
+    id: "css-single-root",
+    reason: "The styles of one `index.css` stay under the root of its component.",
+};
 
 const FILE: &str = "index.css";
 
@@ -23,7 +27,7 @@ pub fn check(file: &CssFile) -> Vec<Diagnostic> {
     }
     let mut report = RuleReport::new(file.path, file.source, RULE);
     let mut roots = 0;
-    for item in file.items {
+    for item in &file.items {
         let Kind::Rule { selector_end, .. } = &item.kind else {
             continue;
         };

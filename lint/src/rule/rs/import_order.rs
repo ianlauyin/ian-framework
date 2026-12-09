@@ -7,12 +7,16 @@ use std::collections::BTreeSet;
 use syn::spanned::Spanned as _;
 use syn::{Item, ItemUse, UseTree, Visibility};
 
+use crate::diagnostic::Diagnostic;
 use crate::file::rs::source::RsFile;
-use crate::rule::diagnostic::Diagnostic;
+use crate::rule::Rule;
 use crate::rule::report::RuleReport;
 use crate::rule::rs::RsRule;
 
-const RULE: &str = "import-order";
+pub const RULE: Rule = Rule {
+    id: "import-order",
+    reason: "That order keeps the imports from each source in one place.",
+};
 
 pub(crate) const RS_RULE: RsRule = RsRule::file(check);
 

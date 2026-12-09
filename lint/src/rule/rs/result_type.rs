@@ -5,13 +5,17 @@
 use syn::spanned::Spanned as _;
 use syn::{GenericArgument, ImplItem, Item, PathArguments, PathSegment, ReturnType, Type};
 
+use crate::diagnostic::Diagnostic;
 use crate::file::place::Place;
 use crate::file::rs::source::RsFile;
-use crate::rule::diagnostic::Diagnostic;
+use crate::rule::Rule;
 use crate::rule::report::RuleReport;
 use crate::rule::rs::RsRule;
 
-const RULE: &str = "result-type";
+pub const RULE: Rule = Rule {
+    id: "result-type",
+    reason: "A failure is an `Exception`. A trait impl keeps the trait's error type.",
+};
 
 pub(crate) const RS_RULE: RsRule = RsRule::file(check);
 

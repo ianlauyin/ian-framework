@@ -5,14 +5,18 @@
 use syn::visit::Visit;
 use syn::{Macro, Path as SynPath, UseTree, VisRestricted, visit};
 
+use crate::diagnostic::Diagnostic;
 use crate::file::place::Place;
 use crate::file::rs::macro_body::stmts;
 use crate::file::rs::source::RsFile;
-use crate::rule::diagnostic::Diagnostic;
+use crate::rule::Rule;
 use crate::rule::report::RuleReport;
 use crate::rule::rs::RsRule;
 
-const RULE: &str = "test-crate-path";
+pub const RULE: Rule = Rule {
+    id: "test-crate-path",
+    reason: "A `crate::` path in a test stays valid when the test file moves.",
+};
 
 pub(crate) const RS_RULE: RsRule = RsRule::file(check);
 

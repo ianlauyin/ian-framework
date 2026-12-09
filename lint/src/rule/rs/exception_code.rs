@@ -8,14 +8,18 @@ use proc_macro2::{Span, TokenStream, TokenTree};
 use syn::visit::Visit;
 use syn::{Expr, ExprLit, Lit, Macro, visit};
 
+use crate::diagnostic::Diagnostic;
 use crate::file::place::Place;
 use crate::file::rs::macro_body::stmts;
 use crate::file::rs::source::RsFile;
-use crate::rule::diagnostic::Diagnostic;
+use crate::rule::Rule;
 use crate::rule::report::RuleReport;
 use crate::rule::rs::RsRule;
 
-const RULE: &str = "exception-code";
+pub const RULE: Rule = Rule {
+    id: "exception-code",
+    reason: "The error code is a constant.",
+};
 
 pub(crate) const RS_RULE: RsRule = RsRule::file(check);
 

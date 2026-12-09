@@ -35,7 +35,7 @@ impl Tube {
     let found = with_source(Path::new("api/src/other.rs"), source, &[], check);
     assert_eq!(found.len(), 1);
     assert_eq!(found[0].line, 1);
-    assert_eq!(found[0].rule, "inherent-impl");
+    assert_eq!(found[0].rule.id, "inherent-impl");
     assert_eq!(
         found[0].problem,
         "The inherent impl of `Tube` is outside the file that defines `Tube`."

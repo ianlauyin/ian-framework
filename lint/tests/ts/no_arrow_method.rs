@@ -1,7 +1,7 @@
 use std::path::Path;
 
 use crate::source::with_source;
-use ian_lint::rule::diagnostic::Diagnostic;
+use ian_lint::diagnostic::Diagnostic;
 use ian_lint::rule::ts::no_arrow_method::check;
 
 fn diagnostics(source: &str) -> Vec<Diagnostic> {
@@ -39,7 +39,7 @@ export abstract class B extends Module<State> {
     let found = diagnostics(source);
     assert_eq!(found.len(), 2);
     assert_eq!(found[0].line, 2);
-    assert_eq!(found[0].rule, "no-arrow-method");
+    assert_eq!(found[0].rule.id, "no-arrow-method");
     assert_eq!(found[0].problem, "`load` is an arrow function.");
     assert_eq!(found[0].fix, "Write the method as a class method.");
     assert_eq!(found[1].line, 5);

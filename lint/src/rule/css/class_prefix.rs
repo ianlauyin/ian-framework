@@ -9,15 +9,19 @@
 // Start the class with `{prefix}`.
 // Why a lint rule: The name of a class gives the component or the page that owns the class.
 
+use crate::diagnostic::Diagnostic;
 use crate::file::css::parse::{Item, Kind};
 use crate::file::css::selector::{classes, is_css_ws_char, name_end, selectors};
 use crate::file::css::source::CssFile;
 use crate::file::place::Place;
+use crate::rule::Rule;
 use crate::rule::css::CssRule;
-use crate::rule::diagnostic::Diagnostic;
 use crate::rule::report::RuleReport;
 
-const RULE: &str = "css-class-prefix";
+pub const RULE: Rule = Rule {
+    id: "css-class-prefix",
+    reason: "The name of a class gives the component or the page that owns the class.",
+};
 
 const SHARED: &str = "g-";
 const GROUPS: [&str; 4] = ["@media", "@supports", "@container", "@layer"];
@@ -57,7 +61,7 @@ pub fn check(file: &CssFile) -> Vec<Diagnostic> {
         source: file.source,
         owner,
     };
-    pass.walk(file.items, None);
+    pass.walk(&file.items, None);
     pass.report.finish()
 }
 

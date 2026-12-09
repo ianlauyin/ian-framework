@@ -1,7 +1,7 @@
 use std::fs;
 use std::path::Path;
 
-use ian_lint::{Report, Side, check};
+use ian_lint::{Report, Side, lint};
 
 use crate::project::{CONFIG, project};
 
@@ -9,13 +9,13 @@ fn report(name: &str, files: &[(&str, &[u8])], side: Side) -> Report {
     let mut all = vec![("lint.config.json", CONFIG.as_bytes())];
     all.extend_from_slice(files);
     let root = project(name, &all);
-    let report = check(&root, side);
+    let report = lint(&root, side);
     fs::remove_dir_all(root).expect("test folder is removed");
     report
 }
 
 fn rules(report: &Report) -> Vec<&str> {
-    report.diagnostics.iter().map(|item| item.rule).collect()
+    report.diagnostics.iter().map(|item| item.rule.id).collect()
 }
 
 const FILES: &[(&str, &[u8])] = &[
@@ -172,8 +172,32 @@ fn a_file_that_the_linter_cannot_read_is_a_failure() {
 #[test]
 fn a_root_with_no_config_is_a_failure() {
     let root = project("run-config", &[]);
-    let report = check(&root, Side::All);
+    let report = lint(&root, Side::All);
     fs::remove_dir_all(root).expect("test folder is removed");
     assert!(report.diagnostics.is_empty());
     assert_eq!(report.failures.len(), 1);
+}
+
+#[test]
+fn an_ignore_comment_stops_its_rule_on_one_line() {
+    let files: &[(&str, &[u8])] = &[
+        (
+            "api/src/lib.rs",
+            b"// ian-lint-ignore private-static: the reason\npub static A: u32 = 1;\npub static B: u32 = 1; // ian-lint-ignore private-static: the reason\npub static C: u32 = 1;\n",
+        ),
+        (
+            "web/src/a.ts",
+            b"// ian-lint-ignore no-top-level-arrow: the reason\nconst a = () => 1;\nconst b = () => 1;\n",
+        ),
+    ];
+    let report = report("run-ignore", files, Side::All);
+    let found: Vec<_> = report
+        .diagnostics
+        .iter()
+        .map(|item| (item.line, item.rule.id))
+        .collect();
+    assert_eq!(
+        found,
+        vec![(4, "private-static"), (3, "no-top-level-arrow")]
+    );
 }

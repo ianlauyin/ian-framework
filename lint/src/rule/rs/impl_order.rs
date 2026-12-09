@@ -7,13 +7,17 @@ use std::collections::BTreeSet;
 use syn::spanned::Spanned as _;
 use syn::{Item, Visibility};
 
+use crate::diagnostic::Diagnostic;
 use crate::file::rs::item::type_name;
 use crate::file::rs::source::RsFile;
-use crate::rule::diagnostic::Diagnostic;
+use crate::rule::Rule;
 use crate::rule::report::RuleReport;
 use crate::rule::rs::RsRule;
 
-const RULE: &str = "impl-order";
+pub const RULE: Rule = Rule {
+    id: "impl-order",
+    reason: "The methods of a public type come before the trait impls.",
+};
 
 pub(crate) const RS_RULE: RsRule = RsRule::file(check);
 

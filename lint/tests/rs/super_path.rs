@@ -29,7 +29,7 @@ fn sample() {
     let found = with_source(Path::new("api/src/child.rs"), source, &[], check);
     assert_eq!(found.len(), 2);
     assert_eq!(found[0].line, 1);
-    assert_eq!(found[0].rule, "super-path");
+    assert_eq!(found[0].rule.id, "super-path");
     assert_eq!(found[0].problem, "The path uses `super::super`.");
     assert_eq!(found[0].fix, "Use a `crate::` path.");
     assert_eq!(found[1].line, 4);

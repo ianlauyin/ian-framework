@@ -1,6 +1,5 @@
 use std::path::{Path, PathBuf};
 
-use ian_lint::file::css::parse;
 use ian_lint::file::css::source::CssFile;
 
 pub(crate) fn with_source<T>(path: &Path, source: &str, f: impl FnOnce(&CssFile) -> T) -> T {
@@ -13,6 +12,5 @@ pub(crate) fn with_srcs<T>(
     srcs: &[PathBuf],
     f: impl FnOnce(&CssFile) -> T,
 ) -> T {
-    let items = parse::parse(source);
-    f(&CssFile::new(path, source, &items, srcs))
+    f(&CssFile::parse(path, source, srcs))
 }

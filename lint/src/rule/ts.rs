@@ -1,5 +1,5 @@
+use crate::diagnostic::Diagnostic;
 use crate::file::ts::source::TsFile;
-use crate::rule::diagnostic::Diagnostic;
 
 pub mod ajax_name;
 pub mod ajax_no_extends;

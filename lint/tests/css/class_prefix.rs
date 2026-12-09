@@ -1,8 +1,8 @@
 use std::path::{Path, PathBuf};
 
 use crate::source::with_srcs;
+use ian_lint::diagnostic::Diagnostic;
 use ian_lint::rule::css::class_prefix::check;
-use ian_lint::rule::diagnostic::Diagnostic;
 
 fn diagnostics(path: &str, source: &str) -> Vec<Diagnostic> {
     with_srcs(Path::new(path), source, &[PathBuf::from("web/src")], check)
@@ -57,7 +57,7 @@ fn a_component_with_a_different_class_fails() {
             (4, "The class `plain` does not start with `g-`."),
         ]
     );
-    assert_eq!(found[0].rule, "css-class-prefix");
+    assert_eq!(found[0].rule.id, "css-class-prefix");
     assert_eq!(
         found[0].fix,
         "Give the outermost tag of the component the class `g-icon-button`."

@@ -1,12 +1,12 @@
 use std::path::Path;
 
 use crate::config::{Config, Side};
-use crate::files::{FileSet, src_folders};
-use crate::rule::diagnostic::Diagnostic;
-use crate::rule::{rs, run};
-use crate::{Failure, Report, config, files, ruleset};
+use crate::diagnostic::Diagnostic;
+use crate::file_tree::{FileTree, src_folders};
+use crate::rule::check::check_file;
+use crate::{Failure, Report, config, file_tree, ruleset};
 
-pub fn check(root: &Path, side: Side) -> Report {
+pub fn lint(root: &Path, side: Side) -> Report {
     let config = match config::load(root) {
         Ok(config) => config,
         Err(output) => {
@@ -16,7 +16,7 @@ pub fn check(root: &Path, side: Side) -> Report {
             };
         }
     };
-    let (files, walk_errors) = FileSet::walk(root);
+    let (files, walk_errors) = FileTree::walk(root);
     let mut failures = Vec::new();
     if !walk_errors.is_empty() {
         failures.push(Failure {
@@ -26,6 +26,11 @@ pub fn check(root: &Path, side: Side) -> Report {
     let mut diagnostics = check_files(&files, &config, side, &mut failures);
     diagnostics.extend(check_folders(&files, &config, side));
     diagnostics.sort();
+    if root != Path::new(".") {
+        for diagnostic in &mut diagnostics {
+            diagnostic.path = root.join(&diagnostic.path);
+        }
+    }
     Report {
         diagnostics,
         failures,
@@ -33,7 +38,7 @@ pub fn check(root: &Path, side: Side) -> Report {
 }
 
 fn check_files(
-    files: &FileSet,
+    files: &FileTree,
     config: &Config,
     side: Side,
     failures: &mut Vec<Failure>,
@@ -42,10 +47,10 @@ fn check_files(
     let be = src_folders(&config.be);
     let mut diagnostics = Vec::new();
     for path in files.files() {
-        let result = if side.checks_fe() && files::is_frontend_source(path, &fe) {
-            run::check(path, &fe, config.ruleset)
-        } else if side.checks_be() && files::is_rust_source(path, &be) {
-            rs::run::check(path, &be, config.ruleset)
+        let result = if side.checks_fe() && file_tree::is_frontend_source(path, &fe) {
+            check_file(&files.root, path, &fe, config.ruleset)
+        } else if side.checks_be() && file_tree::is_rust_source(path, &be) {
+            check_file(&files.root, path, &be, config.ruleset)
         } else {
             continue;
         };
@@ -57,7 +62,7 @@ fn check_files(
     diagnostics
 }
 
-fn check_folders(files: &FileSet, config: &Config, side: Side) -> Vec<Diagnostic> {
+fn check_folders(files: &FileTree, config: &Config, side: Side) -> Vec<Diagnostic> {
     let fe = src_folders(&config.fe);
     let be = src_folders(&config.be);
     let all: Vec<_> = fe.iter().chain(&be).cloned().collect();
@@ -69,7 +74,7 @@ fn check_folders(files: &FileSet, config: &Config, side: Side) -> Vec<Diagnostic
                 Side::Be => (side.checks_be(), &be),
                 Side::All => (true, &all),
             };
-            if checked && files::in_src(path, srcs) {
+            if checked && file_tree::in_src(path, srcs) {
                 diagnostics.extend((rule.check)(path, files, srcs));
             }
         }

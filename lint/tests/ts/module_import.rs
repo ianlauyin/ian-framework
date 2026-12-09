@@ -1,7 +1,7 @@
 use std::path::{Path, PathBuf};
 
 use crate::source::with_srcs;
-use ian_lint::rule::diagnostic::Diagnostic;
+use ian_lint::diagnostic::Diagnostic;
 use ian_lint::rule::ts::module_import::check;
 
 fn diagnostics(path: &str, source: &str) -> Vec<Diagnostic> {
@@ -69,7 +69,7 @@ const lazy = import(\"module/account\");
     let found = diagnostics("web/src/page/login/Main/index.tsx", source);
     let lines: Vec<_> = found.iter().map(|item| item.line).collect();
     assert_eq!(lines, [1, 2, 3, 4, 5]);
-    assert_eq!(found[0].rule, "module-import");
+    assert_eq!(found[0].rule.id, "module-import");
     assert_eq!(
         found[0].problem,
         "`module/account` imports a module outside `index.tsx` and `module/index.ts`."

@@ -2,20 +2,24 @@
 // Use a class, an id, a `&` suffix, or a `>`, `+`, or `~` combinator.
 // Why a lint rule: A nested rule names a child by class or id, extends the parent with `&`, or uses a `>`, `+`, or `~` combinator. `&:where(&)` is not a nested selector.
 
+use crate::diagnostic::Diagnostic;
 use crate::file::css::parse::{Item, Kind};
 use crate::file::css::selector::{is_css_ws_char, selectors};
 use crate::file::css::source::CssFile;
+use crate::rule::Rule;
 use crate::rule::css::CssRule;
-use crate::rule::diagnostic::Diagnostic;
 use crate::rule::report::RuleReport;
 
-const RULE: &str = "selector-nested-pattern";
+pub const RULE: Rule = Rule {
+    id: "selector-nested-pattern",
+    reason: "A nested rule names a child by class or id, extends the parent with `&`, or uses a `>`, `+`, or `~` combinator. `&:where(&)` is not a nested selector.",
+};
 
 pub(crate) const CSS_RULE: CssRule = CssRule::new(check);
 
 pub fn check(file: &CssFile) -> Vec<Diagnostic> {
     let mut report = RuleReport::new(file.path, file.source, RULE);
-    walk(file.items, false, file.source, &mut report);
+    walk(&file.items, false, file.source, &mut report);
     report.finish()
 }
 

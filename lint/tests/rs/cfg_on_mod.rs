@@ -46,7 +46,7 @@ fn run() {
     let found = with_source(Path::new("api/src/app.rs"), source, &srcs(), check);
     let lines: Vec<_> = found.iter().map(|item| item.line).collect();
     assert_eq!(lines, [1, 4, 8, 13]);
-    assert_eq!(found[0].rule, "cfg-on-mod");
+    assert_eq!(found[0].rule.id, "cfg-on-mod");
     assert_eq!(
         found[0].problem,
         "`#[cfg(target_os)]` is not on a `mod` line."

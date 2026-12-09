@@ -1,6 +1,6 @@
 use std::path::{Path, PathBuf};
 
-use ian_lint::files::FileSet;
+use ian_lint::file_tree::FileTree;
 use ian_lint::rule::folder::fe_ajax_tree::check;
 
 const AJAX: &str = "web/src/util/ajax/api";
@@ -11,7 +11,7 @@ fn srcs() -> Vec<PathBuf> {
 
 #[test]
 fn an_ajax_tree_that_matches_the_router_tree_passes() {
-    let files = FileSet::from_paths([
+    let files = FileTree::from_paths([
         PathBuf::from("web/src/util/ajax/shared-types.ts"),
         PathBuf::from("web/src/util/ajax/other/call.ts"),
         PathBuf::from("web/src/util/ajax/api/account/login.ts"),
@@ -29,7 +29,7 @@ fn an_ajax_tree_that_matches_the_router_tree_passes() {
 
 #[test]
 fn an_ajax_file_in_the_folder_of_a_handler_file_passes() {
-    let files = FileSet::from_paths([
+    let files = FileTree::from_paths([
         PathBuf::from("web/src/util/ajax/api/client/create.ts"),
         PathBuf::from("web/src/util/ajax/api/client/policy/list.ts"),
         PathBuf::from("api/src/router/api.rs"),
@@ -40,7 +40,7 @@ fn an_ajax_file_in_the_folder_of_a_handler_file_passes() {
 
 #[test]
 fn a_project_with_no_api_router_passes() {
-    let files = FileSet::from_paths([
+    let files = FileTree::from_paths([
         PathBuf::from("web/src/util/ajax/api/account/login.ts"),
         PathBuf::from("api/src/lib.rs"),
     ]);
@@ -49,7 +49,7 @@ fn a_project_with_no_api_router_passes() {
 
 #[test]
 fn an_ajax_file_without_a_handler_file_fails() {
-    let files = FileSet::from_paths([
+    let files = FileTree::from_paths([
         PathBuf::from("web/src/util/ajax/api/account/login.ts"),
         PathBuf::from("web/src/util/ajax/api/public/account/logout.ts"),
         PathBuf::from("web/src/util/ajax/api/account.ts"),
@@ -75,7 +75,7 @@ fn an_ajax_file_without_a_handler_file_fails() {
             ),
         ]
     );
-    assert_eq!(found[0].rule, "ajax-tree");
+    assert_eq!(found[0].rule.id, "ajax-tree");
     assert_eq!(
         found[0].fix,
         "Give the ajax file the path of the handler file, or put it in a folder with the path of the handler file."

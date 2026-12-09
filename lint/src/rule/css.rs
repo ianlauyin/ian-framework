@@ -1,5 +1,5 @@
+use crate::diagnostic::Diagnostic;
 use crate::file::css::source::CssFile;
-use crate::rule::diagnostic::Diagnostic;
 
 pub mod class_prefix;
 pub mod empty_line_before;

@@ -63,7 +63,7 @@ impl Tube {
     let found = with_source(Path::new("api/src/tube.rs"), source, &[], check);
     assert_eq!(found.len(), 1);
     assert_eq!(found[0].line, 9);
-    assert_eq!(found[0].rule, "impl-order");
+    assert_eq!(found[0].rule.id, "impl-order");
     assert_eq!(
         found[0].problem,
         "The inherent impl of `Tube` comes after a trait impl."

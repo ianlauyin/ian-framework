@@ -1,7 +1,7 @@
 use std::path::Path;
 
 use crate::source::with_source;
-use ian_lint::rule::diagnostic::Diagnostic;
+use ian_lint::diagnostic::Diagnostic;
 use ian_lint::rule::ts::declaration_order::check;
 
 fn diagnostics(source: &str) -> Vec<Diagnostic> {
@@ -42,7 +42,7 @@ interface Hidden {
     let found = diagnostics(source);
     let lines: Vec<_> = found.iter().map(|item| item.line).collect();
     assert_eq!(lines, vec![3, 4, 6]);
-    assert_eq!(found[0].rule, "declaration-order");
+    assert_eq!(found[0].rule.id, "declaration-order");
     assert_eq!(found[0].problem, "This item is out of declaration order.");
     assert_eq!(
         found[0].fix,

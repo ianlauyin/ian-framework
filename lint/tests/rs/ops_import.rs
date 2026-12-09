@@ -24,7 +24,7 @@ fn an_ops_path_outside_the_ops_module_fails() {
         let found = with_source(Path::new(path), SOURCE, &srcs(), check);
         let lines: Vec<_> = found.iter().map(|item| item.line).collect();
         assert_eq!(lines, [1, 2, 3, 6, 7]);
-        assert_eq!(found[0].rule, "ops-import");
+        assert_eq!(found[0].rule.id, "ops-import");
         assert_eq!(
             found[0].problem,
             "A `crate::ops` path is outside the `ops` module."

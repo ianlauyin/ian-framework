@@ -34,7 +34,7 @@ fn std_env_in_a_project_file_fails() {
         let found = with_source(Path::new(path), SOURCE, &srcs(), check);
         let lines: Vec<_> = found.iter().map(|item| item.line).collect();
         assert_eq!(lines, [1, 2, 3, 4, 5, 6, 7, 10, 11, 12]);
-        assert!(found.iter().all(|item| item.rule == "std-env"));
+        assert!(found.iter().all(|item| item.rule.id == "std-env"));
         assert!(
             found
                 .iter()

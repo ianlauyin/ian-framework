@@ -9,17 +9,21 @@
 use std::path::{Path, PathBuf};
 
 use crate::config::Side;
-use crate::files::{FileSet, file_name, is_ts_name, without_dot};
-use crate::rule::diagnostic::Diagnostic;
+use crate::diagnostic::Diagnostic;
+use crate::file_tree::{FileTree, file_name, is_ts_name, without_dot};
+use crate::rule::Rule;
 use crate::rule::folder::FolderRule;
 
-const RULE: &str = "module-shape";
+pub const RULE: Rule = Rule {
+    id: "module-shape",
+    reason: "Each module is a folder, so a file imports the module by the folder name and its types from `type.ts`.",
+};
 
 const FILES: [&str; 2] = ["index.ts", "type.ts"];
 
 pub(crate) const FOLDER_RULE: FolderRule = FolderRule::new(Side::Fe, check);
 
-pub fn check(path: &Path, files: &FileSet, srcs: &[PathBuf]) -> Vec<Diagnostic> {
+pub fn check(path: &Path, files: &FileTree, srcs: &[PathBuf]) -> Vec<Diagnostic> {
     let path = without_dot(path);
     if srcs
         .iter()
@@ -55,7 +59,7 @@ pub fn check(path: &Path, files: &FileSet, srcs: &[PathBuf]) -> Vec<Diagnostic> 
         .collect()
 }
 
-fn module_index(path: &Path, files: &FileSet) -> Option<Diagnostic> {
+fn module_index(path: &Path, files: &FileTree) -> Option<Diagnostic> {
     if files.has_file(&path.join("index.ts")) {
         return None;
     }
@@ -69,7 +73,7 @@ fn module_index(path: &Path, files: &FileSet) -> Option<Diagnostic> {
     ))
 }
 
-fn direct_files(path: &Path, files: &FileSet) -> Vec<Diagnostic> {
+fn direct_files(path: &Path, files: &FileTree) -> Vec<Diagnostic> {
     files
         .files()
         .filter(|file| file.parent() == Some(path))

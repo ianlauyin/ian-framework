@@ -1,6 +1,6 @@
 use std::path::{Path, PathBuf};
 
-use ian_lint::files::FileSet;
+use ian_lint::file_tree::FileTree;
 use ian_lint::rule::folder::rs_router_folder::check;
 
 fn srcs() -> Vec<PathBuf> {
@@ -9,7 +9,7 @@ fn srcs() -> Vec<PathBuf> {
 
 #[test]
 fn a_router_with_feature_folders_passes() {
-    let files = FileSet::from_paths([
+    let files = FileTree::from_paths([
         PathBuf::from("api/src/router.rs"),
         PathBuf::from("api/src/router/routes.rs"),
         PathBuf::from("api/src/router/api.rs"),
@@ -30,7 +30,7 @@ fn a_router_with_feature_folders_passes() {
 
 #[test]
 fn a_folder_outside_the_api_router_passes() {
-    let files = FileSet::from_paths([
+    let files = FileTree::from_paths([
         PathBuf::from("api/src/public/page.rs"),
         PathBuf::from("api/src/ops/router/api/public/password.rs"),
         PathBuf::from("api/src/ops/router/api/password.rs"),
@@ -46,7 +46,7 @@ fn a_folder_outside_the_api_router_passes() {
 
 #[test]
 fn a_feature_file_directly_in_the_api_router_passes() {
-    let files = FileSet::from_paths([
+    let files = FileTree::from_paths([
         PathBuf::from("api/src/router/api.rs"),
         PathBuf::from("api/src/router/api/account.rs"),
         PathBuf::from("api/src/router/api/client.rs"),
@@ -57,7 +57,7 @@ fn a_feature_file_directly_in_the_api_router_passes() {
 
 #[test]
 fn an_access_tier_folder_fails() {
-    let files = FileSet::from_paths([
+    let files = FileTree::from_paths([
         PathBuf::from("api/src/router/api/public/account/login.rs"),
         PathBuf::from("api/src/router/api/account/protected/logout.rs"),
     ]);
@@ -68,7 +68,7 @@ fn an_access_tier_folder_fails() {
         let found = check(Path::new(path), &files, &srcs());
         assert_eq!(found.len(), 1);
         assert_eq!(found[0].path, PathBuf::from(path));
-        assert_eq!(found[0].rule, "router-folder");
+        assert_eq!(found[0].rule.id, "router-folder");
         assert_eq!(
             found[0].problem,
             format!("The folder `{name}` is an access tier.")

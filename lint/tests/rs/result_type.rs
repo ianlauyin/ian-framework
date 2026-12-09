@@ -60,7 +60,7 @@ impl Tube {
     let found = with_source(Path::new("api/src/tube.rs"), source, &[], check);
     assert_eq!(found.len(), 2);
     assert_eq!(found[0].line, 1);
-    assert_eq!(found[0].rule, "result-type");
+    assert_eq!(found[0].rule.id, "result-type");
     assert_eq!(
         found[0].problem,
         "`read` does not return `Result<T, Exception>`."

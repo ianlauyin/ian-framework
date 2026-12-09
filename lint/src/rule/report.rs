@@ -2,17 +2,18 @@ use std::path::Path;
 
 use proc_macro2::Span;
 
-use crate::rule::diagnostic::Diagnostic;
+use crate::diagnostic::Diagnostic;
+use crate::rule::Rule;
 
 pub(crate) struct RuleReport<'a> {
     path: &'a Path,
     source: &'a str,
-    rule: &'static str,
+    rule: Rule,
     diagnostics: Vec<Diagnostic>,
 }
 
 impl<'a> RuleReport<'a> {
-    pub(crate) const fn new(path: &'a Path, source: &'a str, rule: &'static str) -> Self {
+    pub(crate) const fn new(path: &'a Path, source: &'a str, rule: Rule) -> Self {
         Self {
             path,
             source,

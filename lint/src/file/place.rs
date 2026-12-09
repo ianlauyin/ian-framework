@@ -1,6 +1,6 @@
 use std::path::{Path, PathBuf};
 
-use crate::files::without_dot;
+use crate::file_tree::without_dot;
 
 #[derive(Clone)]
 pub(crate) struct Place {

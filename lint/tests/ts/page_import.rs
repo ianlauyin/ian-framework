@@ -2,7 +2,7 @@ use std::path::{Path, PathBuf};
 use std::{env, fs, process, slice};
 
 use crate::source::with_srcs;
-use ian_lint::rule::diagnostic::Diagnostic;
+use ian_lint::diagnostic::Diagnostic;
 use ian_lint::rule::ts::page_import::check;
 
 fn diagnostics(path: &str, source: &str) -> Vec<Diagnostic> {
@@ -95,7 +95,7 @@ const lazy = import(\"../signup/Form\");
     let found = diagnostics("web/src/page/account/login/index.tsx", source);
     let lines: Vec<_> = found.iter().map(|item| item.line).collect();
     assert_eq!(lines, [1, 2, 3, 4, 5]);
-    assert_eq!(found[0].rule, "page-import");
+    assert_eq!(found[0].rule.id, "page-import");
     assert_eq!(
         found[0].problem,
         "`../signup/index` imports a sibling page."
