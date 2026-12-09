@@ -1,5 +1,3 @@
-export {Loading} from "./decorator/loading";
-export {Log} from "./decorator/log";
 export {ajax} from "./http/ajax";
 export {downloadFile} from "./http/download-file";
 export {type ExceptionHandler, setupExceptionHandler} from "./http/exception-handler";
@@ -7,6 +5,8 @@ export {ApiError, type ErrorBody, NetworkConnectionException} from "./http/netwo
 export {upload} from "./http/upload";
 export {Logger} from "./logger/logger";
 export {AsyncContent, type AsyncContentProps, async} from "./solid/async";
+export {Loading} from "./solid/decorator/loading";
+export {Log} from "./solid/decorator/log";
 export {ErrorBoundary, type ErrorBoundaryProps} from "./solid/ErrorBoundary";
 export {KeyedRouter, type KeyedRouterProps, type KeyedRoutes} from "./solid/KeyedRouter";
 export {createLocale, type LocaleState, type Locales} from "./solid/locale";

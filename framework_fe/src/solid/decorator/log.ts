@@ -1,4 +1,4 @@
-import {Logger} from "../logger/logger";
+import {Logger} from "../../logger/logger";
 
 type AsyncMethod = (...args: any[]) => Promise<unknown>;
 
