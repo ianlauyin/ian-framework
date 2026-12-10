@@ -16,6 +16,12 @@ export function moduleMap(): ModuleMap {
     return modules as ModuleMap;
 }
 
+export type ModuleState<K extends keyof ModuleMap> = ModuleMap[K] extends {readonly state: infer State} ? State : never;
+
+export function moduleState<K extends keyof ModuleMap>(name: K): ModuleState<K> {
+    return (moduleMap()[name] as Pick<Module<object, keyof ModuleMap>, "state">).state as ModuleState<K>;
+}
+
 export abstract class Module<State extends object, Name extends keyof ModuleMap> {
     readonly state: Store<State>;
     protected readonly setState: StoreSetter<State>;

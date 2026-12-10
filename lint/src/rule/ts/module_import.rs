@@ -1,5 +1,5 @@
 // `{specifier}` imports a module outside `index.tsx` and `module/index.ts`.
-// Use the module through `this.modules` in a page context or a module. Only `index.tsx` in the src folder and `index.ts` in the module folder import a module.
+// Use the module through `this.modules` in a page context or a module, or read its store with `moduleState`. Only `index.tsx` in the src folder and `index.ts` in the module folder import a module.
 // Why a lint rule: Only a page reaches a module, so a component cannot call a module directly.
 
 use std::path::{Path, PathBuf};
@@ -51,7 +51,7 @@ pub fn diagnose(path: &Path, file: &TsFile, srcs: &[PathBuf]) -> Vec<Diagnostic>
             continue;
         }
         diagnostics.push(Diagnostic::new(path, literal.line, literal.column, RULE, format!("`{text}` imports a module outside `{ENTRY}` and `{MODULE_ENTRY}`."),
-            format!("Use the module through `this.modules` in a page context or a module. Only `{ENTRY}` in the src folder and `{MODULE_ENTRY}` import a module."),));
+            format!("Use the module through `this.modules` in a page context or a module, or read its store with `moduleState`. Only `{ENTRY}` in the src folder and `{MODULE_ENTRY}` import a module."),));
     }
     diagnostics
 }

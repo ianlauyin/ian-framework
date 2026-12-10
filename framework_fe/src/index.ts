@@ -10,7 +10,7 @@ export {Log} from "./solid/decorator/log";
 export {ErrorBoundary, type ErrorBoundaryProps} from "./solid/ErrorBoundary";
 export {KeyedRouter, type KeyedRouterProps, type KeyedRoutes} from "./solid/KeyedRouter";
 export {createLocale, type LocaleState, type Locales} from "./solid/locale";
-export {Module, type ModuleMap, registerModule} from "./solid/Module";
+export {Module, type ModuleMap, type ModuleState, moduleState, registerModule} from "./solid/Module";
 export {type Page, type PageAction, PageContext, type PageData, registerPage} from "./solid/PageContext";
 export {createTheme, type ThemeState} from "./solid/theme";
 export {createStorage, type TypedStorage} from "./storage";

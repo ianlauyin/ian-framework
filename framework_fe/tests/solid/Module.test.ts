@@ -1,6 +1,6 @@
 import {flush} from "solid-js";
 import {describe, expect, it} from "vitest";
-import {Module, PageContext, registerModule} from "../../src";
+import {Module, moduleState, PageContext, registerModule} from "../../src";
 
 class CounterModule extends Module<{count: number}, "counter"> {
     readonly events: string[] = [];
@@ -78,6 +78,10 @@ describe(Module, () => {
         expect(() => page.count).toThrow();
     });
 
+    it("throws when a reader gets the state of a module that is not registered", () => {
+        expect(() => moduleState("counter")).toThrow();
+    });
+
     it("calls onInit when the module is registered", () => {
         registerModule("counter", counter);
         expect(counter.events).toStrictEqual(["init"]);
@@ -111,5 +115,16 @@ describe(Module, () => {
         page.add();
         flush();
         expect(page.count).toBe(1);
+    });
+
+    it("gives only the state of the module and shows a write", () => {
+        const state = moduleState("counter");
+        const hasAction: "add" extends keyof typeof state ? true : false = false;
+        expect(hasAction).toBe(false);
+
+        const count = state.count;
+        counter.add();
+        flush();
+        expect(moduleState("counter").count).toBe(count + 1);
     });
 });

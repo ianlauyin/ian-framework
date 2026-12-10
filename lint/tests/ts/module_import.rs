@@ -81,7 +81,7 @@ const lazy = import(\"module/account\");
     );
     assert_eq!(
         found[0].fix,
-        "Use the module through `this.modules` in a page context or a module. Only `index.tsx` in the src folder and `module/index.ts` import a module."
+        "Use the module through `this.modules` in a page context or a module, or read its store with `moduleState`. Only `index.tsx` in the src folder and `module/index.ts` import a module."
     );
 }
 
