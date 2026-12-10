@@ -4,9 +4,10 @@ import {type ModuleActions, moduleMap} from "./Module";
 import type {JSX} from "@solidjs/web";
 
 type Fn = (...args: any[]) => any;
+type Action = (...args: any[]) => void | Promise<void>;
 type Own<P> = Exclude<keyof P, "action" | "data" | "provide" | "state" | "loading">;
 
-export type PageAction<P> = {[K in Own<P> as P[K] extends Fn ? K : never]: P[K]};
+export type PageAction<P> = {[K in Own<P> as P[K] extends Action ? K : never]: P[K]};
 
 export type PageData<P> = {[K in Own<P> as P[K] extends Fn ? never : K]: P[K]};
 

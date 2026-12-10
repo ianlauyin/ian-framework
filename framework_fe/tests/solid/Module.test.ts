@@ -71,7 +71,7 @@ class CounterPage extends PageContext<object> {
 
     readsState(): false {
         const module = this.modules.counter;
-        const readsState: "state" | "onInit" | "events" extends Exclude<"state" | "onInit" | "events", keyof typeof module> ? false : true = false;
+        const readsState: "state" | "onInit" | "events" | "readsItself" extends Exclude<"state" | "onInit" | "events" | "readsItself", keyof typeof module> ? false : true = false;
         return readsState;
     }
 }

@@ -25,7 +25,7 @@ class TestPage extends PageContext<{name: string}> {
 }
 
 function Name(props: {page: TestPage}): JSX.Element {
-    const page = props.page.action;
+    const page = props.page.action as TestPage;
     return <p>{page.label()}</p>;
 }
 
@@ -178,7 +178,7 @@ describe(PageContext, () => {
         setup();
         const page = registerPage(new TestPage("first"));
         function RegisteredName(): JSX.Element {
-            const action = page.action;
+            const action = page.action as TestPage;
             return (
                 <p>
                     {action.label()} data {page.data.name} state {page.state.name}
@@ -198,9 +198,9 @@ describe(PageContext, () => {
         expect(page.data.name).toBe("first");
     });
 
-    it("puts each method in action and each getter in data", () => {
+    it("puts each method that returns void or a Promise of void in action and each getter in data", () => {
         setup();
-        expectTypeOf<PageAction<TestPage>>().toEqualTypeOf<{label: () => string; rename: (name: string) => void}>();
+        expectTypeOf<PageAction<TestPage>>().toEqualTypeOf<{rename: (name: string) => void}>();
         expectTypeOf<PageData<TestPage>>().toEqualTypeOf<{name: string}>();
     });
 

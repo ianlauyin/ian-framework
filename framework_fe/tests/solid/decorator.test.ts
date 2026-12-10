@@ -12,10 +12,15 @@ class DecoratedPage extends PageContext<object> {
 
     @Log
     @Loading
-    load(value: number, isFail: boolean): Promise<number> {
+    load(isFail: boolean): Promise<void> {
         flush();
         this.seen.push(this.loading);
-        return isFail ? Promise.reject(new Error("load failed")) : Promise.resolve(value);
+        return isFail ? Promise.reject(new Error("load failed")) : Promise.resolve();
+    }
+
+    @Log
+    mark(): void {
+        this.seen.push(false);
     }
 }
 
@@ -23,12 +28,21 @@ describe("page decorators", () => {
     it("logs the action with the page name and sets loading while the action runs", async () => {
         const capture = vi.spyOn(Logger, "capture");
         const page = new DecoratedPage();
-        await expect(page.load(2, false)).resolves.toBe(2);
-        await expect(page.load(2, true)).rejects.toThrow("load failed");
+        await expect(page.load(false)).resolves.toBeUndefined();
+        await expect(page.load(true)).rejects.toThrow("load failed");
         flush();
 
         expect(capture.mock.calls.map(call => call[0])).toStrictEqual(["decorated/load", "decorated/load"]);
         expect(page.seen).toStrictEqual([true, true]);
         expect(page.loading).toBe(false);
+    });
+
+    it("logs a sync action and runs it immediately", () => {
+        const capture = vi.spyOn(Logger, "capture");
+        const page = new DecoratedPage();
+
+        page.mark();
+        expect(page.seen).toStrictEqual([false]);
+        expect(capture.mock.calls.at(-1)?.[0]).toBe("decorated/mark");
     });
 });
