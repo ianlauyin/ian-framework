@@ -1,13 +1,10 @@
 import {type Accessor, type Context, createContext, createSignal, createStore, onSettled, type Setter, type Store, type StoreSetter, useContext} from "solid-js";
 import {Logger} from "../logger/logger";
-import {type ModuleMap, moduleMap} from "./Module";
+import {type ModuleActions, moduleMap} from "./Module";
 import type {JSX} from "@solidjs/web";
 
 type Fn = (...args: any[]) => any;
 type Own<P> = Exclude<keyof P, "action" | "data" | "provide" | "state" | "loading">;
-
-type ModuleAction<M> = {[K in Exclude<keyof M, "onInit"> as M[K] extends Fn ? K : never]: M[K]};
-type ModuleActions = {[K in keyof ModuleMap]: ModuleAction<ModuleMap[K]>};
 
 export type PageAction<P> = {[K in Own<P> as P[K] extends Fn ? K : never]: P[K]};
 

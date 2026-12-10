@@ -1,8 +1,15 @@
 import {createStore, type Store, type StoreSetter} from "solid-js";
 
-const modules: Partial<ModuleMap> = {};
 
 export interface ModuleMap {}
+
+type ModuleAction<M> = {[K in Exclude<keyof M, "onInit"> as M[K] extends (...args: any[]) => any ? K : never]: M[K]};
+
+export type ModuleActions = {[K in keyof ModuleMap]: ModuleAction<ModuleMap[K]>};
+
+export type ModuleState<K extends keyof ModuleMap> = ModuleMap[K] extends {readonly state: infer State} ? State : never;
+
+const modules: Partial<ModuleMap> = {};
 
 export function registerModule<K extends keyof ModuleMap>(name: K, module: ModuleMap[K]): void {
     if (Object.hasOwn(modules, name)) {
@@ -15,8 +22,6 @@ export function registerModule<K extends keyof ModuleMap>(name: K, module: Modul
 export function moduleMap(): ModuleMap {
     return modules as ModuleMap;
 }
-
-export type ModuleState<K extends keyof ModuleMap> = ModuleMap[K] extends {readonly state: infer State} ? State : never;
 
 export function moduleState<K extends keyof ModuleMap>(name: K): ModuleState<K> {
     return (moduleMap()[name] as Pick<Module<object, keyof ModuleMap>, "state">).state as ModuleState<K>;
