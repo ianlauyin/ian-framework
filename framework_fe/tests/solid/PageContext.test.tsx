@@ -5,12 +5,14 @@ import {Logger} from "../../src/logger/logger";
 import {type PageAction, PageContext, type PageData, registerPage} from "../../src/solid/PageContext";
 
 class TestPage extends PageContext<{name: string}> {
+    protected readonly name = "test";
+
     constructor(name: string) {
         super({name});
     }
 
-    get name(): string {
-        return this.state.name;
+    get upperName(): string {
+        return this.state.name.toUpperCase();
     }
 
     label(): string {
@@ -181,13 +183,13 @@ describe(PageContext, () => {
             const action = page.action as TestPage;
             return (
                 <p>
-                    {action.label()} data {page.data.name} state {page.state.name}
+                    {action.label()} store {page.data.name} getter {page.data.upperName}
                 </p>
             );
         }
         const root = document.createElement("div");
         dispose = render(() => page.provide(() => <RegisteredName />), root);
-        expect(root.textContent).toContain("name first data first state first");
+        expect(root.textContent).toContain("name first store first getter FIRST");
 
         expect(() => page.action).toThrow();
     });
@@ -196,12 +198,13 @@ describe(PageContext, () => {
         setup();
         const page = registerPage(new TestPage("first"));
         expect(page.data.name).toBe("first");
+        expect(page.data.upperName).toBe("FIRST");
     });
 
-    it("puts each method that returns void or a Promise of void in action and each getter in data", () => {
+    it("puts each method that returns void or a Promise of void in action and each store field and getter in data", () => {
         setup();
         expectTypeOf<PageAction<TestPage>>().toEqualTypeOf<{rename: (name: string) => void}>();
-        expectTypeOf<PageData<TestPage>>().toEqualTypeOf<{name: string}>();
+        expectTypeOf<PageData<TestPage>>().toEqualTypeOf<{name: string} & {upperName: string}>();
     });
 
     it("calls onTick each tickInterval", () => {
