@@ -11,7 +11,7 @@ export {ErrorBoundary, type ErrorBoundaryProps} from "./solid/ErrorBoundary";
 export {KeyedRouter, type KeyedRouterProps, type KeyedRoutes} from "./solid/KeyedRouter";
 export {createLocale, type LocaleState, type Locales} from "./solid/locale";
 export {Module, type ModuleMap, type ModuleState, moduleState, registerModule} from "./solid/Module";
-export {type Page, type PageAction, PageContext, type PageData, registerPage} from "./solid/PageContext";
+export {type Page, type PageAction, PageContext, type PageState, registerPage} from "./solid/PageContext";
 export {createTheme, type ThemeState} from "./solid/theme";
 export {createStorage, type TypedStorage} from "./storage";
 export {sleep} from "./util/sleep";

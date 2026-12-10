@@ -5,16 +5,16 @@ import type {JSX} from "@solidjs/web";
 
 type Fn = (...args: any[]) => any;
 type Action = (...args: any[]) => void | Promise<void>;
-type Own<P> = Exclude<keyof P, "action" | "data" | "provide" | "state" | "loading">;
+type Own<P> = Exclude<keyof P, "action" | "provide" | "state" | "loading">;
 type PageGetter<P> = {[K in Own<P> as P[K] extends Fn ? never : K]: P[K]};
 type PageStore<P> = P extends {readonly state: infer State} ? State : never;
 
 export type PageAction<P> = {[K in Own<P> as P[K] extends Action ? K : never]: P[K]};
 
-export type PageData<P> = PageStore<P> & PageGetter<P>;
+export type PageState<P> = PageStore<P> & PageGetter<P>;
 
 export interface Page<P extends PageContext<any>> {
-    readonly data: PageData<P>;
+    readonly state: PageState<P>;
     readonly loading: boolean;
     readonly action: PageAction<P>;
     readonly provide: (children: () => JSX.Element) => JSX.Element;
@@ -22,7 +22,7 @@ export interface Page<P extends PageContext<any>> {
 
 export function registerPage<P extends PageContext<any>>(page: P): Page<P> {
     return {
-        data: pageData(page),
+        state: pageState(page),
         provide: page.provide,
         get loading(): boolean {
             return page.loading;
@@ -93,7 +93,7 @@ export abstract class PageContext<State extends object> {
 }
 
 // Reads a store field first, then a getter of the page.
-function pageData<P extends PageContext<any>>(page: P): PageData<P> {
+function pageState<P extends PageContext<any>>(page: P): PageState<P> {
     return new Proxy(page, {
         get(target, key) {
             if (key in target.state) {
@@ -101,5 +101,5 @@ function pageData<P extends PageContext<any>>(page: P): PageData<P> {
             }
             return target[key as keyof P];
         },
-    }) as PageData<P>;
+    }) as PageState<P>;
 }

@@ -2,7 +2,7 @@ import {type JSX, render} from "@solidjs/web";
 import {flush} from "solid-js";
 import {describe, expect, expectTypeOf, it, onTestFinished, vi} from "vitest";
 import {Logger} from "../../src/logger/logger";
-import {type PageAction, PageContext, type PageData, registerPage} from "../../src/solid/PageContext";
+import {type PageAction, PageContext, type PageState, registerPage} from "../../src/solid/PageContext";
 
 class TestPage extends PageContext<{name: string}> {
     protected readonly name = "test";
@@ -183,7 +183,7 @@ describe(PageContext, () => {
             const action = page.action as TestPage;
             return (
                 <p>
-                    {action.label()} store {page.data.name} getter {page.data.upperName}
+                    {action.label()} store {page.state.name} getter {page.state.upperName}
                 </p>
             );
         }
@@ -194,17 +194,17 @@ describe(PageContext, () => {
         expect(() => page.action).toThrow();
     });
 
-    it("gives data outside the page", () => {
+    it("gives state outside the page", () => {
         setup();
         const page = registerPage(new TestPage("first"));
-        expect(page.data.name).toBe("first");
-        expect(page.data.upperName).toBe("FIRST");
+        expect(page.state.name).toBe("first");
+        expect(page.state.upperName).toBe("FIRST");
     });
 
-    it("puts each method that returns void or a Promise of void in action and each store field and getter in data", () => {
+    it("puts each method that returns void or a Promise of void in action and each store field and getter in state", () => {
         setup();
         expectTypeOf<PageAction<TestPage>>().toEqualTypeOf<{rename: (name: string) => void}>();
-        expectTypeOf<PageData<TestPage>>().toEqualTypeOf<{name: string} & {upperName: string}>();
+        expectTypeOf<PageState<TestPage>>().toEqualTypeOf<{name: string} & {upperName: string}>();
     });
 
     it("calls onTick each tickInterval", () => {
