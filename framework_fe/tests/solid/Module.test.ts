@@ -62,20 +62,26 @@ class CounterPage extends PageContext<object> {
     }
 
     get count(): number {
-        return this.modules.counter.state.count;
+        return moduleState("counter").count;
     }
 
     add(): void {
         this.modules.counter.add();
+    }
+
+    readsState(): false {
+        const module = this.modules.counter;
+        const readsState: "state" | "onInit" | "events" extends Exclude<"state" | "onInit" | "events", keyof typeof module> ? false : true = false;
+        return readsState;
     }
 }
 
 const counter = new CounterModule();
 
 describe(Module, () => {
-    it("throws when the page reads a module that is not registered", () => {
+    it("throws when the page calls a module that is not registered", () => {
         const page = new CounterPage();
-        expect(() => page.count).toThrow();
+        expect(() => page.add()).toThrow();
     });
 
     it("throws when a reader gets the state of a module that is not registered", () => {
@@ -106,6 +112,10 @@ describe(Module, () => {
 
     it("gives the module to a different module", () => {
         expect(new ReaderModule().count).toBe(0);
+    });
+
+    it("gives only the actions of the module to the page", () => {
+        expect(new CounterPage().readsState()).toBe(false);
     });
 
     it("gives the module to the page and shows a write", () => {

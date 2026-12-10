@@ -2,9 +2,9 @@
 
 `Module` is a base class that holds a store and has the hook `onInit`. `registerModule` adds a module to `ModuleMap`.
 
-- Only a class that extends `Module` can write to the store. `state` is public, so a page can read the store.
+- Only a class that extends `Module` can write to the store. `state` is public, so `moduleState` and a different module can read the store.
 - The app adds each module to `ModuleMap` with declaration merging on the package `ian-framework-fe`.
-- `moduleState` gives only the store of a module by its name, so a component reads the store directly and cannot call an action of the module. It reads the map each time, and it throws when the module is not registered.
+- `moduleState` gives only the store of a module by its name, so a page and a component read the store directly, and a component cannot call an action of the module. It reads the map each time, and it throws when the module is not registered.
 - `module/index.ts` registers each module and does not export the instance, so only a page or a module gets a module, through `this.modules`. A module that `module/index.ts` does not import is not registered. `moduleMap` is not exported from the package.
 - `modules` is protected and reads the map each time, so a module can read a module that is registered after it.
 - The extended class gives its own name as the second type parameter. `modules` does not have that name, so a module cannot call itself through `modules`. `registerModule` does not take a module that has a different name.

@@ -6,6 +6,9 @@ import type {JSX} from "@solidjs/web";
 type Fn = (...args: any[]) => any;
 type Own<P> = Exclude<keyof P, "action" | "data" | "provide" | "state" | "loading">;
 
+type ModuleAction<M> = {[K in Exclude<keyof M, "onInit"> as M[K] extends Fn ? K : never]: M[K]};
+type ModuleActions = {[K in keyof ModuleMap]: ModuleAction<ModuleMap[K]>};
+
 export type PageAction<P> = {[K in Own<P> as P[K] extends Fn ? K : never]: P[K]};
 
 export type PageData<P> = {[K in Own<P> as P[K] extends Fn ? never : K]: P[K]};
@@ -46,7 +49,7 @@ export abstract class PageContext<State extends object> {
         [this.loadingCount, this.setLoadingCount] = createSignal(0);
     }
 
-    protected get modules(): ModuleMap {
+    protected get modules(): ModuleActions {
         return moduleMap();
     }
 
