@@ -1,9 +1,14 @@
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 
 use ian_lint::file_tree::FileTree;
-use ian_lint::rule::folder::fe_ajax_tree::check;
+use ian_lint::rule::folder::fe_ajax_tree::diagnose;
 
-const AJAX: &str = "web/src/util/ajax/api";
+fn tree(paths: &[&str]) -> FileTree {
+    FileTree {
+        root: PathBuf::new(),
+        files: paths.iter().map(PathBuf::from).collect(),
+    }
+}
 
 fn srcs() -> Vec<PathBuf> {
     vec![PathBuf::from("web/src"), PathBuf::from("api/src")]
@@ -11,53 +16,48 @@ fn srcs() -> Vec<PathBuf> {
 
 #[test]
 fn an_ajax_tree_that_matches_the_router_tree_passes() {
-    let files = FileTree::from_paths([
-        PathBuf::from("web/src/util/ajax/shared-types.ts"),
-        PathBuf::from("web/src/util/ajax/other/call.ts"),
-        PathBuf::from("web/src/util/ajax/api/account/login.ts"),
-        PathBuf::from("web/src/util/ajax/api/team/member/invite.ts"),
-        PathBuf::from("api/src/router/api.rs"),
-        PathBuf::from("api/src/router/api/account.rs"),
-        PathBuf::from("api/src/router/api/account/login.rs"),
-        PathBuf::from("api/src/router/api/account/logout.rs"),
-        PathBuf::from("api/src/router/api/team/member/invite.rs"),
+    let files = tree(&[
+        "web/src/util/ajax/shared-types.ts",
+        "web/src/util/ajax/other/call.ts",
+        "web/src/util/ajax/api/account/login.ts",
+        "web/src/util/ajax/api/team/member/invite.ts",
+        "api/src/router/api.rs",
+        "api/src/router/api/account.rs",
+        "api/src/router/api/account/login.rs",
+        "api/src/router/api/account/logout.rs",
+        "api/src/router/api/team/member/invite.rs",
     ]);
-    for path in [AJAX, "web/src/util/ajax", "web/src/util/ajax/api/account"] {
-        assert!(check(Path::new(path), &files, &srcs()).is_empty());
-    }
+    assert!(diagnose(&files, &srcs()).is_empty());
 }
 
 #[test]
 fn an_ajax_file_in_the_folder_of_a_handler_file_passes() {
-    let files = FileTree::from_paths([
-        PathBuf::from("web/src/util/ajax/api/client/create.ts"),
-        PathBuf::from("web/src/util/ajax/api/client/policy/list.ts"),
-        PathBuf::from("api/src/router/api.rs"),
-        PathBuf::from("api/src/router/api/client.rs"),
+    let files = tree(&[
+        "web/src/util/ajax/api/client/create.ts",
+        "web/src/util/ajax/api/client/policy/list.ts",
+        "api/src/router/api.rs",
+        "api/src/router/api/client.rs",
     ]);
-    assert!(check(Path::new(AJAX), &files, &srcs()).is_empty());
+    assert!(diagnose(&files, &srcs()).is_empty());
 }
 
 #[test]
 fn a_project_with_no_api_router_passes() {
-    let files = FileTree::from_paths([
-        PathBuf::from("web/src/util/ajax/api/account/login.ts"),
-        PathBuf::from("api/src/lib.rs"),
-    ]);
-    assert!(check(Path::new(AJAX), &files, &srcs()).is_empty());
+    let files = tree(&["web/src/util/ajax/api/account/login.ts", "api/src/lib.rs"]);
+    assert!(diagnose(&files, &srcs()).is_empty());
 }
 
 #[test]
 fn an_ajax_file_without_a_handler_file_fails() {
-    let files = FileTree::from_paths([
-        PathBuf::from("web/src/util/ajax/api/account/login.ts"),
-        PathBuf::from("web/src/util/ajax/api/public/account/logout.ts"),
-        PathBuf::from("web/src/util/ajax/api/account.ts"),
-        PathBuf::from("api/src/router/api/account.rs"),
-        PathBuf::from("api/src/router/api/account/login.rs"),
-        PathBuf::from("api/src/router/api/account/logout.rs"),
+    let files = tree(&[
+        "web/src/util/ajax/api/account/login.ts",
+        "web/src/util/ajax/api/public/account/logout.ts",
+        "web/src/util/ajax/api/account.ts",
+        "api/src/router/api/account.rs",
+        "api/src/router/api/account/login.rs",
+        "api/src/router/api/account/logout.rs",
     ]);
-    let found = check(Path::new(AJAX), &files, &srcs());
+    let found = diagnose(&files, &srcs());
     let problems: Vec<_> = found
         .iter()
         .map(|item| (item.path.to_str(), item.problem.as_str()))

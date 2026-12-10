@@ -1,7 +1,7 @@
 use std::path::Path;
 
 use crate::source::with_source;
-use ian_lint::rule::rs::import_order::check;
+use ian_lint::rule::rs::import_order::diagnose;
 
 const FIX: &str = "Put the other crates first, then `ian_framework_rs::`, then `super::`, `self::`, and the child modules, then `crate::`.";
 
@@ -21,7 +21,7 @@ use crate::store::Store;
 pub use std::fmt::Debug;
 pub use crate::store::Inner;
 ";
-    assert!(with_source(Path::new("api/src/name.rs"), source, &[], check).is_empty());
+    assert!(with_source(Path::new("api/src/name.rs"), source, &[], diagnose).is_empty());
 }
 
 #[test]
@@ -33,7 +33,7 @@ use ian_framework_rs::Exception;
 use std::fmt;
 use crate::store::Inner;
 ";
-    let found = with_source(Path::new("api/src/name.rs"), source, &[], check);
+    let found = with_source(Path::new("api/src/name.rs"), source, &[], diagnose);
     let lines: Vec<_> = found.iter().map(|item| item.line).collect();
     assert_eq!(lines, vec![2, 3, 4]);
     assert_eq!(found[0].rule.id, "import-order");
@@ -49,7 +49,7 @@ fn a_framework_import_after_a_super_import_fails() {
 use super::child::Name;
 use ian_framework_rs::Exception;
 ";
-    let found = with_source(Path::new("api/src/name.rs"), source, &[], check);
+    let found = with_source(Path::new("api/src/name.rs"), source, &[], diagnose);
     assert_eq!(found.len(), 1);
     assert_eq!(found[0].line, 2);
 }
@@ -62,14 +62,9 @@ mod inner {
     use std::fmt;
 }
 ";
-    let found = with_source(Path::new("api/src/name.rs"), source, &[], check);
+    let found = with_source(Path::new("api/src/name.rs"), source, &[], diagnose);
     assert_eq!(found.len(), 1);
     assert_eq!(found[0].line, 3);
-}
-
-#[test]
-fn a_file_that_is_not_valid_rust_has_no_diagnostic() {
-    assert!(with_source(Path::new("api/src/name.rs"), "fn (", &[], check).is_empty());
 }
 
 #[test]
@@ -83,7 +78,7 @@ use child::Name;
 use self::child::Inner;
 use crate::store::Store;
 ";
-    assert!(with_source(Path::new("api/src/name.rs"), source, &[], check).is_empty());
+    assert!(with_source(Path::new("api/src/name.rs"), source, &[], diagnose).is_empty());
 }
 
 #[test]
@@ -94,7 +89,7 @@ mod child;
 use crate::store::Store;
 use child::Name;
 ";
-    let found = with_source(Path::new("api/src/name.rs"), source, &[], check);
+    let found = with_source(Path::new("api/src/name.rs"), source, &[], diagnose);
     assert_eq!(found.len(), 1);
     assert_eq!(found[0].line, 4);
 }

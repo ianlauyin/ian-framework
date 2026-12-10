@@ -152,12 +152,11 @@ fn a_file_that_does_not_parse_is_a_failure() {
     ];
     let report = report("run-parse", files, Side::All);
     assert!(report.diagnostics.is_empty());
-    assert_eq!(report.failures.len(), 2);
-    assert!(
-        report.failures[0]
-            .output
-            .contains("The file does not parse")
-    );
+    assert_eq!(report.failures.len(), 1);
+    let errors: Vec<_> = report.failures[0].output.lines().collect();
+    assert_eq!(errors.len(), 2);
+    assert!(errors[0].contains("lib.rs:2:4: The file does not parse"));
+    assert!(errors[1].contains("a.ts:2:14: The file does not parse"));
 }
 
 #[test]

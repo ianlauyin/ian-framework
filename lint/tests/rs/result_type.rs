@@ -1,7 +1,7 @@
 use std::path::{Path, PathBuf};
 
 use crate::source::with_source;
-use ian_lint::rule::rs::result_type::check;
+use ian_lint::rule::rs::result_type::diagnose;
 
 #[test]
 fn a_result_of_exception_passes() {
@@ -28,7 +28,7 @@ fn fine() -> i32 {
     1
 }
 ";
-    assert!(with_source(Path::new("api/src/tube.rs"), source, &[], check).is_empty());
+    assert!(with_source(Path::new("api/src/tube.rs"), source, &[], diagnose).is_empty());
 }
 
 #[test]
@@ -39,7 +39,7 @@ fn read() -> Result<String, std::io::Error> {
 }
 ";
     let srcs = [PathBuf::from("api/src")];
-    assert!(with_source(Path::new("api/src/tests/tube.rs"), source, &srcs, check).is_empty());
+    assert!(with_source(Path::new("api/src/tests/tube.rs"), source, &srcs, diagnose).is_empty());
 }
 
 #[test]
@@ -57,7 +57,7 @@ impl Tube {
     }
 }
 ";
-    let found = with_source(Path::new("api/src/tube.rs"), source, &[], check);
+    let found = with_source(Path::new("api/src/tube.rs"), source, &[], diagnose);
     assert_eq!(found.len(), 2);
     assert_eq!(found[0].line, 1);
     assert_eq!(found[0].rule.id, "result-type");
@@ -75,18 +75,13 @@ impl Tube {
 }
 
 #[test]
-fn a_file_that_is_not_valid_rust_has_no_diagnostic() {
-    assert!(with_source(Path::new("api/src/tube.rs"), "fn (", &[], check).is_empty());
-}
-
-#[test]
 fn a_result_alias_with_no_type_argument_fails() {
     let source = "\
 fn show() -> fmt::Result {
     Ok(())
 }
 ";
-    let found = with_source(Path::new("api/src/tube.rs"), source, &[], check);
+    let found = with_source(Path::new("api/src/tube.rs"), source, &[], diagnose);
     assert_eq!(found.len(), 1);
     assert_eq!(
         found[0].problem,

@@ -1,18 +1,21 @@
 use oxc_ast::Comment as AstComment;
 
-use oxc_span::Span;
+use crate::file::ts::source::Source;
 
 pub struct Comment<'a> {
     pub text: &'a str,
-    pub span: Span,
+    pub line: u32,
+    pub column: u32,
     pub is_line: bool,
 }
 
 impl<'a> Comment<'a> {
-    pub(super) fn new(source: &'a str, comment: &AstComment) -> Self {
+    pub(super) fn new(source: &Source<'a>, comment: &AstComment) -> Self {
+        let (line, column) = source.position(comment.span.start);
         Self {
-            span: comment.span,
-            text: comment.content_span().source_text(source),
+            text: comment.content_span().source_text(source.text),
+            line,
+            column,
             is_line: comment.is_line(),
         }
     }

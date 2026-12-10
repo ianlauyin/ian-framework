@@ -2,6 +2,8 @@
 // Put the inherent impl before the trait impls.
 // Why a lint rule: The methods of a public type come before the trait impls.
 
+use std::path::{Path, PathBuf};
+
 use std::collections::BTreeSet;
 
 use syn::spanned::Spanned as _;
@@ -9,28 +11,21 @@ use syn::{Item, Visibility};
 
 use crate::diagnostic::Diagnostic;
 use crate::file::rs::item::type_name;
-use crate::file::rs::source::RsFile;
+use crate::file::rs::{RsFile, position};
 use crate::rule::Rule;
-use crate::rule::report::RuleReport;
-use crate::rule::rs::RsRule;
 
 pub const RULE: Rule = Rule {
     id: "impl-order",
     reason: "The methods of a public type come before the trait impls.",
 };
 
-pub(crate) const RS_RULE: RsRule = RsRule::file(check);
-
-pub fn check(file: &RsFile) -> Vec<Diagnostic> {
-    let Some(ast) = file.ast else {
-        return Vec::new();
-    };
-    let mut report = RuleReport::new(file.path, file.source, RULE);
-    walk(&ast.items, &mut report);
-    report.finish()
+pub fn diagnose(path: &Path, file: &RsFile, _srcs: &[PathBuf]) -> Vec<Diagnostic> {
+    let mut diagnostics = Vec::new();
+    walk(&file.ast.items, path, &mut diagnostics);
+    diagnostics
 }
 
-fn walk(items: &[Item], report: &mut RuleReport<'_>) {
+fn walk(items: &[Item], path: &Path, diagnostics: &mut Vec<Diagnostic>) {
     let public = public_types(items);
     let mut trait_seen = BTreeSet::new();
     for item in items {
@@ -40,11 +35,15 @@ fn walk(items: &[Item], report: &mut RuleReport<'_>) {
         {
             if imp.trait_.is_none() {
                 if trait_seen.contains(&name) {
-                    report.at_span(
-                        imp.span(),
+                    let (line, column) = position(imp.span());
+                    diagnostics.push(Diagnostic::new(
+                        path,
+                        line,
+                        column,
+                        RULE,
                         format!("The inherent impl of `{name}` comes after a trait impl."),
                         "Put the inherent impl before the trait impls.",
-                    );
+                    ));
                 }
             } else {
                 trait_seen.insert(name);
@@ -53,7 +52,7 @@ fn walk(items: &[Item], report: &mut RuleReport<'_>) {
         if let Item::Mod(module) = item
             && let Some((_, nested)) = &module.content
         {
-            walk(nested, report);
+            walk(nested, path, diagnostics);
         }
     }
 }

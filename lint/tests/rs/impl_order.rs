@@ -1,7 +1,7 @@
 use std::path::Path;
 
 use crate::source::with_source;
-use ian_lint::rule::rs::impl_order::check;
+use ian_lint::rule::rs::impl_order::diagnose;
 
 #[test]
 fn an_inherent_impl_before_a_trait_impl_passes() {
@@ -40,7 +40,7 @@ impl Hidden {
     }
 }
 ";
-    assert!(with_source(Path::new("api/src/tube.rs"), source, &[], check).is_empty());
+    assert!(with_source(Path::new("api/src/tube.rs"), source, &[], diagnose).is_empty());
 }
 
 #[test]
@@ -60,7 +60,7 @@ impl Tube {
     }
 }
 ";
-    let found = with_source(Path::new("api/src/tube.rs"), source, &[], check);
+    let found = with_source(Path::new("api/src/tube.rs"), source, &[], diagnose);
     assert_eq!(found.len(), 1);
     assert_eq!(found[0].line, 9);
     assert_eq!(found[0].rule.id, "impl-order");
@@ -72,9 +72,4 @@ impl Tube {
         found[0].fix,
         "Put the inherent impl before the trait impls."
     );
-}
-
-#[test]
-fn a_file_that_is_not_valid_rust_has_no_diagnostic() {
-    assert!(with_source(Path::new("api/src/tube.rs"), "fn (", &[], check).is_empty());
 }

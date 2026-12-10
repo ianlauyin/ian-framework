@@ -3,6 +3,7 @@ use oxc_span::GetSpan as _;
 
 use crate::file::ts::name::Name;
 use crate::file::ts::node::NodeIndex;
+use crate::file::ts::source::Source;
 
 pub struct Function<'a> {
     pub name: Option<Name<'a>>,
@@ -15,14 +16,14 @@ pub struct Function<'a> {
 }
 
 impl<'a> Function<'a> {
-    pub(super) fn new(source: &'a str, function: &ast::Function) -> Self {
+    pub(super) fn new(source: &Source<'a>, function: &ast::Function) -> Self {
         Self {
             name: function.id.as_ref().map(|id| Name::new(source, id)),
             params: function
                 .params
                 .items
                 .iter()
-                .map(|param| param.pattern.span().source_text(source))
+                .map(|param| param.pattern.span().source_text(source.text))
                 .collect(),
             is_arrow: false,
             declare: function.declare,
@@ -33,14 +34,14 @@ impl<'a> Function<'a> {
         }
     }
 
-    pub(super) fn arrow(source: &'a str, arrow: &ast::ArrowFunctionExpression) -> Self {
+    pub(super) fn arrow(source: &Source<'a>, arrow: &ast::ArrowFunctionExpression) -> Self {
         Self {
             name: None,
             params: arrow
                 .params
                 .items
                 .iter()
-                .map(|param| param.pattern.span().source_text(source))
+                .map(|param| param.pattern.span().source_text(source.text))
                 .collect(),
             is_arrow: true,
             declare: false,

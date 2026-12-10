@@ -1,7 +1,7 @@
 use std::path::{Path, PathBuf};
 
 use crate::source::with_source;
-use ian_lint::rule::rs::config_import::check;
+use ian_lint::rule::rs::config_import::diagnose;
 
 fn srcs() -> Vec<PathBuf> {
     vec![PathBuf::from("api/src")]
@@ -25,14 +25,14 @@ fn load() {
 #[test]
 fn env_and_secret_in_config_rs_and_log_config_rs_pass() {
     for path in ["api/src/config.rs", "api/src/log_config.rs"] {
-        assert!(with_source(Path::new(path), SOURCE, &srcs(), check).is_empty());
+        assert!(with_source(Path::new(path), SOURCE, &srcs(), diagnose).is_empty());
     }
 }
 
 #[test]
 fn env_and_secret_in_a_test_file_pass() {
     for path in ["api/src/tests/app.rs", "api/tests/app.rs"] {
-        assert!(with_source(Path::new(path), SOURCE, &srcs(), check).is_empty());
+        assert!(with_source(Path::new(path), SOURCE, &srcs(), diagnose).is_empty());
     }
 }
 
@@ -51,7 +51,7 @@ fn sample(env: u8) -> u8 {
     env
 }
 ";
-    assert!(with_source(Path::new("api/src/app.rs"), source, &srcs(), check).is_empty());
+    assert!(with_source(Path::new("api/src/app.rs"), source, &srcs(), diagnose).is_empty());
 }
 
 #[test]
@@ -62,7 +62,7 @@ fn env_and_secret_outside_config_rs_fail() {
         "api/src/db/config.rs",
         "api/src/db/log_config.rs",
     ] {
-        let found = with_source(Path::new(path), SOURCE, &srcs(), check);
+        let found = with_source(Path::new(path), SOURCE, &srcs(), diagnose);
         let lines: Vec<_> = found.iter().map(|item| item.line).collect();
         assert_eq!(lines, [1, 2, 3, 4, 5, 6, 7, 10, 11]);
         assert!(found.iter().all(|item| item.rule.id == "config-import"));
@@ -89,11 +89,6 @@ fn env_and_secret_outside_config_rs_fail() {
 }
 
 #[test]
-fn a_file_that_is_not_valid_rust_has_no_diagnostic() {
-    assert!(with_source(Path::new("api/src/app.rs"), "fn (", &srcs(), check).is_empty());
-}
-
-#[test]
 fn env_and_secret_in_a_macro_call_fail() {
     let source = "\
 fn load() {
@@ -101,7 +96,7 @@ fn load() {
     let _ = vec![gcp::SecretManager::new()];
 }
 ";
-    let found = with_source(Path::new("api/src/app.rs"), source, &srcs(), check);
+    let found = with_source(Path::new("api/src/app.rs"), source, &srcs(), diagnose);
     let lines: Vec<_> = found.iter().map(|item| item.line).collect();
     assert_eq!(lines, [2, 3]);
 }

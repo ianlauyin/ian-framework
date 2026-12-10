@@ -2,10 +2,15 @@ use std::path::{Path, PathBuf};
 
 use crate::source::with_srcs;
 use ian_lint::diagnostic::Diagnostic;
-use ian_lint::rule::ts::module_import::check;
+use ian_lint::rule::ts::module_import::diagnose;
 
 fn diagnostics(path: &str, source: &str) -> Vec<Diagnostic> {
-    with_srcs(Path::new(path), source, &[PathBuf::from("web/src")], check)
+    with_srcs(
+        Path::new(path),
+        source,
+        &[PathBuf::from("web/src")],
+        diagnose,
+    )
 }
 
 #[test]
@@ -114,6 +119,17 @@ fn a_relative_path_out_of_the_src_folder_passes() {
         diagnostics(
             "web/src/page/login/context.ts",
             "import {x} from \"../../../../module/account\";\n"
+        )
+        .is_empty()
+    );
+}
+
+#[test]
+fn a_test_file_passes() {
+    assert!(
+        diagnostics(
+            "web/tests/module/account/index.test.ts",
+            "import {AccountModule} from \"module/account\";\n"
         )
         .is_empty()
     );

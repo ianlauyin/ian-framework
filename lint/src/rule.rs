@@ -1,7 +1,6 @@
 pub mod check;
 pub mod css;
 pub mod folder;
-pub(crate) mod report;
 pub mod rs;
 pub mod ts;
 

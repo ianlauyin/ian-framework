@@ -1,7 +1,7 @@
 use std::path::Path;
 
 use crate::source::with_source;
-use ian_lint::rule::rs::super_path::check;
+use ian_lint::rule::rs::super_path::diagnose;
 
 #[test]
 fn a_crate_path_passes() {
@@ -14,7 +14,7 @@ fn sample() {
     super::child();
 }
 ";
-    assert!(with_source(Path::new("api/src/child.rs"), source, &[], check).is_empty());
+    assert!(with_source(Path::new("api/src/child.rs"), source, &[], diagnose).is_empty());
 }
 
 #[test]
@@ -26,7 +26,7 @@ fn sample() {
     super::super::child();
 }
 ";
-    let found = with_source(Path::new("api/src/child.rs"), source, &[], check);
+    let found = with_source(Path::new("api/src/child.rs"), source, &[], diagnose);
     assert_eq!(found.len(), 2);
     assert_eq!(found[0].line, 1);
     assert_eq!(found[0].rule.id, "super-path");
@@ -38,18 +38,13 @@ fn sample() {
 }
 
 #[test]
-fn a_file_that_is_not_valid_rust_has_no_diagnostic() {
-    assert!(with_source(Path::new("api/src/child.rs"), "fn (", &[], check).is_empty());
-}
-
-#[test]
 fn a_super_super_path_in_a_macro_call_fails() {
     let source = "\
 fn sample() {
     assert!(super::super::child());
 }
 ";
-    let found = with_source(Path::new("api/src/child.rs"), source, &[], check);
+    let found = with_source(Path::new("api/src/child.rs"), source, &[], diagnose);
     assert_eq!(found.len(), 1);
     assert_eq!(found[0].line, 2);
 }

@@ -1,7 +1,7 @@
 use std::path::{Path, PathBuf};
 
 use crate::source::with_source;
-use ian_lint::rule::rs::env_name::{check, check_framework};
+use ian_lint::rule::rs::env_name::{diagnose, diagnose_framework};
 
 fn srcs() -> Vec<PathBuf> {
     vec![PathBuf::from("api/src")]
@@ -22,7 +22,7 @@ pub fn required(name: &str) -> Result<String, Exception> {
 
 const CODE: &str = \"APP_KEY\";
 ";
-    assert!(with_source(Path::new("api/src/env.rs"), helper, &srcs(), check).is_empty());
+    assert!(with_source(Path::new("api/src/env.rs"), helper, &srcs(), diagnose).is_empty());
     let gcp = "\
 const PROJECT_ENV: &str = \"GOOGLE_CLOUD_PROJECT\";
 
@@ -42,7 +42,7 @@ const CODE: &str = \"APP_KEY\";
             Path::new("api/src/gcp/project.rs"),
             gcp,
             &srcs(),
-            check_framework,
+            diagnose_framework,
         )
         .is_empty()
     );
@@ -52,7 +52,7 @@ fn read() {
     let _ = env!(\"APP_KEY\");
 }
 ";
-    assert!(with_source(Path::new("api/src/tests/read.rs"), test, &srcs(), check).is_empty());
+    assert!(with_source(Path::new("api/src/tests/read.rs"), test, &srcs(), diagnose).is_empty());
 }
 
 #[test]
@@ -70,7 +70,7 @@ fn read() {
     let _ = env!(\"BUILT\");
 }
 ";
-    let found = with_source(Path::new("api/src/app.rs"), source, &srcs(), check);
+    let found = with_source(Path::new("api/src/app.rs"), source, &srcs(), diagnose);
     assert_eq!(found.len(), 5);
     assert_eq!(found[0].rule.id, "env-name");
     assert_eq!(found[0].problem, "An env value is read outside `env.rs`.");
@@ -97,7 +97,7 @@ fn read() {
         Path::new("api/src/gcp/project.rs"),
         source,
         &srcs(),
-        check_framework,
+        diagnose_framework,
     );
     assert_eq!(found.len(), 2);
     assert_eq!(
@@ -123,7 +123,7 @@ fn read() {
         Path::new("api/src/app.rs"),
         source,
         &srcs(),
-        check_framework,
+        diagnose_framework,
     );
     assert_eq!(found.len(), 1);
     assert_eq!(
@@ -139,18 +139,18 @@ fn read() {
     let _ = env::optional(\"GOOGLE_CLOUD_PROJECT\");
 }
 ";
-    let found = with_source(Path::new("api/src/gcp/project.rs"), source, &srcs(), check);
+    let found = with_source(
+        Path::new("api/src/gcp/project.rs"),
+        source,
+        &srcs(),
+        diagnose,
+    );
     assert_eq!(found.len(), 1);
     assert_eq!(
         found[0].problem,
         "The env name `GOOGLE_CLOUD_PROJECT` is not allowed."
     );
     assert_eq!(found[0].fix, "Let the caller pass the name.");
-}
-
-#[test]
-fn a_file_that_is_not_valid_rust_has_no_diagnostic() {
-    assert!(with_source(Path::new("api/src/app.rs"), "fn (", &srcs(), check).is_empty());
 }
 
 #[test]
@@ -166,7 +166,7 @@ fn read() {
     env!(\"APP_KEY\");
 }
 ";
-    let lines: Vec<_> = with_source(Path::new("api/src/work.rs"), source, &srcs(), check)
+    let lines: Vec<_> = with_source(Path::new("api/src/work.rs"), source, &srcs(), diagnose)
         .into_iter()
         .map(|item| item.line)
         .collect();

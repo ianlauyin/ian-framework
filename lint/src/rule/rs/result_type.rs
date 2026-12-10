@@ -2,36 +2,31 @@
 // Return `Result<T, Exception>`.
 // Why a lint rule: A failure is an `Exception`. A trait impl keeps the trait's error type.
 
+use std::path::{Path, PathBuf};
+
 use syn::spanned::Spanned as _;
 use syn::{GenericArgument, ImplItem, Item, PathArguments, PathSegment, ReturnType, Type};
 
 use crate::diagnostic::Diagnostic;
 use crate::file::place::Place;
-use crate::file::rs::source::RsFile;
+use crate::file::rs::{RsFile, position};
 use crate::rule::Rule;
-use crate::rule::report::RuleReport;
-use crate::rule::rs::RsRule;
 
 pub const RULE: Rule = Rule {
     id: "result-type",
     reason: "A failure is an `Exception`. A trait impl keeps the trait's error type.",
 };
 
-pub(crate) const RS_RULE: RsRule = RsRule::file(check);
-
-pub fn check(file: &RsFile) -> Vec<Diagnostic> {
-    if Place::new(file.path, file.srcs).in_folder("tests") {
+pub fn diagnose(path: &Path, file: &RsFile, srcs: &[PathBuf]) -> Vec<Diagnostic> {
+    if Place::new(path, srcs).in_folder("tests") {
         return Vec::new();
     }
-    let Some(ast) = file.ast else {
-        return Vec::new();
-    };
-    let mut report = RuleReport::new(file.path, file.source, RULE);
-    walk(&ast.items, &mut report);
-    report.finish()
+    let mut diagnostics = Vec::new();
+    walk(&file.ast.items, path, &mut diagnostics);
+    diagnostics
 }
 
-fn walk(items: &[Item], report: &mut RuleReport<'_>) {
+fn walk(items: &[Item], path: &Path, diagnostics: &mut Vec<Diagnostic>) {
     for item in items {
         match item {
             Item::Fn(item) => {
@@ -39,7 +34,8 @@ fn walk(items: &[Item], report: &mut RuleReport<'_>) {
                     &item.sig.output,
                     &item.sig.ident.to_string(),
                     item.span(),
-                    report,
+                    path,
+                    diagnostics,
                 );
             }
             Item::Impl(item) if item.trait_.is_none() => {
@@ -51,13 +47,14 @@ fn walk(items: &[Item], report: &mut RuleReport<'_>) {
                         &method.sig.output,
                         &method.sig.ident.to_string(),
                         method.span(),
-                        report,
+                        path,
+                        diagnostics,
                     );
                 }
             }
             Item::Mod(item) => {
                 if let Some((_, nested)) = &item.content {
-                    walk(nested, report);
+                    walk(nested, path, diagnostics);
                 }
             }
             _ => {}
@@ -69,7 +66,8 @@ fn report_return(
     output: &ReturnType,
     name: &str,
     span: proc_macro2::Span,
-    report: &mut RuleReport<'_>,
+    path: &Path,
+    diagnostics: &mut Vec<Diagnostic>,
 ) {
     let ReturnType::Type(_, ty) = output else {
         return;
@@ -80,11 +78,15 @@ fn report_return(
     if returns_exception(result) {
         return;
     }
-    report.at_span(
-        span,
+    let (line, column) = position(span);
+    diagnostics.push(Diagnostic::new(
+        path,
+        line,
+        column,
+        RULE,
         format!("`{name}` does not return `Result<T, Exception>`."),
         "Return `Result<T, Exception>`.",
-    );
+    ));
 }
 
 fn result_segment(ty: &Type) -> Option<&PathSegment> {

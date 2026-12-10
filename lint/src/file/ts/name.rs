@@ -1,21 +1,25 @@
 use oxc_ast::ast;
-use oxc_span::Span;
+
+use crate::file::ts::source::Source;
 
 #[derive(Clone, Copy)]
 pub struct Name<'a> {
     pub text: &'a str,
-    pub span: Span,
+    pub line: u32,
+    pub column: u32,
 }
 
 impl<'a> Name<'a> {
-    pub(super) fn new(source: &'a str, id: &ast::BindingIdentifier) -> Self {
+    pub(super) fn new(source: &Source<'a>, id: &ast::BindingIdentifier) -> Self {
+        let (line, column) = source.position(id.span.start);
         Self {
-            text: id.span.source_text(source),
-            span: id.span,
+            text: id.span.source_text(source.text),
+            line,
+            column,
         }
     }
 
-    pub(super) fn from_pattern(source: &'a str, pattern: &ast::BindingPattern) -> Option<Self> {
+    pub(super) fn from_pattern(source: &Source<'a>, pattern: &ast::BindingPattern) -> Option<Self> {
         let ast::BindingPattern::BindingIdentifier(id) = pattern else {
             return None;
         };

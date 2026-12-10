@@ -1,12 +1,32 @@
-use std::path::{Path, PathBuf};
-use std::{env, fs, process, slice};
+use std::path::PathBuf;
+use std::sync::atomic::{AtomicU32, Ordering};
+use std::{env, fs, process};
 
-use crate::source::with_srcs;
 use ian_lint::diagnostic::Diagnostic;
-use ian_lint::rule::ts::page_import::check;
+use ian_lint::file_tree::FileTree;
+use ian_lint::rule::folder::fe_page_import::diagnose;
 
 fn diagnostics(path: &str, source: &str) -> Vec<Diagnostic> {
-    with_srcs(Path::new(path), source, &[PathBuf::from("web/src")], check)
+    diagnostics_with(path, source, &[])
+}
+
+/// Writes the file at `path` below a new root. The tree has also the paths of `others`.
+fn diagnostics_with(path: &str, source: &str, others: &[&str]) -> Vec<Diagnostic> {
+    static NEXT: AtomicU32 = AtomicU32::new(0);
+    let root = env::temp_dir().join(format!(
+        "ian-lint-page-import-{}-{}",
+        process::id(),
+        NEXT.fetch_add(1, Ordering::Relaxed)
+    ));
+    fs::create_dir_all(root.join(path).parent().unwrap()).unwrap();
+    fs::write(root.join(path), source).unwrap();
+    let files = FileTree {
+        root: root.clone(),
+        files: others.iter().chain(&[path]).map(PathBuf::from).collect(),
+    };
+    let found = diagnose(&files, &[PathBuf::from("web/src")]);
+    fs::remove_dir_all(&root).unwrap();
+    found
 }
 
 #[test]
@@ -108,20 +128,27 @@ const lazy = import(\"../signup/Form\");
 
 #[test]
 fn a_sibling_page_folder_fails_and_a_parent_file_passes() {
-    let root = env::temp_dir().join(format!("ian-lint-page-import-{}", process::id()));
-    let src = root.join("src");
-    fs::create_dir_all(src.join("page/account/login")).unwrap();
-    fs::create_dir_all(src.join("page/account/signup")).unwrap();
-    let path = src.join("page/account/login/index.tsx");
     let source = "\
 import {Signup} from \"../signup\";
 import {shared} from \"../shared\";
 import {Order} from \"page/order\";
 ";
-    let found = with_srcs(&path, source, slice::from_ref(&src), check);
-    fs::remove_dir_all(&root).unwrap();
+    let others = [
+        "web/src/page/account/signup/index.tsx",
+        "web/src/page/account/shared.ts",
+    ];
+    let found = diagnostics_with("web/src/page/account/login/index.tsx", source, &others);
     let lines: Vec<_> = found.iter().map(|item| item.line).collect();
     assert_eq!(lines, [1]);
+}
+
+#[test]
+fn an_ignore_comment_stops_the_rule() {
+    let source = "\
+// ian-lint-ignore page-import: the reason
+import {Signup} from \"../signup/index\";
+";
+    assert!(diagnostics("web/src/page/account/login/index.tsx", source).is_empty());
 }
 
 #[test]

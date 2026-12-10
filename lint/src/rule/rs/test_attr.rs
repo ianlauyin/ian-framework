@@ -2,57 +2,53 @@
 // Move the test under the `tests` folder.
 // Why a lint rule: Tests live in the `tests` folder. `mod tests` in `lib.rs` or `main.rs` stays.
 
+use std::path::{Path, PathBuf};
+
 use proc_macro2::{TokenStream, TokenTree};
 use syn::spanned::Spanned as _;
 use syn::{Attribute, ImplItem, Item, Meta, TraitItem};
 
 use crate::diagnostic::Diagnostic;
 use crate::file::place::Place;
-use crate::file::rs::source::RsFile;
+use crate::file::rs::{RsFile, position};
 use crate::rule::Rule;
-use crate::rule::report::RuleReport;
-use crate::rule::rs::RsRule;
 
 pub const RULE: Rule = Rule {
     id: "test-attr",
     reason: "Tests live in the `tests` folder. `mod tests` in `lib.rs` or `main.rs` stays.",
 };
 
-pub(crate) const RS_RULE: RsRule = RsRule::file(check);
 const TEST_ATTRS: &[&str] = &["test", "rstest", "test_case"];
 
-pub fn check(file: &RsFile) -> Vec<Diagnostic> {
-    let place = Place::new(file.path, file.srcs);
+pub fn diagnose(path: &Path, file: &RsFile, srcs: &[PathBuf]) -> Vec<Diagnostic> {
+    let place = Place::new(path, srcs);
     if place.in_folder("tests") {
         return Vec::new();
     }
-    let Some(ast) = file.ast else {
-        return Vec::new();
-    };
-    let mut report = RuleReport::new(file.path, file.source, RULE);
-    report_attrs(&ast.attrs, false, &mut report);
-    walk(&ast.items, &place, &mut report);
-    report.finish()
+    let mut diagnostics = Vec::new();
+    report_attrs(&file.ast.attrs, false, path, &mut diagnostics);
+    walk(&file.ast.items, &place, path, &mut diagnostics);
+    diagnostics
 }
 
-fn walk(items: &[Item], place: &Place, report: &mut RuleReport<'_>) {
+fn walk(items: &[Item], place: &Place, path: &Path, diagnostics: &mut Vec<Diagnostic>) {
     for item in items {
         let keep_cfg_test = is_crate_root(place) && is_mod_test(item);
-        report_attrs(item_attrs(item), keep_cfg_test, report);
+        report_attrs(item_attrs(item), keep_cfg_test, path, diagnostics);
         match item {
             Item::Mod(module) => {
                 if let Some((_, nested)) = &module.content {
-                    walk(nested, place, report);
+                    walk(nested, place, path, diagnostics);
                 }
             }
             Item::Impl(item) => {
                 for impl_item in &item.items {
-                    report_attrs(impl_attrs(impl_item), false, report);
+                    report_attrs(impl_attrs(impl_item), false, path, diagnostics);
                 }
             }
             Item::Trait(item) => {
                 for trait_item in &item.items {
-                    report_attrs(trait_attrs(trait_item), false, report);
+                    report_attrs(trait_attrs(trait_item), false, path, diagnostics);
                 }
             }
             _ => {}
@@ -60,17 +56,26 @@ fn walk(items: &[Item], place: &Place, report: &mut RuleReport<'_>) {
     }
 }
 
-fn report_attrs(attrs: &[Attribute], keep_cfg_test: bool, report: &mut RuleReport<'_>) {
+fn report_attrs(
+    attrs: &[Attribute],
+    keep_cfg_test: bool,
+    path: &Path,
+    diagnostics: &mut Vec<Diagnostic>,
+) {
     for attr in attrs {
         if keep_cfg_test && is_cfg_test(attr) {
             continue;
         }
         if is_test_attr(attr) {
-            report.at_span(
-                attr.span(),
+            let (line, column) = position(attr.span());
+            diagnostics.push(Diagnostic::new(
+                path,
+                line,
+                column,
+                RULE,
                 "A test is outside the `tests` folder.",
                 "Move the test under the `tests` folder.",
-            );
+            ));
         }
     }
 }

@@ -6,7 +6,6 @@ pub mod file;
 pub mod file_tree;
 pub mod lint;
 pub mod rule;
-pub(crate) mod ruleset;
 
 pub use config::Side;
 use diagnostic::Diagnostic;

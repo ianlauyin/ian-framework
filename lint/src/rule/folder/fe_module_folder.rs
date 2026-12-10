@@ -8,11 +8,10 @@
 
 use std::path::{Path, PathBuf};
 
-use crate::config::Side;
 use crate::diagnostic::Diagnostic;
-use crate::file_tree::{FileTree, file_name, is_ts_name, without_dot};
+use crate::file::place::{file_name, in_src, is_ts_name, without_dot};
+use crate::file_tree::FileTree;
 use crate::rule::Rule;
-use crate::rule::folder::FolderRule;
 
 pub const RULE: Rule = Rule {
     id: "module-shape",
@@ -21,9 +20,14 @@ pub const RULE: Rule = Rule {
 
 const FILES: [&str; 2] = ["index.ts", "type.ts"];
 
-pub(crate) const FOLDER_RULE: FolderRule = FolderRule::new(Side::Fe, check);
+pub fn diagnose(files: &FileTree, srcs: &[PathBuf]) -> Vec<Diagnostic> {
+    let folders = files.dirs().into_iter().filter(|path| in_src(path, srcs));
+    folders
+        .flat_map(|path| diagnose_folder(path, files, srcs))
+        .collect()
+}
 
-pub fn check(path: &Path, files: &FileTree, srcs: &[PathBuf]) -> Vec<Diagnostic> {
+fn diagnose_folder(path: &Path, files: &FileTree, srcs: &[PathBuf]) -> Vec<Diagnostic> {
     let path = without_dot(path);
     if srcs
         .iter()

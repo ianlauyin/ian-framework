@@ -2,10 +2,15 @@ use std::path::{Path, PathBuf};
 
 use crate::source::with_srcs;
 use ian_lint::diagnostic::Diagnostic;
-use ian_lint::rule::ts::module_shape::check;
+use ian_lint::rule::ts::module_shape::diagnose;
 
 fn diagnostics(path: &str, source: &str) -> Vec<Diagnostic> {
-    with_srcs(Path::new(path), source, &[PathBuf::from("web/src")], check)
+    with_srcs(
+        Path::new(path),
+        source,
+        &[PathBuf::from("web/src")],
+        diagnose,
+    )
 }
 
 const SOURCE: &str = "\

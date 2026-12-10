@@ -1,7 +1,7 @@
 use std::path::{Path, PathBuf};
 
 use crate::source::with_source;
-use ian_lint::rule::rs::std_env::check;
+use ian_lint::rule::rs::std_env::diagnose;
 
 fn srcs() -> Vec<PathBuf> {
     vec![PathBuf::from("api/src")]
@@ -31,7 +31,7 @@ fn std_env_in_a_project_file_fails() {
         "api/src/env.rs",
         "api/src/main.rs",
     ] {
-        let found = with_source(Path::new(path), SOURCE, &srcs(), check);
+        let found = with_source(Path::new(path), SOURCE, &srcs(), diagnose);
         let lines: Vec<_> = found.iter().map(|item| item.line).collect();
         assert_eq!(lines, [1, 2, 3, 4, 5, 6, 7, 10, 11, 12]);
         assert!(found.iter().all(|item| item.rule.id == "std-env"));
@@ -48,7 +48,7 @@ fn std_env_in_a_project_file_fails() {
 #[test]
 fn std_env_in_a_test_file_passes() {
     for path in ["api/src/tests/app.rs", "api/tests/app.rs"] {
-        assert!(with_source(Path::new(path), SOURCE, &srcs(), check).is_empty());
+        assert!(with_source(Path::new(path), SOURCE, &srcs(), diagnose).is_empty());
     }
 }
 
@@ -68,7 +68,7 @@ fn sample(env: u8) -> u8 {
     env
 }
 ";
-    assert!(with_source(Path::new("api/src/app.rs"), source, &srcs(), check).is_empty());
+    assert!(with_source(Path::new("api/src/app.rs"), source, &srcs(), diagnose).is_empty());
 }
 
 #[test]
@@ -79,12 +79,7 @@ fn load() {
     let _ = vec![std::env::temp_dir()];
 }
 ";
-    let found = with_source(Path::new("api/src/app.rs"), source, &srcs(), check);
+    let found = with_source(Path::new("api/src/app.rs"), source, &srcs(), diagnose);
     let lines: Vec<_> = found.iter().map(|item| item.line).collect();
     assert_eq!(lines, [2, 3]);
-}
-
-#[test]
-fn a_file_that_is_not_valid_rust_has_no_diagnostic() {
-    assert!(with_source(Path::new("api/src/app.rs"), "fn (", &srcs(), check).is_empty());
 }

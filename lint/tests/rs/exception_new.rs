@@ -1,7 +1,7 @@
 use std::path::{Path, PathBuf};
 
 use crate::source::with_source;
-use ian_lint::rule::rs::exception_new::{check, check_framework};
+use ian_lint::rule::rs::exception_new::{diagnose, diagnose_framework};
 
 fn srcs() -> Vec<PathBuf> {
     vec![PathBuf::from("api/src")]
@@ -19,7 +19,7 @@ fn build() {
             Path::new("api/src/exception.rs"),
             source,
             &srcs(),
-            check_framework,
+            diagnose_framework,
         )
         .is_empty()
     );
@@ -29,8 +29,16 @@ fn build() {
     let _ = \"Exception::__new\";
 }
 ";
-    assert!(with_source(Path::new("api/src/app.rs"), other, &srcs(), check).is_empty());
-    assert!(with_source(Path::new("api/src/app.rs"), other, &srcs(), check_framework).is_empty());
+    assert!(with_source(Path::new("api/src/app.rs"), other, &srcs(), diagnose).is_empty());
+    assert!(
+        with_source(
+            Path::new("api/src/app.rs"),
+            other,
+            &srcs(),
+            diagnose_framework
+        )
+        .is_empty()
+    );
 }
 
 #[test]
@@ -40,7 +48,7 @@ fn build() {
     Exception::__new(1, 2, 3, 4, 5);
 }
 ";
-    let found = with_source(Path::new("api/src/exception.rs"), source, &srcs(), check);
+    let found = with_source(Path::new("api/src/exception.rs"), source, &srcs(), diagnose);
     assert_eq!(found.len(), 1);
     assert_eq!(found[0].line, 2);
     assert_eq!(found[0].rule.id, "exception-new");
@@ -59,8 +67,8 @@ fn build() {
     crate::exception::Exception::__new(1, 2, 3, 4, 5);
 }
 ";
-    for check_file in [check, check_framework] {
-        let found = with_source(Path::new("api/src/app.rs"), source, &srcs(), check_file);
+    for diagnose_file in [diagnose, diagnose_framework] {
+        let found = with_source(Path::new("api/src/app.rs"), source, &srcs(), diagnose_file);
         assert_eq!(found.len(), 2);
         assert_eq!(found[0].line, 2);
         assert_eq!(found[0].rule.id, "exception-new");
@@ -76,18 +84,13 @@ fn build() {
 }
 
 #[test]
-fn a_file_that_is_not_valid_rust_has_no_diagnostic() {
-    assert!(with_source(Path::new("api/src/app.rs"), "fn (", &srcs(), check).is_empty());
-}
-
-#[test]
 fn exception_new_in_a_macro_call_fails() {
     let source = "\
 fn build() {
     let _ = vec![Exception::__new(1, 2, 3, 4, 5)];
 }
 ";
-    let found = with_source(Path::new("api/src/work.rs"), source, &srcs(), check);
+    let found = with_source(Path::new("api/src/work.rs"), source, &srcs(), diagnose);
     assert_eq!(found.len(), 1);
     assert_eq!(found[0].line, 2);
 }

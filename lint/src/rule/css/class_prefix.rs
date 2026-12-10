@@ -9,14 +9,14 @@
 // Start the class with `{prefix}`.
 // Why a lint rule: The name of a class gives the component or the page that owns the class.
 
+use std::path::{Path, PathBuf};
+
 use crate::diagnostic::Diagnostic;
+use crate::file::css::CssFile;
 use crate::file::css::parse::{Item, Kind};
 use crate::file::css::selector::{classes, is_css_ws_char, name_end, selectors};
-use crate::file::css::source::CssFile;
 use crate::file::place::Place;
 use crate::rule::Rule;
-use crate::rule::css::CssRule;
-use crate::rule::report::RuleReport;
 
 pub const RULE: Rule = Rule {
     id: "css-class-prefix",
@@ -26,15 +26,13 @@ pub const RULE: Rule = Rule {
 const SHARED: &str = "g-";
 const GROUPS: [&str; 4] = ["@media", "@supports", "@container", "@layer"];
 
-pub(crate) const CSS_RULE: CssRule = CssRule::new(check);
-
 enum Owner {
     Component { class: String, direct: bool },
     Page { names: Vec<String>, folder: String },
 }
 
-pub fn check(file: &CssFile) -> Vec<Diagnostic> {
-    let place = Place::new(file.path, file.srcs);
+pub fn diagnose(path: &Path, file: &CssFile, srcs: &[PathBuf]) -> Vec<Diagnostic> {
+    let place = Place::new(path, srcs);
     let parts = place.parts();
     let Some((_, folders)) = parts.split_last() else {
         return Vec::new();
@@ -57,17 +55,19 @@ pub fn check(file: &CssFile) -> Vec<Diagnostic> {
         _ => return Vec::new(),
     };
     let mut pass = Pass {
-        report: RuleReport::new(file.path, file.source, RULE),
-        source: file.source,
+        path,
+        file,
+        diagnostics: Vec::new(),
         owner,
     };
     pass.walk(&file.items, None);
-    pass.report.finish()
+    pass.diagnostics
 }
 
 struct Pass<'a> {
-    report: RuleReport<'a>,
-    source: &'a str,
+    path: &'a Path,
+    file: &'a CssFile<'a>,
+    diagnostics: Vec<Diagnostic>,
     owner: Owner,
 }
 
@@ -79,7 +79,7 @@ impl Pass<'_> {
                     selector_end,
                     children,
                 } => {
-                    let raw = &self.source[item.start as usize..*selector_end as usize];
+                    let raw = &self.file.source[item.start as usize..*selector_end as usize];
                     let text = raw.trim_end_matches(is_css_ws_char);
                     match prefix {
                         Some(prefix) => {
@@ -94,7 +94,7 @@ impl Pass<'_> {
                     }
                 }
                 Kind::AtRule { children, .. } => {
-                    let text = &self.source[item.start as usize..];
+                    let text = &self.file.source[item.start as usize..];
                     if GROUPS.iter().any(|name| text.starts_with(name)) {
                         self.walk(children, prefix);
                     }
@@ -113,7 +113,11 @@ impl Pass<'_> {
             };
             match found {
                 Ok(found) => prefix = prefix.or(Some(found)),
-                Err((problem, fix)) => self.report.at_offset(start + offset as u32, problem, fix),
+                Err((problem, fix)) => {
+                    let (line, column) = self.file.position(start + offset as u32);
+                    self.diagnostics
+                        .push(Diagnostic::new(self.path, line, column, RULE, problem, fix));
+                }
             }
         }
         prefix
@@ -125,11 +129,15 @@ impl Pass<'_> {
                 if class.starts_with(prefix) || class.starts_with(SHARED) {
                     continue;
                 }
-                self.report.at_offset(
-                    start + offset as u32,
+                let (line, column) = self.file.position(start + offset as u32);
+                self.diagnostics.push(Diagnostic::new(
+                    self.path,
+                    line,
+                    column,
+                    RULE,
                     format!("The class `{class}` does not start with `{prefix}`."),
                     format!("Start the class with `{prefix}`."),
-                );
+                ));
             }
         }
     }

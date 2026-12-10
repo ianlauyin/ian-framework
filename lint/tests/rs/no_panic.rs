@@ -1,7 +1,7 @@
 use std::path::{Path, PathBuf};
 
 use crate::source::with_source;
-use ian_lint::rule::rs::no_panic::{check, check_framework};
+use ian_lint::rule::rs::no_panic::{diagnose, diagnose_framework};
 
 fn srcs() -> Vec<PathBuf> {
     vec![PathBuf::from("api/src")]
@@ -24,7 +24,7 @@ fn run(value: Option<u8>) -> u8 {
 
 #[test]
 fn a_panic_in_a_source_file_fails() {
-    let found = with_source(Path::new("api/src/app.rs"), SOURCE, &srcs(), check);
+    let found = with_source(Path::new("api/src/app.rs"), SOURCE, &srcs(), diagnose);
     let lines: Vec<_> = found.iter().map(|item| item.line).collect();
     assert_eq!(lines, [2, 3, 5, 8, 9, 10]);
     assert_eq!(found[0].rule.id, "no-panic");
@@ -40,16 +40,19 @@ fn a_panic_in_a_test_file_passes() {
         "api/src/tests/app.rs",
         "api/tests/app.rs",
     ] {
-        assert!(with_source(Path::new(path), SOURCE, &srcs(), check).is_empty());
-        assert!(with_source(Path::new(path), SOURCE, &srcs(), check_framework).is_empty());
+        assert!(with_source(Path::new(path), SOURCE, &srcs(), diagnose).is_empty());
+        assert!(with_source(Path::new(path), SOURCE, &srcs(), diagnose_framework).is_empty());
     }
 }
 
 #[test]
 fn only_the_project_ruleset_allows_main() {
     let path = Path::new("api/src/main.rs");
-    assert!(with_source(path, SOURCE, &srcs(), check).is_empty());
-    assert_eq!(with_source(path, SOURCE, &srcs(), check_framework).len(), 6);
+    assert!(with_source(path, SOURCE, &srcs(), diagnose).is_empty());
+    assert_eq!(
+        with_source(path, SOURCE, &srcs(), diagnose_framework).len(),
+        6
+    );
 }
 
 #[test]
@@ -62,7 +65,7 @@ fn run(value: Option<u8>) -> u8 {
     value.map_or(0, |value| value)
 }
 ";
-    assert!(with_source(Path::new("api/src/app.rs"), source, &srcs(), check).is_empty());
+    assert!(with_source(Path::new("api/src/app.rs"), source, &srcs(), diagnose).is_empty());
 }
 
 #[test]
@@ -79,5 +82,5 @@ impl App {
     const SIZE: u8 = checked().unwrap();
 }
 ";
-    assert!(with_source(Path::new("api/src/app.rs"), source, &srcs(), check).is_empty());
+    assert!(with_source(Path::new("api/src/app.rs"), source, &srcs(), diagnose).is_empty());
 }

@@ -1,14 +1,15 @@
 use std::path::{Path, PathBuf};
 
-use ian_lint::file::rs::source;
-use ian_lint::file::rs::source::RsFile;
+use ian_lint::diagnostic::Diagnostic;
+use ian_lint::file::rs::RsFile;
+use ian_lint::rule::rs::Diagnose;
 
-pub(crate) fn with_source<T>(
+pub(crate) fn with_source(
     path: &Path,
     source: &str,
     srcs: &[PathBuf],
-    f: impl FnOnce(&RsFile) -> T,
-) -> T {
-    let ast = source::parse(source);
-    f(&RsFile::new(path, source, ast.as_ref(), srcs))
+    diagnose: Diagnose,
+) -> Vec<Diagnostic> {
+    let file = RsFile::parse(source).expect("the source is parsed");
+    diagnose(path, &file, srcs)
 }

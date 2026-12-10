@@ -2,10 +2,10 @@ use std::path::Path;
 
 use crate::source::with_source;
 use ian_lint::diagnostic::Diagnostic;
-use ian_lint::rule::ts::override_method_order::check;
+use ian_lint::rule::ts::override_method_order::diagnose;
 
 fn diagnostics(source: &str) -> Vec<Diagnostic> {
-    with_source(Path::new("src/a.ts"), source, check)
+    with_source(Path::new("src/a.ts"), source, diagnose)
 }
 
 #[test]

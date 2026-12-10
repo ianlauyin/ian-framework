@@ -1,6 +1,3 @@
-use crate::diagnostic::Diagnostic;
-use crate::file::ts::source::TsFile;
-
 pub mod ajax_name;
 pub mod ajax_no_extends;
 pub mod capture_action_name;
@@ -14,24 +11,40 @@ pub mod no_top_level_arrow;
 pub mod override_method_order;
 pub mod page_action_first;
 pub mod page_context;
-pub mod page_import;
 pub mod private_method_order;
 pub mod test_path;
 
-pub(crate) struct TsRule {
-    pub(crate) check: fn(&TsFile<'_>) -> Vec<Diagnostic>,
-    pub(crate) tests: bool,
-}
+use std::path::{Path, PathBuf};
 
-impl TsRule {
-    pub(crate) const fn file(check: fn(&TsFile<'_>) -> Vec<Diagnostic>) -> Self {
-        Self { check, tests: true }
-    }
+use crate::diagnostic::Diagnostic;
+use crate::file::ts::TsFile;
 
-    pub(crate) const fn source(check: fn(&TsFile<'_>) -> Vec<Diagnostic>) -> Self {
-        Self {
-            check,
-            tests: false,
-        }
-    }
-}
+/// A rule gets each `.ts` or `.tsx` file of its side, with the src folders of that side: its `diagnose` function
+/// examines the path first.
+pub type Diagnose = fn(&Path, &TsFile, &[PathBuf]) -> Vec<Diagnostic>;
+
+pub const FRAMEWORK_RULES: [Diagnose; 5] = [
+    no_top_level_arrow::diagnose,
+    declaration_order::diagnose,
+    test_path::diagnose,
+    private_method_order::diagnose,
+    override_method_order::diagnose,
+];
+
+pub const PROJECT_RULES: [Diagnose; 15] = [
+    no_top_level_arrow::diagnose,
+    declaration_order::diagnose,
+    test_path::diagnose,
+    no_arrow_method::diagnose,
+    module_shape::diagnose,
+    module_registration::diagnose,
+    module_import::diagnose,
+    component_folder::diagnose,
+    ajax_name::diagnose,
+    ajax_no_extends::diagnose,
+    capture_action_name::diagnose,
+    page_context::diagnose,
+    page_action_first::diagnose,
+    private_method_order::diagnose,
+    override_method_order::diagnose,
+];

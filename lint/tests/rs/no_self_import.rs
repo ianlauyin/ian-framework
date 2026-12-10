@@ -1,7 +1,7 @@
 use std::path::Path;
 
 use crate::source::with_source;
-use ian_lint::rule::rs::no_self_import::check;
+use ian_lint::rule::rs::no_self_import::diagnose;
 
 #[test]
 fn a_use_without_self_in_braces_passes() {
@@ -11,7 +11,7 @@ use std::fmt::{Debug, Display};
 use self::child::Inner;
 use crate::app::*;
 ";
-    assert!(with_source(Path::new("api/src/app.rs"), source, &[], check).is_empty());
+    assert!(with_source(Path::new("api/src/app.rs"), source, &[], diagnose).is_empty());
 }
 
 #[test]
@@ -24,7 +24,7 @@ fn run() {
     use std::path::{self};
 }
 ";
-    let found = with_source(Path::new("api/src/app.rs"), source, &[], check);
+    let found = with_source(Path::new("api/src/app.rs"), source, &[], diagnose);
     let lines: Vec<_> = found.iter().map(|item| item.line).collect();
     assert_eq!(lines, [1, 2, 5]);
     assert_eq!(found[0].column, 16);

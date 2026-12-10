@@ -1,6 +1,7 @@
 use oxc_ast::ast;
 
 use crate::file::ts::name::Name;
+use crate::file::ts::source::Source;
 
 pub enum Declared<'a> {
     Name(Name<'a>),
@@ -10,7 +11,7 @@ pub enum Declared<'a> {
 }
 
 impl<'a> Declared<'a> {
-    pub(super) fn new(source: &'a str, pattern: &ast::BindingPattern) -> Self {
+    pub(super) fn new(source: &Source<'a>, pattern: &ast::BindingPattern) -> Self {
         if let Some(name) = Name::from_pattern(source, pattern) {
             Self::Name(name)
         } else if let ast::BindingPattern::ArrayPattern(array) = pattern {

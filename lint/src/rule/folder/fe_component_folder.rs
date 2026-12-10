@@ -4,20 +4,24 @@
 
 use std::path::{Path, PathBuf};
 
-use crate::config::Side;
 use crate::diagnostic::Diagnostic;
-use crate::file_tree::{FileTree, without_dot};
+use crate::file::place::{in_src, without_dot};
+use crate::file_tree::FileTree;
 use crate::rule::Rule;
-use crate::rule::folder::FolderRule;
 
 pub const RULE: Rule = Rule {
     id: "component-folder",
     reason: "Each component is a folder, so a file imports the component by the folder name.",
 };
 
-pub(crate) const FOLDER_RULE: FolderRule = FolderRule::new(Side::Fe, check);
+pub fn diagnose(files: &FileTree, srcs: &[PathBuf]) -> Vec<Diagnostic> {
+    let folders = files.dirs().into_iter().filter(|path| in_src(path, srcs));
+    folders
+        .flat_map(|path| diagnose_folder(path, files, srcs))
+        .collect()
+}
 
-pub fn check(path: &Path, files: &FileTree, srcs: &[PathBuf]) -> Vec<Diagnostic> {
+fn diagnose_folder(path: &Path, files: &FileTree, srcs: &[PathBuf]) -> Vec<Diagnostic> {
     let Some(parent) = path.parent().map(without_dot) else {
         return Vec::new();
     };

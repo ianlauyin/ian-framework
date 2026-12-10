@@ -1,7 +1,7 @@
 use std::path::Path;
 
 use crate::source::with_source;
-use ian_lint::rule::rs::no_framework_alias::check;
+use ian_lint::rule::rs::no_framework_alias::diagnose;
 
 #[test]
 fn a_framework_import_with_no_alias_passes() {
@@ -11,7 +11,7 @@ use ian_framework_rs::exception::{Exception, Severity};
 use ian_framework_rs::logging::Layer as _;
 use axum::middleware as layers;
 ";
-    assert!(with_source(Path::new("api/src/app.rs"), source, &[], check).is_empty());
+    assert!(with_source(Path::new("api/src/app.rs"), source, &[], diagnose).is_empty());
 }
 
 #[test]
@@ -20,7 +20,7 @@ fn a_framework_import_with_an_alias_fails() {
 use ian_framework_rs::http::middleware as framework_middleware;
 use ian_framework_rs::exception::{Exception as Error, Severity};
 ";
-    let found = with_source(Path::new("api/src/app.rs"), source, &[], check);
+    let found = with_source(Path::new("api/src/app.rs"), source, &[], diagnose);
     let lines: Vec<_> = found.iter().map(|item| item.line).collect();
     assert_eq!(lines, [1, 2]);
     assert_eq!(found[0].rule.id, "no-framework-alias");

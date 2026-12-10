@@ -2,6 +2,8 @@
 // Add `#[serde(rename_all = "camelCase")]` to the type.
 // Why a lint rule: Each JSON request and response uses the same key case.
 
+use std::path::{Path, PathBuf};
+
 use syn::token::Paren;
 use syn::{
     Attribute, FnArg, GenericArgument, Item, ItemFn, PathArguments, ReturnType, Type, TypePath,
@@ -9,20 +11,16 @@ use syn::{
 
 use crate::diagnostic::Diagnostic;
 use crate::file::place::Place;
-use crate::file::rs::source::RsFile;
+use crate::file::rs::{RsFile, position};
 use crate::rule::Rule;
-use crate::rule::report::RuleReport;
-use crate::rule::rs::RsRule;
 
 pub const RULE: Rule = Rule {
     id: "json-camel-case",
     reason: "Each JSON request and response uses the same key case.",
 };
 
-pub(crate) const RS_RULE: RsRule = RsRule::file(check);
-
-pub fn check(file: &RsFile) -> Vec<Diagnostic> {
-    let place = Place::new(file.path, file.srcs);
+pub fn diagnose(path: &Path, file: &RsFile, srcs: &[PathBuf]) -> Vec<Diagnostic> {
+    let place = Place::new(path, srcs);
     let parts = place.parts();
     let Some((_, folders)) = parts.split_last() else {
         return Vec::new();
@@ -30,69 +28,88 @@ pub fn check(file: &RsFile) -> Vec<Diagnostic> {
     if place.in_folder("tests") || !folders.contains(&"router") {
         return Vec::new();
     }
-    let Some(ast) = file.ast else {
-        return Vec::new();
-    };
-    let mut report = RuleReport::new(file.path, file.source, RULE);
-    for item in &ast.items {
+    let mut diagnostics = Vec::new();
+    for item in &file.ast.items {
         let Item::Fn(handler) = item else {
             continue;
         };
         if handler.sig.asyncness.is_some() {
-            check_handler(handler, &ast.items, &mut report);
+            check_handler(handler, &file.ast.items, path, &mut diagnostics);
         }
     }
-    report.finish()
+    diagnostics
 }
 
-fn check_handler(handler: &ItemFn, items: &[Item], report: &mut RuleReport<'_>) {
+fn check_handler(handler: &ItemFn, items: &[Item], path: &Path, diagnostics: &mut Vec<Diagnostic>) {
     for arg in &handler.sig.inputs {
         if let FnArg::Typed(arg) = arg {
-            check_type(&arg.ty, false, items, report);
+            check_type(&arg.ty, false, items, path, diagnostics);
         }
     }
     if let ReturnType::Type(_, ty) = &handler.sig.output {
-        check_type(ty, true, items, report);
+        check_type(ty, true, items, path, diagnostics);
     }
 }
 
-fn check_type(ty: &Type, response: bool, items: &[Item], report: &mut RuleReport<'_>) {
-    let Type::Path(TypePath { path, .. }) = ty else {
+fn check_type(
+    ty: &Type,
+    response: bool,
+    items: &[Item],
+    path: &Path,
+    diagnostics: &mut Vec<Diagnostic>,
+) {
+    let Type::Path(TypePath {
+        path: type_path, ..
+    }) = ty
+    else {
         return;
     };
-    let Some(last) = path.segments.last() else {
+    let Some(last) = type_path.segments.last() else {
         return;
     };
     let json = last.ident == "Json";
     for arg in generic_types(&last.arguments) {
         if json {
-            check_named(arg, response, items, report);
+            check_named(arg, response, items, path, diagnostics);
         } else {
-            check_type(arg, response, items, report);
+            check_type(arg, response, items, path, diagnostics);
         }
     }
 }
 
-fn check_named(ty: &Type, response: bool, items: &[Item], report: &mut RuleReport<'_>) {
-    let Type::Path(TypePath { path, .. }) = ty else {
+fn check_named(
+    ty: &Type,
+    response: bool,
+    items: &[Item],
+    path: &Path,
+    diagnostics: &mut Vec<Diagnostic>,
+) {
+    let Type::Path(TypePath {
+        path: type_path, ..
+    }) = ty
+    else {
         return;
     };
-    let Some(last) = path.segments.last() else {
+    let Some(last) = type_path.segments.last() else {
         return;
     };
     for arg in generic_types(&last.arguments) {
-        check_named(arg, response, items, report);
+        check_named(arg, response, items, path, diagnostics);
     }
     let Some((attrs, ident)) = items.iter().find_map(|item| local_type(item, &last.ident)) else {
         return;
     };
     if !camel_case(attrs, response) {
         let (name, request) = (ident, if response { "response" } else { "request" });
-        report.at_span(
-            ident.span(),
+        let (line, column) = position(ident.span());
+        diagnostics.push(Diagnostic::new(
+            path,
+            line,
+            column,
+            RULE,
             format!("The type `{name}` in the `Json` {request} of the handler is not camelCase."),
             "Add `#[serde(rename_all = \"camelCase\")]` to the type.",
-        );
+        ));
     }
 }
 

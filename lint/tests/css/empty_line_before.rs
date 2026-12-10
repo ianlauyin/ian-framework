@@ -5,10 +5,10 @@ use crate::source::with_source;
 use ian_lint::config::Ruleset;
 use ian_lint::diagnostic::Diagnostic;
 use ian_lint::rule::check::check_file;
-use ian_lint::rule::css::empty_line_before::check;
+use ian_lint::rule::css::empty_line_before::diagnose;
 
 fn diagnostics(source: &str) -> Vec<Diagnostic> {
-    with_source(Path::new("src/a.css"), source, check)
+    with_source(Path::new("src/a.css"), source, diagnose)
 }
 
 #[test]

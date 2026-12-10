@@ -4,33 +4,32 @@
 // Remove the empty line before the rule.
 // Why a lint rule: An empty line separates a rule from the node before it. The first child of a block and a rule after a single-line comment stay on the next line.
 
+use std::path::{Path, PathBuf};
+
 use crate::diagnostic::Diagnostic;
+use crate::file::css::CssFile;
 use crate::file::css::parse::{Item, Kind};
-use crate::file::css::source::CssFile;
 use crate::rule::Rule;
-use crate::rule::css::CssRule;
-use crate::rule::report::RuleReport;
 
 pub const RULE: Rule = Rule {
     id: "rule-empty-line-before",
     reason: "An empty line separates a rule from the node before it. The first child of a block and a rule after a single-line comment stay on the next line.",
 };
 
-pub(crate) const CSS_RULE: CssRule = CssRule::new(check);
-
-pub fn check(file: &CssFile) -> Vec<Diagnostic> {
+pub fn diagnose(path: &Path, file: &CssFile, _srcs: &[PathBuf]) -> Vec<Diagnostic> {
     let lines = Lines::new(file.source);
-    let mut report = RuleReport::new(file.path, file.source, RULE);
-    walk(&file.items, None, file.source, &lines, &mut report);
-    report.finish()
+    let mut diagnostics = Vec::new();
+    walk(&file.items, None, path, file, &lines, &mut diagnostics);
+    diagnostics
 }
 
 fn walk(
     items: &[Item],
     brace: Option<u32>,
-    source: &str,
+    path: &Path,
+    file: &CssFile,
     lines: &Lines,
-    report: &mut RuleReport<'_>,
+    diagnostics: &mut Vec<Diagnostic>,
 ) {
     for (index, item) in items.iter().enumerate() {
         match &item.kind {
@@ -38,48 +37,55 @@ fn walk(
                 selector_end,
                 children,
             } => {
-                if brace.is_some() || index != 0 {
-                    report_rule(item, items, index, brace, source, lines, report);
+                if (brace.is_some() || index != 0)
+                    && let Some((problem, fix)) = error(items, index, brace, file.source, lines)
+                {
+                    let (line, column) = file.position(item.start);
+                    diagnostics.push(Diagnostic::new(path, line, column, RULE, problem, fix));
                 }
-                walk(children, Some(*selector_end), source, lines, report);
+                walk(
+                    children,
+                    Some(*selector_end),
+                    path,
+                    file,
+                    lines,
+                    diagnostics,
+                );
             }
             Kind::AtRule {
                 brace: Some(at_brace),
                 children,
-            } => walk(children, Some(*at_brace), source, lines, report),
+            } => walk(children, Some(*at_brace), path, file, lines, diagnostics),
             Kind::AtRule { .. } | Kind::Comment | Kind::Declaration => {}
         }
     }
 }
 
-fn report_rule(
-    item: &Item,
+/// The problem and the fix, when the rule at `index` has an empty line that is not correct.
+fn error(
     items: &[Item],
     index: usize,
     brace: Option<u32>,
     source: &str,
     lines: &Lines,
-    report: &mut RuleReport<'_>,
-) {
+) -> Option<(&'static str, &'static str)> {
     let expect_empty = !is_first_nested(source, items, index, brace, lines)
         && !is_after_single_line_comment(source, items, index, brace, lines);
     let has_empty = has_empty_line(gap(source, items, index, brace));
     if expect_empty == has_empty {
-        return;
+        return None;
     }
-    if expect_empty {
-        report.at_offset(
-            item.start,
+    Some(if expect_empty {
+        (
             "The rule has no empty line before it.",
             "Add an empty line before the rule.",
-        );
-        return;
-    }
-    report.at_offset(
-        item.start,
-        "The rule has an empty line before it.",
-        "Remove the empty line before the rule.",
-    );
+        )
+    } else {
+        (
+            "The rule has an empty line before it.",
+            "Remove the empty line before the rule.",
+        )
+    })
 }
 
 fn is_first_nested(

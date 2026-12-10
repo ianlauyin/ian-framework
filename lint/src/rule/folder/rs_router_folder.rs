@@ -4,11 +4,10 @@
 
 use std::path::{Path, PathBuf};
 
-use crate::config::Side;
 use crate::diagnostic::Diagnostic;
-use crate::file_tree::{FileTree, file_name, without_dot};
+use crate::file::place::{file_name, in_src, without_dot};
+use crate::file_tree::FileTree;
 use crate::rule::Rule;
-use crate::rule::folder::FolderRule;
 
 pub const RULE: Rule = Rule {
     id: "router-folder",
@@ -17,9 +16,14 @@ pub const RULE: Rule = Rule {
 
 const TIERS: [&str; 2] = ["public", "protected"];
 
-pub(crate) const FOLDER_RULE: FolderRule = FolderRule::new(Side::Be, check);
+pub fn diagnose(files: &FileTree, srcs: &[PathBuf]) -> Vec<Diagnostic> {
+    let folders = files.dirs().into_iter().filter(|path| in_src(path, srcs));
+    folders
+        .flat_map(|path| diagnose_folder(path, srcs))
+        .collect()
+}
 
-pub fn check(path: &Path, _files: &FileTree, srcs: &[PathBuf]) -> Vec<Diagnostic> {
+fn diagnose_folder(path: &Path, srcs: &[PathBuf]) -> Vec<Diagnostic> {
     let folder = without_dot(path);
     let name = file_name(path);
     if !TIERS.contains(&name)

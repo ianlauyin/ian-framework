@@ -1,7 +1,7 @@
 use std::path::{Path, PathBuf};
 
 use crate::source::with_source;
-use ian_lint::rule::rs::test_crate_path::check;
+use ian_lint::rule::rs::test_crate_path::diagnose;
 
 fn srcs() -> Vec<PathBuf> {
     vec![PathBuf::from("api/src")]
@@ -20,7 +20,7 @@ pub(super) fn sample() {
 #[test]
 fn a_super_path_in_a_test_file_fails() {
     for path in ["api/src/tests/app.rs", "api/tests/app.rs"] {
-        let found = with_source(Path::new(path), SOURCE, &srcs(), check);
+        let found = with_source(Path::new(path), SOURCE, &srcs(), diagnose);
         let lines: Vec<_> = found.iter().map(|item| item.line).collect();
         assert_eq!(lines, [1, 2, 5, 6]);
         assert_eq!(found[0].rule.id, "test-crate-path");
@@ -31,7 +31,7 @@ fn a_super_path_in_a_test_file_fails() {
 
 #[test]
 fn a_super_path_in_a_source_file_passes() {
-    assert!(with_source(Path::new("api/src/app.rs"), SOURCE, &srcs(), check).is_empty());
+    assert!(with_source(Path::new("api/src/app.rs"), SOURCE, &srcs(), diagnose).is_empty());
 }
 
 #[test]
@@ -44,5 +44,5 @@ pub(super) fn sample() {
     let _ = crate::app::other();
 }
 ";
-    assert!(with_source(Path::new("api/src/tests/app.rs"), source, &srcs(), check).is_empty());
+    assert!(with_source(Path::new("api/src/tests/app.rs"), source, &srcs(), diagnose).is_empty());
 }

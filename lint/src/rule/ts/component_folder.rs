@@ -12,16 +12,16 @@
 // Declare the props type before the component.
 // Why a lint rule: The folder name gives the component name, and each component has the same name for its props type. An exported props type before the component lets a caller read the props first and import them.
 
+use std::path::{Path, PathBuf};
+
 use crate::diagnostic::Diagnostic;
 use crate::file::place::Place;
-use crate::file::ts::declaration::declaration;
+use crate::file::ts::TsFile;
 use crate::file::ts::declared::Declared;
 use crate::file::ts::kind::Kind;
+use crate::file::ts::node::Node;
 use crate::file::ts::node::NodeIndex;
-use crate::file::ts::source::TsFile;
 use crate::rule::Rule;
-use crate::rule::report::RuleReport;
-use crate::rule::ts::TsRule;
 
 pub const RULE: Rule = Rule {
     id: "component-folder",
@@ -30,80 +30,101 @@ pub const RULE: Rule = Rule {
 
 const PROPS: &str = "Props";
 
-pub(crate) const TS_RULE: TsRule = TsRule::source(check);
-
-pub fn check(file: &TsFile) -> Vec<Diagnostic> {
-    let place = Place::new(file.path, file.srcs);
+pub fn diagnose(path: &Path, file: &TsFile, srcs: &[PathBuf]) -> Vec<Diagnostic> {
+    let place = Place::new(path, srcs);
     let ["component", .., folder, "index.tsx"] = place.parts()[..] else {
         return Vec::new();
     };
-    let mut report = RuleReport::new(file.path, file.source, RULE);
-    let Some((start, component)) = file.children(0).find_map(|(statement, node)| {
+    let mut diagnostics = Vec::new();
+    let Some((start, component)) = children(file, 0).find_map(|(statement, node)| {
         component(file, statement, folder).map(|component| (node.span.start, component))
     }) else {
-        report.at_offset(
-            0,
+        diagnostics.push(Diagnostic::new(
+            path,
+            1,
+            1,
+            RULE,
             format!("The file has no named export `{folder}`."),
             "Export the component with the name of its folder.",
-        );
-        return report.finish();
+        ));
+        return diagnostics;
     };
     let Some(props_type) = first_param_type(file, component) else {
-        return report.finish();
+        return diagnostics;
     };
-    let offset = file.span(props_type).start;
-    match file.kind(props_type) {
-        Kind::TypeReference { name: PROPS } => check_props(&mut report, file, start),
-        Kind::TypeReference { name } if !name.contains('.') => report.at_offset(
-            offset,
+    let props = &file.nodes[props_type];
+    match &file.nodes[props_type].kind {
+        Kind::TypeReference { name: PROPS } => check_props(&mut diagnostics, path, file, start),
+        Kind::TypeReference { name } if !name.contains('.') => diagnostics.push(Diagnostic::new(
+            path,
+            props.line,
+            props.column,
+            RULE,
             format!("The props type `{name}` does not have the name `{PROPS}`."),
             format!("Name the props type `{PROPS}`."),
-        ),
-        _ => report.at_offset(
-            offset,
+        )),
+        _ => diagnostics.push(Diagnostic::new(
+            path,
+            props.line,
+            props.column,
+            RULE,
             format!("The props type does not have the name `{PROPS}`."),
             format!("Name the props type `{PROPS}`, and declare it as an interface."),
-        ),
+        )),
     }
-    report.finish()
+    diagnostics
 }
 
-fn check_props(report: &mut RuleReport<'_>, file: &TsFile, component_start: u32) {
-    let props = file.children(0).find_map(|(statement, node)| {
+fn check_props(
+    diagnostics: &mut Vec<Diagnostic>,
+    path: &Path,
+    file: &TsFile,
+    component_start: u32,
+) {
+    let props = children(file, 0).find_map(|(statement, node)| {
         let (declared, exported) = declaration(file, statement);
         let Kind::TypeDeclaration {
             name: PROPS,
             is_interface,
             ..
-        } = *file.kind(declared)
+        } = file.nodes[declared].kind
         else {
             return None;
         };
-        Some((node.span.start, exported, is_interface))
+        Some((node, exported, is_interface))
     });
-    let Some((offset, exported, is_interface)) = props else {
+    let Some((props, exported, is_interface)) = props else {
         return;
     };
     if !is_interface {
-        report.at_offset(
-            offset,
+        diagnostics.push(Diagnostic::new(
+            path,
+            props.line,
+            props.column,
+            RULE,
             format!("The props type `{PROPS}` is not an interface."),
             "Declare the props type as an interface.",
-        );
+        ));
     }
     if !exported {
-        report.at_offset(
-            offset,
+        diagnostics.push(Diagnostic::new(
+            path,
+            props.line,
+            props.column,
+            RULE,
             format!("The props type `{PROPS}` is not exported."),
             "Export the props type.",
-        );
+        ));
     }
-    if offset > component_start {
-        report.at_offset(
-            offset,
+    if props.span.start > component_start {
+        diagnostics.push(Diagnostic::new(
+            path,
+            props.line,
+            props.column,
+            RULE,
             format!("The props type `{PROPS}` is after the component."),
             "Declare the props type before the component.",
-        );
+        ));
     }
 }
 
@@ -112,10 +133,9 @@ fn component(file: &TsFile, statement: NodeIndex, name: &str) -> Option<NodeInde
     let (declared, true) = declaration(file, statement) else {
         return None;
     };
-    match file.kind(declared) {
+    match &file.nodes[declared].kind {
         Kind::Function(function) => function.name.is_some_and(|found| found.text == name).then_some(declared),
-        Kind::Variables { .. } => file
-            .children(declared)
+        Kind::Variables { .. } => children(file, declared)
             .find(|(_, declarator)| matches!(&declarator.kind, Kind::Declarator { declared: Declared::Name(found), .. } if found.text == name))
             .map(|(declarator, _)| declarator),
         _ => None,
@@ -123,18 +143,17 @@ fn component(file: &TsFile, statement: NodeIndex, name: &str) -> Option<NodeInde
 }
 
 fn first_param_type(file: &TsFile, component: NodeIndex) -> Option<NodeIndex> {
-    let function = if let Kind::Declarator { init, .. } = file.kind(component) {
+    let function = if let Kind::Declarator { init, .. } = &file.nodes[component].kind {
         (*init)?
     } else {
         component
     };
-    if !matches!(file.kind(function), Kind::Function(_)) {
+    if !matches!(&file.nodes[function].kind, Kind::Function(_)) {
         return None;
     }
-    let (params, _) = file
-        .children(function)
-        .find(|(_, child)| matches!(child.kind, Kind::Params))?;
-    let (_, first) = file.children(params).next()?;
+    let (params, _) =
+        children(file, function).find(|(_, child)| matches!(child.kind, Kind::Params))?;
+    let (_, first) = children(file, params).next()?;
     let Kind::Param {
         type_annotation, ..
     } = first.kind
@@ -142,4 +161,29 @@ fn first_param_type(file: &TsFile, component: NodeIndex) -> Option<NodeIndex> {
         return None;
     };
     type_annotation
+}
+
+/// The nodes directly in the node at `index`, in the order of the source.
+fn children<'f, 'a>(
+    file: &'f TsFile<'a>,
+    index: NodeIndex,
+) -> impl Iterator<Item = (NodeIndex, &'f Node<'a>)> {
+    let descendants = file
+        .nodes
+        .iter()
+        .enumerate()
+        .skip(index + 1)
+        .take_while(move |(_, node)| node.parent >= Some(index));
+    descendants.filter(move |(_, node)| node.parent == Some(index))
+}
+
+/// The declaration of the top-level statement at `index`, and if it is exported with `export`.
+fn declaration(file: &TsFile, index: NodeIndex) -> (NodeIndex, bool) {
+    if matches!(file.nodes[index].kind, Kind::Export)
+        && let Some((declaration, _)) = children(file, index).next()
+    {
+        (declaration, true)
+    } else {
+        (index, false)
+    }
 }

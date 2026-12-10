@@ -5,6 +5,8 @@
 // Use `GOOGLE_CLOUD_PROJECT` under `gcp`, or let the caller pass the name.
 // Why a lint rule: The library does not choose an app env name.
 
+use std::path::{Path, PathBuf};
+
 use std::collections::{BTreeMap, BTreeSet};
 
 use proc_macro2::Span;
@@ -15,18 +17,14 @@ use syn::{Expr, ExprCall, ExprLit, Ident, Item, Lit, Macro, UseTree, visit};
 use crate::diagnostic::Diagnostic;
 use crate::file::place::Place;
 use crate::file::rs::macro_body::stmts;
-use crate::file::rs::source::RsFile;
+use crate::file::rs::{RsFile, position};
 use crate::rule::Rule;
-use crate::rule::report::RuleReport;
-use crate::rule::rs::RsRule;
 
 pub const RULE: Rule = Rule {
     id: "env-name",
     reason: "The library does not choose an app env name.",
 };
 
-pub(crate) const RS_RULE: RsRule = RsRule::file(check);
-pub(crate) const FRAMEWORK_RS_RULE: RsRule = RsRule::file(check_framework);
 const READS: &[&str] = &["var", "var_os", "vars", "vars_os"];
 const HELPERS: &[&str] = &["optional", "required"];
 const GOOGLE: &[&str] = &["GOOGLE_CLOUD_PROJECT"];
@@ -34,39 +32,42 @@ const FIX: &str = "Let the caller pass the name.";
 const FRAMEWORK_FIX: &str =
     "Use `GOOGLE_CLOUD_PROJECT` under `gcp`, or let the caller pass the name.";
 
-pub fn check(file: &RsFile) -> Vec<Diagnostic> {
-    check_file(file, false)
+pub fn diagnose(path: &Path, file: &RsFile, srcs: &[PathBuf]) -> Vec<Diagnostic> {
+    diagnose_file(path, file, srcs, false)
 }
 
-pub fn check_framework(file: &RsFile) -> Vec<Diagnostic> {
-    check_file(file, true)
+pub fn diagnose_framework(path: &Path, file: &RsFile, srcs: &[PathBuf]) -> Vec<Diagnostic> {
+    diagnose_file(path, file, srcs, true)
 }
 
-fn check_file(file: &RsFile, allow_google: bool) -> Vec<Diagnostic> {
-    let place = Place::new(file.path, file.srcs);
+fn diagnose_file(
+    path: &Path,
+    file: &RsFile,
+    srcs: &[PathBuf],
+    allow_google: bool,
+) -> Vec<Diagnostic> {
+    let place = Place::new(path, srcs);
     if place.in_folder("tests") {
         return Vec::new();
     }
-    let Some(ast) = file.ast else {
-        return Vec::new();
-    };
-    let mut report = RuleReport::new(file.path, file.source, RULE);
     let mut pass = Pass {
-        report: &mut report,
+        path,
+        diagnostics: Vec::new(),
         place,
         allow_google,
-        consts: const_values(&ast.items),
+        consts: const_values(&file.ast.items),
         reads: BTreeSet::new(),
         helpers: BTreeSet::new(),
         reported: BTreeSet::new(),
     };
-    collect_uses(&ast.items, &mut pass.reads, &mut pass.helpers);
-    pass.visit_file(ast);
-    report.finish()
+    collect_uses(&file.ast.items, &mut pass.reads, &mut pass.helpers);
+    pass.visit_file(&file.ast);
+    pass.diagnostics
 }
 
-struct Pass<'a, 'b> {
-    report: &'b mut RuleReport<'a>,
+struct Pass<'a> {
+    path: &'a Path,
+    diagnostics: Vec<Diagnostic>,
     place: Place,
     allow_google: bool,
     consts: BTreeMap<String, (String, Span)>,
@@ -75,7 +76,7 @@ struct Pass<'a, 'b> {
     reported: BTreeSet<u32>,
 }
 
-impl Visit<'_> for Pass<'_, '_> {
+impl Visit<'_> for Pass<'_> {
     fn visit_expr_call(&mut self, call: &ExprCall) {
         if let Expr::Path(path) = &*call.func {
             match kind(&path.path, &self.reads, &self.helpers) {
@@ -131,7 +132,7 @@ fn kind(path: &syn::Path, reads: &BTreeSet<String>, helpers: &BTreeSet<String>) 
     Kind::Other
 }
 
-impl Pass<'_, '_> {
+impl Pass<'_> {
     fn report_read(&mut self, span: Span) {
         if self.place.is_file("env.rs") {
             return;
@@ -166,7 +167,9 @@ impl Pass<'_, '_> {
         if !self.reported.insert(offset) {
             return;
         }
-        self.report.at_span(span, problem, fix);
+        let (line, column) = position(span);
+        self.diagnostics
+            .push(Diagnostic::new(self.path, line, column, RULE, problem, fix));
     }
 }
 
@@ -243,10 +246,10 @@ fn collect_tree(
     helpers: &mut BTreeSet<String>,
 ) {
     match tree {
-        UseTree::Path(path) => {
+        UseTree::Path(use_path) => {
             let mut next = prefix.to_vec();
-            next.push(path.ident.to_string());
-            collect_tree(&path.tree, &next, reads, helpers);
+            next.push(use_path.ident.to_string());
+            collect_tree(&use_path.tree, &next, reads, helpers);
         }
         UseTree::Name(name) => bind(&name.ident, &name.ident, prefix, reads, helpers),
         UseTree::Rename(name) => bind(&name.ident, &name.rename, prefix, reads, helpers),

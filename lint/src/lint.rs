@@ -1,10 +1,12 @@
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
-use crate::config::{Config, Side};
+use crate::config::{Config, Ruleset, Side};
 use crate::diagnostic::Diagnostic;
-use crate::file_tree::{FileTree, src_folders};
+use crate::file::place::{is_frontend_source, is_rust_source, src_folders};
+use crate::file_tree::FileTree;
 use crate::rule::check::check_file;
-use crate::{Failure, Report, config, file_tree, ruleset};
+use crate::rule::folder;
+use crate::{Failure, Report, config};
 
 pub fn lint(root: &Path, side: Side) -> Report {
     let config = match config::load(root) {
@@ -16,68 +18,61 @@ pub fn lint(root: &Path, side: Side) -> Report {
             };
         }
     };
-    let (files, walk_errors) = FileTree::walk(root);
-    let mut failures = Vec::new();
-    if !walk_errors.is_empty() {
-        failures.push(Failure {
-            output: walk_errors.join("\n"),
-        });
-    }
-    let mut diagnostics = check_files(&files, &config, side, &mut failures);
-    diagnostics.extend(check_folders(&files, &config, side));
+    let (files, mut errors) = FileTree::walk(root);
+    let (mut diagnostics, file_errors) = check_code_style(&files, &config, side);
+    errors.extend(file_errors);
     diagnostics.sort();
     if root != Path::new(".") {
         for diagnostic in &mut diagnostics {
             diagnostic.path = root.join(&diagnostic.path);
         }
     }
-    Report {
+    let mut report = Report {
         diagnostics,
-        failures,
+        failures: Vec::new(),
+    };
+    if !errors.is_empty() {
+        report.failures.push(Failure {
+            output: errors.join("\n"),
+        });
     }
+    report
 }
 
-fn check_files(
+pub fn check_code_style(
     files: &FileTree,
     config: &Config,
     side: Side,
-    failures: &mut Vec<Failure>,
-) -> Vec<Diagnostic> {
+) -> (Vec<Diagnostic>, Vec<String>) {
     let fe = src_folders(&config.fe);
     let be = src_folders(&config.be);
     let mut diagnostics = Vec::new();
-    for path in files.files() {
-        let result = if side.checks_fe() && file_tree::is_frontend_source(path, &fe) {
-            check_file(&files.root, path, &fe, config.ruleset)
-        } else if side.checks_be() && file_tree::is_rust_source(path, &be) {
-            check_file(&files.root, path, &be, config.ruleset)
-        } else {
-            continue;
-        };
-        match result {
-            Ok(found) => diagnostics.extend(found),
-            Err(output) => failures.push(Failure { output }),
-        }
-    }
-    diagnostics
-}
-
-fn check_folders(files: &FileTree, config: &Config, side: Side) -> Vec<Diagnostic> {
-    let fe = src_folders(&config.fe);
-    let be = src_folders(&config.be);
-    let all: Vec<_> = fe.iter().chain(&be).cloned().collect();
-    let mut diagnostics = Vec::new();
-    for path in files.dirs() {
-        for rule in ruleset::rules(config.ruleset).folder {
-            let (checked, srcs) = match rule.side {
-                Side::Fe => (side.checks_fe(), &fe),
-                Side::Be => (side.checks_be(), &be),
-                Side::All => (true, &all),
-            };
-            if checked && file_tree::in_src(path, srcs) {
-                diagnostics.extend((rule.check)(path, files, srcs));
+    if config.ruleset == Ruleset::Project {
+        let all: Vec<PathBuf> = fe.iter().chain(&be).cloned().collect();
+        let folder_rules = [
+            (side.checks_fe(), &folder::PROJECT_FE_RULES[..], &fe),
+            (side.checks_be(), &folder::PROJECT_BE_RULES[..], &be),
+            (true, &folder::PROJECT_ALL_RULES[..], &all),
+        ];
+        for (checked, rules, srcs) in folder_rules {
+            if checked {
+                diagnostics.extend(rules.iter().flat_map(|diagnose| diagnose(files, srcs)));
             }
         }
     }
-    diagnostics
+    let mut errors = Vec::new();
+    for path in files.files() {
+        let srcs = if side.checks_fe() && is_frontend_source(path, &fe) {
+            &fe
+        } else if side.checks_be() && is_rust_source(path, &be) {
+            &be
+        } else {
+            continue;
+        };
+        match check_file(&files.root, path, srcs, config.ruleset) {
+            Ok(checked) => diagnostics.extend(checked),
+            Err(error) => errors.push(error),
+        }
+    }
+    (diagnostics, errors)
 }

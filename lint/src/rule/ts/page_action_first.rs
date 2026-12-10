@@ -2,12 +2,15 @@
 // Declare `const pageAction = {page}.action;` as a statement of the component body, and use the constant.
 // Why a lint rule: `action` reads the page from the context. An event handler runs with no owner, so the read throws there.
 
+use std::path::{Path, PathBuf};
+
 use crate::diagnostic::Diagnostic;
+use crate::file::place::in_tests;
+use crate::file::ts::TsFile;
 use crate::file::ts::kind::Kind;
-use crate::file::ts::source::TsFile;
+use crate::file::ts::node::NodeIndex;
 use crate::rule::Rule;
-use crate::rule::report::RuleReport;
-use crate::rule::ts::TsRule;
+use std::iter;
 
 pub const RULE: Rule = Rule {
     id: "page-action-first",
@@ -17,10 +20,11 @@ pub const RULE: Rule = Rule {
 const PROPERTY: &str = "action";
 const SUFFIX: &str = "Page";
 
-pub(crate) const TS_RULE: TsRule = TsRule::source(check);
-
-pub fn check(file: &TsFile) -> Vec<Diagnostic> {
-    let mut report = RuleReport::new(file.path, file.source, RULE);
+pub fn diagnose(path: &Path, file: &TsFile, srcs: &[PathBuf]) -> Vec<Diagnostic> {
+    if in_tests(path, srcs) {
+        return Vec::new();
+    }
+    let mut diagnostics = Vec::new();
     for (member, node) in file.nodes.iter().enumerate() {
         let Kind::Member {
             object,
@@ -29,31 +33,25 @@ pub fn check(file: &TsFile) -> Vec<Diagnostic> {
         else {
             continue;
         };
-        let Some(page) = file
-            .identifier_name(object)
-            .filter(|name| name.ends_with(SUFFIX))
-        else {
+        let Some(page) = identifier_name(file, object).filter(|name| name.ends_with(SUFFIX)) else {
             continue;
         };
         if is_component_constant(file, member) {
             continue;
         }
-        report.at_offset(
-            node.span.start,
-            format!("`{page}.{PROPERTY}` is not a constant at the top of a component."),
-            format!("Declare `const pageAction = {page}.{PROPERTY};` as a statement of the component body, and use the constant."),
-        );
+        diagnostics.push(Diagnostic::new(path, node.line, node.column, RULE, format!("`{page}.{PROPERTY}` is not a constant at the top of a component."),
+            format!("Declare `const pageAction = {page}.{PROPERTY};` as a statement of the component body, and use the constant."),));
     }
-    report.finish()
+    diagnostics
 }
 
 /// The node at `member` is the full value of a `const` that is a direct statement of the body of a top-level function declaration.
 fn is_component_constant(file: &TsFile, member: usize) -> bool {
-    let mut ancestors = file.ancestors(member);
+    let mut ancestors = ancestors(file, member);
     let mut next = || {
         ancestors
             .next()
-            .map(|ancestor| (ancestor, file.kind(ancestor)))
+            .map(|ancestor| (ancestor, &file.nodes[ancestor].kind))
     };
     if !matches!(next(), Some((_, Kind::Declarator { init: Some(init), .. })) if *init == member) {
         return false;
@@ -72,4 +70,18 @@ fn is_component_constant(file: &TsFile, member: usize) -> bool {
         Some((_, Kind::Export | Kind::ExportDefault)) => matches!(next(), Some((0, _))),
         _ => false,
     }
+}
+
+/// The nodes around the node at `index`: its parent first, the program last.
+fn ancestors(file: &TsFile, index: NodeIndex) -> impl Iterator<Item = NodeIndex> {
+    let parent = |child: NodeIndex| file.nodes.get(child)?.parent;
+    iter::successors(parent(index), move |ancestor| parent(*ancestor))
+}
+
+/// The name, when the expression at `index` is a name.
+fn identifier_name<'a>(file: &TsFile<'a>, index: NodeIndex) -> Option<&'a str> {
+    let Kind::Identifier { name, .. } = file.nodes[index].kind else {
+        return None;
+    };
+    Some(name)
 }

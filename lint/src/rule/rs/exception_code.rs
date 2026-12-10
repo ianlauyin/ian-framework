@@ -2,6 +2,8 @@
 // Pass a constant for the error code.
 // Why a lint rule: The error code is a constant.
 
+use std::path::{Path, PathBuf};
+
 use std::collections::BTreeSet;
 
 use proc_macro2::{Span, TokenStream, TokenTree};
@@ -11,40 +13,34 @@ use syn::{Expr, ExprLit, Lit, Macro, visit};
 use crate::diagnostic::Diagnostic;
 use crate::file::place::Place;
 use crate::file::rs::macro_body::stmts;
-use crate::file::rs::source::RsFile;
+use crate::file::rs::{RsFile, position};
 use crate::rule::Rule;
-use crate::rule::report::RuleReport;
-use crate::rule::rs::RsRule;
 
 pub const RULE: Rule = Rule {
     id: "exception-code",
     reason: "The error code is a constant.",
 };
 
-pub(crate) const RS_RULE: RsRule = RsRule::file(check);
-
-pub fn check(file: &RsFile) -> Vec<Diagnostic> {
-    if Place::new(file.path, file.srcs).in_folder("tests") {
+pub fn diagnose(path: &Path, file: &RsFile, srcs: &[PathBuf]) -> Vec<Diagnostic> {
+    if Place::new(path, srcs).in_folder("tests") {
         return Vec::new();
     }
-    let Some(ast) = file.ast else {
-        return Vec::new();
-    };
-    let mut report = RuleReport::new(file.path, file.source, RULE);
     let mut pass = Pass {
-        report: &mut report,
+        path,
+        diagnostics: Vec::new(),
         reported: BTreeSet::new(),
     };
-    pass.visit_file(ast);
-    report.finish()
+    pass.visit_file(&file.ast);
+    pass.diagnostics
 }
 
-struct Pass<'a, 'b> {
-    report: &'b mut RuleReport<'a>,
+struct Pass<'a> {
+    path: &'a Path,
+    diagnostics: Vec<Diagnostic>,
     reported: BTreeSet<u32>,
 }
 
-impl Visit<'_> for Pass<'_, '_> {
+impl Visit<'_> for Pass<'_> {
     fn visit_macro(&mut self, mac: &Macro) {
         if is_exception(&mac.path) {
             self.scan(mac.tokens.clone());
@@ -56,7 +52,7 @@ impl Visit<'_> for Pass<'_, '_> {
     }
 }
 
-impl Pass<'_, '_> {
+impl Pass<'_> {
     fn scan(&mut self, tokens: TokenStream) {
         let list: Vec<_> = tokens.into_iter().collect();
         let mut index = 0;
@@ -86,11 +82,15 @@ impl Pass<'_, '_> {
         if !self.reported.insert(offset) {
             return;
         }
-        self.report.at_span(
-            span,
+        let (line, column) = position(span);
+        self.diagnostics.push(Diagnostic::new(
+            self.path,
+            line,
+            column,
+            RULE,
             "The error code in `exception!` is a string literal.",
             "Pass a constant for the error code.",
-        );
+        ));
     }
 }
 

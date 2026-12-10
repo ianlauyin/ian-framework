@@ -2,10 +2,10 @@ use std::path::Path;
 
 use crate::source::with_source;
 use ian_lint::diagnostic::Diagnostic;
-use ian_lint::rule::ts::capture_action_name::check;
+use ian_lint::rule::ts::capture_action_name::diagnose;
 
 fn diagnostics(source: &str) -> Vec<Diagnostic> {
-    with_source(Path::new("src/page/login/context.ts"), source, check)
+    with_source(Path::new("src/page/login/context.ts"), source, diagnose)
 }
 
 #[test]

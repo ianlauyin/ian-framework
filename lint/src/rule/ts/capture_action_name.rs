@@ -2,12 +2,15 @@
 // Write the action name as the page name, `/`, and the name of the method.
 // Why a lint rule: The action name in a log event gives the page and the method that made the event.
 
+use std::path::{Path, PathBuf};
+
 use crate::diagnostic::Diagnostic;
+use crate::file::place::in_tests;
+use crate::file::ts::TsFile;
 use crate::file::ts::kind::Kind;
-use crate::file::ts::source::TsFile;
+use crate::file::ts::node::NodeIndex;
 use crate::rule::Rule;
-use crate::rule::report::RuleReport;
-use crate::rule::ts::TsRule;
+use std::iter;
 
 pub const RULE: Rule = Rule {
     id: "capture-action-name",
@@ -17,10 +20,11 @@ pub const RULE: Rule = Rule {
 const BASE: &str = "PageContext";
 const SUFFIX: &str = "Page";
 
-pub(crate) const TS_RULE: TsRule = TsRule::source(check);
-
-pub fn check(file: &TsFile) -> Vec<Diagnostic> {
-    let mut report = RuleReport::new(file.path, file.source, RULE);
+pub fn diagnose(path: &Path, file: &TsFile, srcs: &[PathBuf]) -> Vec<Diagnostic> {
+    if in_tests(path, srcs) {
+        return Vec::new();
+    }
+    let mut diagnostics = Vec::new();
     for (call, node) in file.nodes.iter().enumerate() {
         let Kind::Call { callee, arguments } = &node.kind else {
             continue;
@@ -33,28 +37,32 @@ pub fn check(file: &TsFile) -> Vec<Diagnostic> {
         };
         let first = arguments.first();
         let found = first.and_then(|first| {
-            if let Kind::String { value } = file.kind(*first) {
+            if let Kind::String { value } = &file.nodes[*first].kind {
                 Some(*value)
             } else {
                 None
             }
         });
         if found != Some(expected.as_str()) {
-            report.at_offset(
-                first.map_or(node.span.start, |first| file.span(*first).start),
+            let at = first.map_or(node, |first| &file.nodes[*first]);
+            diagnostics.push(Diagnostic::new(
+                path,
+                at.line,
+                at.column,
+                RULE,
                 format!("The action name of `Logger.capture` is not `{expected}`."),
                 "Write the action name as the page name, `/`, and the name of the method.",
-            );
+            ));
         }
     }
-    report.finish()
+    diagnostics
 }
 
 /// The page name, `/`, and the name of the method that contains the call. The class of the method extends `PageContext`.
 fn action_name(file: &TsFile, call: usize) -> Option<String> {
     let mut method = None;
-    for ancestor in file.ancestors(call) {
-        match file.kind(ancestor) {
+    for ancestor in ancestors(file, call) {
+        match &file.nodes[ancestor].kind {
             Kind::ClassMethod { name, .. } if method.is_none() => method = Some(*name),
             Kind::Class {
                 name,
@@ -80,9 +88,31 @@ fn is_capture(file: &TsFile, callee: usize) -> bool {
     let Kind::Member {
         object,
         property: "capture",
-    } = file.kind(file.without_parentheses(callee))
+    } = &file.nodes[without_parentheses(file, callee)].kind
     else {
         return false;
     };
-    file.identifier_name(*object) == Some("Logger")
+    identifier_name(file, *object) == Some("Logger")
+}
+
+/// The nodes around the node at `index`: its parent first, the program last.
+fn ancestors(file: &TsFile, index: NodeIndex) -> impl Iterator<Item = NodeIndex> {
+    let parent = |child: NodeIndex| file.nodes.get(child)?.parent;
+    iter::successors(parent(index), move |ancestor| parent(*ancestor))
+}
+
+/// The expression at `index`, without the parentheses around it.
+fn without_parentheses(file: &TsFile, mut index: NodeIndex) -> NodeIndex {
+    while let Kind::Parenthesized { inner } = file.nodes[index].kind {
+        index = inner;
+    }
+    index
+}
+
+/// The name, when the expression at `index` is a name.
+fn identifier_name<'a>(file: &TsFile<'a>, index: NodeIndex) -> Option<&'a str> {
+    let Kind::Identifier { name, .. } = file.nodes[index].kind else {
+        return None;
+    };
+    Some(name)
 }

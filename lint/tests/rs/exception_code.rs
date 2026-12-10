@@ -1,7 +1,7 @@
 use std::path::{Path, PathBuf};
 
 use crate::source::with_source;
-use ian_lint::rule::rs::exception_code::check;
+use ian_lint::rule::rs::exception_code::diagnose;
 
 #[test]
 fn a_constant_error_code_passes() {
@@ -13,7 +13,7 @@ fn build(err: Error) {
     let _ = exception!(code = CODE, \"message\", source = exception!(code = OTHER, \"inner\"));
 }
 ";
-    assert!(with_source(Path::new("api/src/app.rs"), source, &[], check).is_empty());
+    assert!(with_source(Path::new("api/src/app.rs"), source, &[], diagnose).is_empty());
 }
 
 #[test]
@@ -24,8 +24,8 @@ fn build() {
 }
 ";
     let srcs = [PathBuf::from("api/src")];
-    assert!(with_source(Path::new("api/src/tests/app.rs"), source, &srcs, check).is_empty());
-    assert!(with_source(Path::new("api/tests/app.rs"), source, &srcs, check).is_empty());
+    assert!(with_source(Path::new("api/src/tests/app.rs"), source, &srcs, diagnose).is_empty());
+    assert!(with_source(Path::new("api/tests/app.rs"), source, &srcs, diagnose).is_empty());
 }
 
 #[test]
@@ -41,7 +41,7 @@ fn build() {
     let _ = exception!(code = CODE, \"message\", source = exception!(code = \"INNER\", \"inner\"));
 }
 ";
-    let found = with_source(Path::new("api/src/app.rs"), source, &[], check);
+    let found = with_source(Path::new("api/src/app.rs"), source, &[], diagnose);
     assert_eq!(found.len(), 3);
     assert_eq!(found[0].line, 2);
     assert_eq!(found[0].rule.id, "exception-code");
@@ -57,11 +57,6 @@ fn build() {
 }
 
 #[test]
-fn a_file_that_is_not_valid_rust_has_no_diagnostic() {
-    assert!(with_source(Path::new("api/src/app.rs"), "fn (", &[], check).is_empty());
-}
-
-#[test]
 fn a_string_literal_error_code_in_another_macro_call_fails() {
     let source = "\
 fn build() {
@@ -69,7 +64,7 @@ fn build() {
     exception!(code = \"CODE\", \"message\");
 }
 ";
-    let lines: Vec<_> = with_source(Path::new("api/src/app.rs"), source, &[], check)
+    let lines: Vec<_> = with_source(Path::new("api/src/app.rs"), source, &[], diagnose)
         .into_iter()
         .map(|item| item.line)
         .collect();

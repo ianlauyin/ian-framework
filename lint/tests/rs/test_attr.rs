@@ -2,10 +2,15 @@ use std::path::{Path, PathBuf};
 
 use crate::source::with_source;
 use ian_lint::diagnostic::Diagnostic;
-use ian_lint::rule::rs::test_attr::check;
+use ian_lint::rule::rs::test_attr::diagnose;
 
 fn check_source(path: &str, source: &str) -> Vec<Diagnostic> {
-    with_source(Path::new(path), source, &[PathBuf::from("api/src")], check)
+    with_source(
+        Path::new(path),
+        source,
+        &[PathBuf::from("api/src")],
+        diagnose,
+    )
 }
 
 #[test]
@@ -100,9 +105,4 @@ fn one_case(value: u32) {}
         .map(|item| item.line)
         .collect();
     assert_eq!(lines, vec![1, 4, 7, 10, 13]);
-}
-
-#[test]
-fn a_file_that_is_not_valid_rust_has_no_diagnostic() {
-    assert!(check_source("api/src/read.rs", "fn (").is_empty());
 }

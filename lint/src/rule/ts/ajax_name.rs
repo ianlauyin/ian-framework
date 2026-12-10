@@ -3,13 +3,15 @@
 // Name the function from the path of the file and the name of the handler, and end the name with `Ajax`.
 // Why a lint rule: The name of a call gives its handler file and its handler.
 
+use std::path::{Path, PathBuf};
+
 use crate::diagnostic::Diagnostic;
 use crate::file::place::Place;
+use crate::file::ts::TsFile;
 use crate::file::ts::kind::Kind;
-use crate::file::ts::source::TsFile;
+use crate::file::ts::node::Node;
+use crate::file::ts::node::NodeIndex;
 use crate::rule::Rule;
-use crate::rule::report::RuleReport;
-use crate::rule::ts::TsRule;
 
 pub const RULE: Rule = Rule {
     id: "ajax-name",
@@ -19,10 +21,8 @@ pub const RULE: Rule = Rule {
 const SUFFIX: &str = "Ajax";
 const FIX: &str = "Name the function from the path of the file and the name of the handler, and end the name with `Ajax`.";
 
-pub(crate) const TS_RULE: TsRule = TsRule::source(check);
-
-pub fn check(file: &TsFile) -> Vec<Diagnostic> {
-    let place = Place::new(file.path, file.srcs);
+pub fn diagnose(path: &Path, file: &TsFile, srcs: &[PathBuf]) -> Vec<Diagnostic> {
+    let place = Place::new(path, srcs);
     let parts = place.parts();
     let ["util", "ajax", "api", rest @ ..] = &*parts else {
         return Vec::new();
@@ -31,10 +31,10 @@ pub fn check(file: &TsFile) -> Vec<Diagnostic> {
         return Vec::new();
     }
     let prefix = lower_first(&pascal_case(rest));
-    let mut report = RuleReport::new(file.path, file.source, RULE);
+    let mut diagnostics = Vec::new();
     let mut has_function = false;
-    for (function, statement, exported) in file.declarations() {
-        let Kind::Function(function) = &file.kind(function) else {
+    for (function, statement, exported) in declarations(file) {
+        let Kind::Function(function) = &&file.nodes[function].kind else {
             continue;
         };
         let Some(name) = function.name.filter(|_| exported && !function.is_arrow) else {
@@ -46,17 +46,14 @@ pub fn check(file: &TsFile) -> Vec<Diagnostic> {
             .strip_prefix(prefix.as_str())
             .and_then(|rest| rest.strip_suffix(SUFFIX));
         if !handler.is_some_and(|handler| !handler.starts_with(char::is_lowercase)) {
-            report.at_offset(
-                statement.span.start,
-                format!("The function `{name}` does not have a name that starts with `{prefix}` and ends with `{SUFFIX}`."),
-                FIX,
-            );
+            diagnostics.push(Diagnostic::new(path, statement.line, statement.column, RULE, format!("The function `{name}` does not have a name that starts with `{prefix}` and ends with `{SUFFIX}`."),
+                FIX,));
         }
     }
     if !has_function {
-        report.at_offset(0, format!("The file has no exported function with a name that starts with `{prefix}` and ends with `{SUFFIX}`."), FIX);
+        diagnostics.push(Diagnostic::new(path, 1, 1, RULE, format!("The file has no exported function with a name that starts with `{prefix}` and ends with `{SUFFIX}`."), FIX));
     }
-    report.finish()
+    diagnostics
 }
 
 fn pascal_case(parts: &[&str]) -> String {
@@ -81,4 +78,33 @@ fn lower_first(name: &str) -> String {
         return String::new();
     };
     first.to_lowercase().chain(chars).collect()
+}
+
+/// The nodes directly in the node at `index`, in the order of the source.
+fn children<'f, 'a>(
+    file: &'f TsFile<'a>,
+    index: NodeIndex,
+) -> impl Iterator<Item = (NodeIndex, &'f Node<'a>)> {
+    let descendants = file
+        .nodes
+        .iter()
+        .enumerate()
+        .skip(index + 1)
+        .take_while(move |(_, node)| node.parent >= Some(index));
+    descendants.filter(move |(_, node)| node.parent == Some(index))
+}
+
+/// The top-level declarations, and if each is exported with `export`.
+fn declarations<'f, 'a>(
+    file: &'f TsFile<'a>,
+) -> impl Iterator<Item = (NodeIndex, &'f Node<'a>, bool)> {
+    children(file, 0).filter_map(move |(index, node)| {
+        if matches!(node.kind, Kind::Export) {
+            children(file, index)
+                .next()
+                .map(|(declaration, exported)| (declaration, exported, true))
+        } else {
+            Some((index, node, false))
+        }
+    })
 }

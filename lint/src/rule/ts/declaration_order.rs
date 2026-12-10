@@ -2,19 +2,20 @@
 // Put imports first, then private types and constants, then exported items, then private interfaces, then private functions.
 // Why a lint rule: That order keeps the exported items in one place.
 
+use std::path::{Path, PathBuf};
+
 use crate::diagnostic::Diagnostic;
+use crate::file::place::in_tests;
+use crate::file::ts::TsFile;
 use crate::file::ts::kind::Kind;
-use crate::file::ts::source::TsFile;
+use crate::file::ts::node::Node;
+use crate::file::ts::node::NodeIndex;
 use crate::rule::Rule;
-use crate::rule::report::RuleReport;
-use crate::rule::ts::TsRule;
 
 pub const RULE: Rule = Rule {
     id: "declaration-order",
     reason: "That order keeps the exported items in one place.",
 };
-
-pub(crate) const TS_RULE: TsRule = TsRule::source(check);
 
 const IMPORT: u8 = 0;
 const PRIVATE_TYPE_OR_CONSTANT: u8 = 1;
@@ -22,23 +23,23 @@ const EXPORT: u8 = 2;
 const PRIVATE_INTERFACE: u8 = 3;
 const PRIVATE_FUNCTION: u8 = 4;
 
-pub fn check(file: &TsFile) -> Vec<Diagnostic> {
-    let mut report = RuleReport::new(file.path, file.source, RULE);
+pub fn diagnose(path: &Path, file: &TsFile, srcs: &[PathBuf]) -> Vec<Diagnostic> {
+    if in_tests(path, srcs) {
+        return Vec::new();
+    }
+    let mut diagnostics = Vec::new();
     let mut last: Option<u8> = None;
-    for (_, statement) in file.children(0) {
+    for (_, statement) in children(file, 0) {
         let Some(group) = group(&statement.kind) else {
             continue;
         };
         if last.is_some_and(|previous| group < previous) {
-            report.at_offset(
-                statement.span.start,
-                "This item is out of declaration order.",
-                "Put imports first, then private types and constants, then exported items, then private interfaces, then private functions.",
-            );
+            diagnostics.push(Diagnostic::new(path, statement.line, statement.column, RULE, "This item is out of declaration order.",
+                "Put imports first, then private types and constants, then exported items, then private interfaces, then private functions.",));
         }
         last = Some(last.map_or(group, |previous| previous.max(group)));
     }
-    report.finish()
+    diagnostics
 }
 
 const fn group(statement: &Kind) -> Option<u8> {
@@ -60,4 +61,18 @@ const fn group(statement: &Kind) -> Option<u8> {
         Kind::Function(function) if !function.is_arrow => Some(PRIVATE_FUNCTION),
         _ => None,
     }
+}
+
+/// The nodes directly in the node at `index`, in the order of the source.
+fn children<'f, 'a>(
+    file: &'f TsFile<'a>,
+    index: NodeIndex,
+) -> impl Iterator<Item = (NodeIndex, &'f Node<'a>)> {
+    let descendants = file
+        .nodes
+        .iter()
+        .enumerate()
+        .skip(index + 1)
+        .take_while(move |(_, node)| node.parent >= Some(index));
+    descendants.filter(move |(_, node)| node.parent == Some(index))
 }

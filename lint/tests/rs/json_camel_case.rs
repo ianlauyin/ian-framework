@@ -1,7 +1,7 @@
 use std::path::{Path, PathBuf};
 
 use crate::source::with_source;
-use ian_lint::rule::rs::json_camel_case::check;
+use ian_lint::rule::rs::json_camel_case::diagnose;
 
 fn srcs() -> Vec<PathBuf> {
     vec![PathBuf::from("api/src")]
@@ -30,7 +30,7 @@ async fn other() -> Json<LoginResponse> {}
 
 async fn external(Json(value): Json<serde_json::Value>) {}
 ";
-    assert!(with_source(Path::new(PATH), source, &srcs(), check).is_empty());
+    assert!(with_source(Path::new(PATH), source, &srcs(), diagnose).is_empty());
 }
 
 #[test]
@@ -45,7 +45,7 @@ struct Item {}
 
 async fn login(Json(request): Json<LoginRequest>) -> Result<Json<Vec<Item>>, Exception> {}
 ";
-    let found = with_source(Path::new(PATH), source, &srcs(), check);
+    let found = with_source(Path::new(PATH), source, &srcs(), diagnose);
     assert_eq!(found.len(), 2);
     assert_eq!(found[0].rule.id, "json-camel-case");
     assert_eq!(found[0].line, 2);
@@ -73,7 +73,7 @@ struct Body {}
 async fn login(Json(request): Json<Body>) {}
 ";
     assert_eq!(
-        with_source(Path::new(PATH), source, &srcs(), check).len(),
+        with_source(Path::new(PATH), source, &srcs(), diagnose).len(),
         1
     );
 }
@@ -82,6 +82,6 @@ async fn login(Json(request): Json<Body>) {}
 fn a_file_outside_a_router_folder_passes() {
     let source = "struct Body {}\n\nasync fn find(Json(body): Json<Body>) {}\n";
     for path in ["api/src/db/account.rs", "api/src/tests/router/login.rs"] {
-        assert!(with_source(Path::new(path), source, &srcs(), check).is_empty());
+        assert!(with_source(Path::new(path), source, &srcs(), diagnose).is_empty());
     }
 }

@@ -1,7 +1,14 @@
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 
 use ian_lint::file_tree::FileTree;
-use ian_lint::rule::folder::fe_module_folder::check;
+use ian_lint::rule::folder::fe_module_folder::diagnose;
+
+fn tree(paths: &[&str]) -> FileTree {
+    FileTree {
+        root: PathBuf::new(),
+        files: paths.iter().map(PathBuf::from).collect(),
+    }
+}
 
 fn srcs() -> Vec<PathBuf> {
     vec![PathBuf::from("web/src")]
@@ -9,24 +16,27 @@ fn srcs() -> Vec<PathBuf> {
 
 #[test]
 fn a_module_folder_with_the_two_files_passes() {
-    let files = FileTree::from_paths([
-        PathBuf::from("web/src/module/index.ts"),
-        PathBuf::from("web/src/module/account/index.ts"),
-        PathBuf::from("web/src/module/account/type.ts"),
+    let files = tree(&[
+        "web/src/module/index.ts",
+        "web/src/module/account/index.ts",
+        "web/src/module/account/type.ts",
     ]);
-    assert!(check(Path::new("web/src/module/account"), &files, &srcs()).is_empty());
+    assert!(diagnose(&files, &srcs()).is_empty());
 }
 
 #[test]
 fn a_module_folder_with_the_index_passes() {
-    let files = FileTree::from_paths([PathBuf::from("web/src/module/index.ts")]);
-    assert!(check(Path::new("web/src/module"), &files, &srcs()).is_empty());
+    let files = tree(&["web/src/module/index.ts"]);
+    assert!(diagnose(&files, &srcs()).is_empty());
 }
 
 #[test]
 fn a_module_folder_without_the_index_fails() {
-    let files = FileTree::from_paths([PathBuf::from("web/src/module/account/index.ts")]);
-    let found = check(Path::new("web/src/module"), &files, &srcs());
+    let files = tree(&[
+        "web/src/module/account/index.ts",
+        "web/src/module/account/type.ts",
+    ]);
+    let found = diagnose(&files, &srcs());
     assert_eq!(found.len(), 1);
     assert_eq!(found[0].path, PathBuf::from("web/src/module"));
     assert_eq!(found[0].rule.id, "module-shape");
@@ -36,11 +46,8 @@ fn a_module_folder_without_the_index_fails() {
 
 #[test]
 fn a_typescript_file_directly_in_the_module_folder_fails() {
-    let files = FileTree::from_paths([
-        PathBuf::from("web/src/module/index.ts"),
-        PathBuf::from("web/src/module/account.ts"),
-    ]);
-    let found = check(Path::new("web/src/module"), &files, &srcs());
+    let files = tree(&["web/src/module/index.ts", "web/src/module/account.ts"]);
+    let found = diagnose(&files, &srcs());
     assert_eq!(found.len(), 1);
     assert_eq!(found[0].path, PathBuf::from("web/src/module/account.ts"));
     assert_eq!(
@@ -55,20 +62,23 @@ fn a_typescript_file_directly_in_the_module_folder_fails() {
 
 #[test]
 fn a_folder_that_is_not_a_module_folder_passes() {
-    let files = FileTree::from_paths([
-        PathBuf::from("web/src/module/index.ts"),
-        PathBuf::from("web/src/module/account/part/helper.ts"),
-        PathBuf::from("web/src/page/login/context.ts"),
+    let files = tree(&[
+        "web/src/module/index.ts",
+        "web/src/module/account/index.ts",
+        "web/src/module/account/type.ts",
+        "web/src/module/account/part/helper.ts",
+        "web/src/page/login/context.ts",
     ]);
-    for path in ["web/src/module/account/part", "web/src/page/login"] {
-        assert!(check(Path::new(path), &files, &srcs()).is_empty());
-    }
+    assert!(diagnose(&files, &srcs()).is_empty());
 }
 
 #[test]
 fn a_module_folder_without_a_file_fails() {
-    let files = FileTree::from_paths([PathBuf::from("web/src/module/account/index.tsx")]);
-    let found = check(Path::new("web/src/module/account"), &files, &srcs());
+    let files = tree(&[
+        "web/src/module/index.ts",
+        "web/src/module/account/index.tsx",
+    ]);
+    let found = diagnose(&files, &srcs());
     let problems: Vec<_> = found.iter().map(|item| item.problem.as_str()).collect();
     assert_eq!(
         problems,

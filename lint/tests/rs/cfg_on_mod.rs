@@ -1,7 +1,7 @@
 use std::path::{Path, PathBuf};
 
 use crate::source::with_source;
-use ian_lint::rule::rs::cfg_on_mod::check;
+use ian_lint::rule::rs::cfg_on_mod::diagnose;
 
 fn srcs() -> Vec<PathBuf> {
     vec![PathBuf::from("api/src")]
@@ -19,7 +19,7 @@ mod disk {
 #[cfg(feature = \"auth\")]
 fn auth() {}
 ";
-    assert!(with_source(Path::new("api/src/lib.rs"), source, &srcs(), check).is_empty());
+    assert!(with_source(Path::new("api/src/lib.rs"), source, &srcs(), diagnose).is_empty());
 }
 
 #[test]
@@ -43,7 +43,7 @@ fn run() {
     }
 }
 ";
-    let found = with_source(Path::new("api/src/app.rs"), source, &srcs(), check);
+    let found = with_source(Path::new("api/src/app.rs"), source, &srcs(), diagnose);
     let lines: Vec<_> = found.iter().map(|item| item.line).collect();
     assert_eq!(lines, [1, 4, 8, 13]);
     assert_eq!(found[0].rule.id, "cfg-on-mod");
@@ -70,7 +70,7 @@ fn main() {
     }
 }
 ";
-    assert!(with_source(Path::new("api/src/main.rs"), source, &srcs(), check).is_empty());
+    assert!(with_source(Path::new("api/src/main.rs"), source, &srcs(), diagnose).is_empty());
 }
 
 #[test]
@@ -87,7 +87,7 @@ fn main() {
     }
 }
 ";
-    let found = with_source(Path::new("api/src/main.rs"), source, &srcs(), check);
+    let found = with_source(Path::new("api/src/main.rs"), source, &srcs(), diagnose);
     assert_eq!(found.len(), 1);
     assert_eq!(found[0].line, 6);
     assert_eq!(

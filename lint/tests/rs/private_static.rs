@@ -2,10 +2,10 @@ use std::path::Path;
 
 use crate::source::with_source;
 use ian_lint::diagnostic::Diagnostic;
-use ian_lint::rule::rs::private_static::check;
+use ian_lint::rule::rs::private_static::diagnose;
 
 fn lint(source: &str) -> Vec<Diagnostic> {
-    with_source(Path::new("src/lib.rs"), source, &[], check)
+    with_source(Path::new("src/lib.rs"), source, &[], diagnose)
 }
 
 #[test]
@@ -48,9 +48,4 @@ extern \"C\" {
     assert_eq!(found[3].column, 5);
     assert_eq!(found[3].problem, "`FOREIGN` is not a private static.");
     assert!(found.iter().all(|item| item.fix == found[0].fix));
-}
-
-#[test]
-fn a_file_that_is_not_valid_rust_has_no_diagnostic() {
-    assert!(lint("pub static").is_empty());
 }

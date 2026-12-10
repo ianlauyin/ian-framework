@@ -2,10 +2,15 @@ use std::path::{Path, PathBuf};
 
 use crate::source::with_srcs;
 use ian_lint::diagnostic::Diagnostic;
-use ian_lint::rule::css::class_prefix::check;
+use ian_lint::rule::css::class_prefix::diagnose;
 
 fn diagnostics(path: &str, source: &str) -> Vec<Diagnostic> {
-    with_srcs(Path::new(path), source, &[PathBuf::from("web/src")], check)
+    with_srcs(
+        Path::new(path),
+        source,
+        &[PathBuf::from("web/src")],
+        diagnose,
+    )
 }
 
 fn problems(found: &[Diagnostic]) -> Vec<(u32, &str)> {

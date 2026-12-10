@@ -2,52 +2,48 @@
 // Read the value in `config.rs` with `ian_framework_rs::env` and pass the value to the caller.
 // Why a lint rule: The app reads its settings only through the framework.
 
+use std::path::{Path, PathBuf};
+
 use syn::visit::Visit;
 use syn::{Ident, Macro, Path as SynPath, UseTree, visit};
 
 use crate::diagnostic::Diagnostic;
 use crate::file::place::Place;
 use crate::file::rs::macro_body::stmts;
-use crate::file::rs::source::RsFile;
+use crate::file::rs::{RsFile, position};
 use crate::rule::Rule;
-use crate::rule::report::RuleReport;
-use crate::rule::rs::RsRule;
 
 pub const RULE: Rule = Rule {
     id: "std-env",
     reason: "The app reads its settings only through the framework.",
 };
 
-pub(crate) const RS_RULE: RsRule = RsRule::file(check);
-
-pub fn check(file: &RsFile) -> Vec<Diagnostic> {
-    if Place::new(file.path, file.srcs).in_folder("tests") {
+pub fn diagnose(path: &Path, file: &RsFile, srcs: &[PathBuf]) -> Vec<Diagnostic> {
+    if Place::new(path, srcs).in_folder("tests") {
         return Vec::new();
     }
-    let Some(ast) = file.ast else {
-        return Vec::new();
-    };
-    let mut report = RuleReport::new(file.path, file.source, RULE);
     let mut pass = Pass {
-        report: &mut report,
+        path,
+        diagnostics: Vec::new(),
     };
-    pass.visit_file(ast);
-    report.finish()
+    pass.visit_file(&file.ast);
+    pass.diagnostics
 }
 
-struct Pass<'a, 'b> {
-    report: &'b mut RuleReport<'a>,
+struct Pass<'a> {
+    path: &'a Path,
+    diagnostics: Vec<Diagnostic>,
 }
 
-impl Visit<'_> for Pass<'_, '_> {
+impl Visit<'_> for Pass<'_> {
     fn visit_path(&mut self, path: &SynPath) {
         let idents: Vec<_> = path.segments.iter().map(|segment| &segment.ident).collect();
-        report_path(&idents, self.report);
+        report_path(&idents, self.path, &mut self.diagnostics);
         visit::visit_path(self, path);
     }
 
     fn visit_use_tree(&mut self, tree: &UseTree) {
-        report_use(tree, &[], self.report);
+        report_use(tree, &[], self.path, &mut self.diagnostics);
     }
 
     fn visit_macro(&mut self, mac: &Macro) {
@@ -58,43 +54,46 @@ impl Visit<'_> for Pass<'_, '_> {
     }
 }
 
-fn report_use<'a>(tree: &'a UseTree, prefix: &[&'a Ident], report: &mut RuleReport<'_>) {
+fn report_use<'a>(
+    tree: &'a UseTree,
+    prefix: &[&'a Ident],
+    path: &Path,
+    diagnostics: &mut Vec<Diagnostic>,
+) {
     let mut idents = prefix.to_vec();
     match tree {
-        UseTree::Path(path) => {
-            idents.push(&path.ident);
+        UseTree::Path(use_path) => {
+            idents.push(&use_path.ident);
             if is_std_env(&idents) {
-                report_path(&idents, report);
+                report_path(&idents, path, diagnostics);
                 return;
             }
-            report_use(&path.tree, &idents, report);
+            report_use(&use_path.tree, &idents, path, diagnostics);
         }
         UseTree::Group(group) => {
             for item in &group.items {
-                report_use(item, prefix, report);
+                report_use(item, prefix, path, diagnostics);
             }
         }
         UseTree::Name(name) => {
             idents.push(&name.ident);
-            report_path(&idents, report);
+            report_path(&idents, path, diagnostics);
         }
         UseTree::Rename(name) => {
             idents.push(&name.ident);
-            report_path(&idents, report);
+            report_path(&idents, path, diagnostics);
         }
         UseTree::Glob(_) => {}
     }
 }
 
-fn report_path(idents: &[&Ident], report: &mut RuleReport<'_>) {
+fn report_path(idents: &[&Ident], path: &Path, diagnostics: &mut Vec<Diagnostic>) {
     if !is_std_env(idents) {
         return;
     }
-    report.at_span(
-        idents[1].span(),
-        "`std::env` is used.",
-        "Read the value in `config.rs` with `ian_framework_rs::env` and pass the value to the caller.",
-    );
+    let (line, column) = position(idents[1].span());
+    diagnostics.push(Diagnostic::new(path, line, column, RULE, "`std::env` is used.",
+        "Read the value in `config.rs` with `ian_framework_rs::env` and pass the value to the caller.",));
 }
 
 fn is_std_env(idents: &[&Ident]) -> bool {
