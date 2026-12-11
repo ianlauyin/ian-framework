@@ -16,7 +16,7 @@ impl<'a> Declared<'a> {
             Self::Name(name)
         } else if let ast::BindingPattern::ArrayPattern(array) = pattern {
             let names = array.elements.iter().map(|element| {
-                let name = Name::from_pattern(source, element.as_ref()?)?;
+                let name = Name::from_pattern(source, element.as_binding_pattern()?)?;
                 Some(name.text)
             });
             Self::Array(names.collect())
