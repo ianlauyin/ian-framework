@@ -18,7 +18,7 @@ use crate::rule::Rule;
 
 pub const RULE: Rule = Rule {
     id: "exception-code",
-    reason: "The error code is a constant.",
+    reason: Some("The error code is a constant."),
 };
 
 pub fn diagnose(path: &Path, file: &RsFile, srcs: &[PathBuf]) -> Vec<Diagnostic> {
@@ -58,7 +58,7 @@ impl Pass<'_> {
         let mut index = 0;
         while index < list.len() {
             if is_exception_group(&list, index) {
-                if let TokenTree::Group(group) = &list[index + 2] {
+                if let Some(TokenTree::Group(group)) = list.get(index + 2) {
                     self.scan(group.stream());
                 }
                 index += 3;
@@ -66,11 +66,11 @@ impl Pass<'_> {
             }
             if is_ident(list.get(index), "code")
                 && is_punct(list.get(index + 1), '=')
-                && let Some(span) = string_expr(&list[index + 2..])
+                && let Some(span) = string_expr(list.get(index + 2..).unwrap_or_default())
             {
                 self.report(span);
             }
-            if let TokenTree::Group(group) = &list[index] {
+            if let Some(TokenTree::Group(group)) = list.get(index) {
                 self.scan(group.stream());
             }
             index += 1;
@@ -83,7 +83,7 @@ impl Pass<'_> {
             return;
         }
         let (line, column) = position(span);
-        self.diagnostics.push(Diagnostic::new(
+        self.diagnostics.push(Diagnostic::ian_lint(
             self.path,
             line,
             column,
@@ -95,15 +95,11 @@ impl Pass<'_> {
 }
 
 fn is_exception(path: &syn::Path) -> bool {
-    path.segments
-        .last()
-        .is_some_and(|segment| segment.ident == "exception")
+    path.segments.last().is_some_and(|segment| segment.ident == "exception")
 }
 
 fn is_exception_group(list: &[TokenTree], index: usize) -> bool {
-    is_ident(list.get(index), "exception")
-        && is_punct(list.get(index + 1), '!')
-        && matches!(list.get(index + 2), Some(TokenTree::Group(_)))
+    is_ident(list.get(index), "exception") && is_punct(list.get(index + 1), '!') && matches!(list.get(index + 2), Some(TokenTree::Group(_)))
 }
 
 fn is_ident(tree: Option<&TokenTree>, name: &str) -> bool {
@@ -123,11 +119,5 @@ fn string_expr(tokens: &[TokenTree]) -> Option<Span> {
         expr_tokens.push(tree.clone());
     }
     let expr = syn::parse2::<Expr>(TokenStream::from_iter(expr_tokens)).ok()?;
-    match expr {
-        Expr::Lit(ExprLit {
-            lit: Lit::Str(value),
-            ..
-        }) => Some(value.span()),
-        _ => None,
-    }
+    if let Expr::Lit(ExprLit { lit: Lit::Str(value), .. }) = expr { Some(value.span()) } else { None }
 }

@@ -12,7 +12,7 @@ use crate::rule::Rule;
 
 pub const RULE: Rule = Rule {
     id: "private-static",
-    reason: "A static is private. Visibility on a static exposes the value.",
+    reason: Some("A static is private. Visibility on a static exposes the value."),
 };
 
 pub fn diagnose(path: &Path, file: &RsFile, _srcs: &[PathBuf]) -> Vec<Diagnostic> {
@@ -23,45 +23,27 @@ pub fn diagnose(path: &Path, file: &RsFile, _srcs: &[PathBuf]) -> Vec<Diagnostic
 
 fn walk(items: &[syn::Item], path: &Path, diagnostics: &mut Vec<Diagnostic>) {
     for item in items {
-        match item {
-            syn::Item::Static(item) => {
-                report_static(&item.vis, &item.ident, path, diagnostics);
-            }
-            syn::Item::ForeignMod(item) => {
-                for foreign in &item.items {
-                    let syn::ForeignItem::Static(item) = foreign else {
-                        continue;
-                    };
-                    report_static(&item.vis, &item.ident, path, diagnostics);
-                }
-            }
-            syn::Item::Mod(item) => {
-                let Some((_, nested)) = &item.content else {
+        if let syn::Item::Static(found) = item {
+            report_static(&found.vis, &found.ident, path, diagnostics);
+        } else if let syn::Item::ForeignMod(block) = item {
+            for foreign in &block.items {
+                let syn::ForeignItem::Static(found) = foreign else {
                     continue;
                 };
-                walk(nested, path, diagnostics);
+                report_static(&found.vis, &found.ident, path, diagnostics);
             }
-            _ => {}
+        } else if let syn::Item::Mod(module) = item
+            && let Some((_, nested)) = &module.content
+        {
+            walk(nested, path, diagnostics);
         }
     }
 }
 
-fn report_static(
-    vis: &syn::Visibility,
-    ident: &syn::Ident,
-    path: &Path,
-    diagnostics: &mut Vec<Diagnostic>,
-) {
+fn report_static(vis: &syn::Visibility, ident: &syn::Ident, path: &Path, diagnostics: &mut Vec<Diagnostic>) {
     if matches!(vis, syn::Visibility::Inherited) {
         return;
     }
     let (line, column) = position(vis.span());
-    diagnostics.push(Diagnostic::new(
-        path,
-        line,
-        column,
-        RULE,
-        format!("`{ident}` is not a private static."),
-        "Remove the visibility.",
-    ));
+    diagnostics.push(Diagnostic::ian_lint(path, line, column, RULE, format!("`{ident}` is not a private static."), "Remove the visibility."));
 }

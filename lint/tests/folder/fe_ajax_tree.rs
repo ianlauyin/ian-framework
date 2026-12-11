@@ -1,14 +1,8 @@
 use std::path::PathBuf;
 
-use ian_lint::file_tree::FileTree;
 use ian_lint::rule::folder::fe_ajax_tree::diagnose;
 
-fn tree(paths: &[&str]) -> FileTree {
-    FileTree {
-        root: PathBuf::new(),
-        files: paths.iter().map(PathBuf::from).collect(),
-    }
-}
+use crate::support::tree;
 
 fn srcs() -> Vec<PathBuf> {
     vec![PathBuf::from("web/src"), PathBuf::from("api/src")]
@@ -58,17 +52,11 @@ fn an_ajax_file_without_a_handler_file_fails() {
         "api/src/router/api/account/logout.rs",
     ]);
     let found = diagnose(&files, &srcs());
-    let problems: Vec<_> = found
-        .iter()
-        .map(|item| (item.path.to_str(), item.problem.as_str()))
-        .collect();
+    let problems: Vec<_> = found.iter().map(|item| (item.path.to_str(), item.problem.as_str())).collect();
     assert_eq!(
         problems,
         [
-            (
-                Some("web/src/util/ajax/api/account.ts"),
-                "The ajax file has no handler file `api/src/router/api/account.rs`."
-            ),
+            (Some("web/src/util/ajax/api/account.ts"), "The ajax file has no handler file `api/src/router/api/account.rs`."),
             (
                 Some("web/src/util/ajax/api/public/account/logout.ts"),
                 "The ajax file has no handler file `api/src/router/api/public/account/logout.rs`."
@@ -77,7 +65,7 @@ fn an_ajax_file_without_a_handler_file_fails() {
     );
     assert_eq!(found[0].rule.id, "ajax-tree");
     assert_eq!(
-        found[0].fix,
+        found[0].fix.as_deref().unwrap_or_default(),
         "Give the ajax file the path of the handler file, or put it in a folder with the path of the handler file."
     );
 }

@@ -22,15 +22,14 @@ use crate::rule::Rule;
 
 pub const RULE: Rule = Rule {
     id: "env-name",
-    reason: "The library does not choose an app env name.",
+    reason: Some("The library does not choose an app env name."),
 };
 
 const READS: &[&str] = &["var", "var_os", "vars", "vars_os"];
 const HELPERS: &[&str] = &["optional", "required"];
 const GOOGLE: &[&str] = &["GOOGLE_CLOUD_PROJECT"];
 const FIX: &str = "Let the caller pass the name.";
-const FRAMEWORK_FIX: &str =
-    "Use `GOOGLE_CLOUD_PROJECT` under `gcp`, or let the caller pass the name.";
+const FRAMEWORK_FIX: &str = "Use `GOOGLE_CLOUD_PROJECT` under `gcp`, or let the caller pass the name.";
 
 pub fn diagnose(path: &Path, file: &RsFile, srcs: &[PathBuf]) -> Vec<Diagnostic> {
     diagnose_file(path, file, srcs, false)
@@ -40,12 +39,7 @@ pub fn diagnose_framework(path: &Path, file: &RsFile, srcs: &[PathBuf]) -> Vec<D
     diagnose_file(path, file, srcs, true)
 }
 
-fn diagnose_file(
-    path: &Path,
-    file: &RsFile,
-    srcs: &[PathBuf],
-    allow_google: bool,
-) -> Vec<Diagnostic> {
+fn diagnose_file(path: &Path, file: &RsFile, srcs: &[PathBuf], allow_google: bool) -> Vec<Diagnostic> {
     let place = Place::new(path, srcs);
     if place.in_folder("tests") {
         return Vec::new();
@@ -106,26 +100,22 @@ enum Kind {
 }
 
 fn kind(path: &syn::Path, reads: &BTreeSet<String>, helpers: &BTreeSet<String>) -> Kind {
-    let segments: Vec<_> = path
-        .segments
-        .iter()
-        .map(|segment| segment.ident.to_string())
-        .collect();
-    if segments.len() >= 2 {
-        let function = segments[segments.len() - 1].as_str();
-        let previous = segments[segments.len() - 2].as_str();
-        if previous == "env" && READS.contains(&function) {
+    let segments: Vec<_> = path.segments.iter().map(|segment| segment.ident.to_string()).collect();
+    if let [.., previous, function] = segments.as_slice() {
+        if previous == "env" && READS.contains(&function.as_str()) {
             return Kind::Read;
         }
-        if previous == "env" && HELPERS.contains(&function) {
+        if previous == "env" && HELPERS.contains(&function.as_str()) {
             return Kind::Helper;
         }
     }
-    if segments.len() == 1 && path.leading_colon.is_none() {
-        if reads.contains(&segments[0]) {
+    if let [only] = segments.as_slice()
+        && path.leading_colon.is_none()
+    {
+        if reads.contains(only) {
             return Kind::Read;
         }
-        if helpers.contains(&segments[0]) {
+        if helpers.contains(only) {
             return Kind::Helper;
         }
     }
@@ -137,11 +127,7 @@ impl Pass<'_> {
         if self.place.is_file("env.rs") {
             return;
         }
-        self.report(
-            span,
-            "An env value is read outside `env.rs`.",
-            "Read the env value through `env.rs`.",
-        );
+        self.report(span, "An env value is read outside `env.rs`.", "Read the env value through `env.rs`.");
     }
 
     fn report_name(&mut self, arg: Option<&Expr>) {
@@ -154,11 +140,7 @@ impl Pass<'_> {
         if self.allow_google && self.place.in_folder("gcp") && GOOGLE.contains(&name.as_str()) {
             return;
         }
-        let fix = if self.allow_google {
-            FRAMEWORK_FIX
-        } else {
-            FIX
-        };
+        let fix = if self.allow_google { FRAMEWORK_FIX } else { FIX };
         self.report(span, format!("The env name `{name}` is not allowed."), fix);
     }
 
@@ -168,28 +150,22 @@ impl Pass<'_> {
             return;
         }
         let (line, column) = position(span);
-        self.diagnostics
-            .push(Diagnostic::new(self.path, line, column, RULE, problem, fix));
+        self.diagnostics.push(Diagnostic::ian_lint(self.path, line, column, RULE, problem, fix));
     }
 }
 
 fn literal(expr: &Expr, consts: &BTreeMap<String, (String, Span)>) -> Option<(String, Span)> {
-    match expr {
-        Expr::Lit(ExprLit {
-            lit: Lit::Str(value),
-            ..
-        }) => Some((value.value(), value.span())),
-        Expr::Path(path)
-            if path.qself.is_none()
-                && path.path.leading_colon.is_none()
-                && path.path.segments.len() == 1 =>
-        {
-            let name = path.path.segments[0].ident.to_string();
-            consts
-                .get(&name)
-                .map(|(value, span)| (value.clone(), *span))
-        }
-        _ => None,
+    if let Expr::Lit(ExprLit { lit: Lit::Str(value), .. }) = expr {
+        Some((value.value(), value.span()))
+    } else if let Expr::Path(path) = expr
+        && path.qself.is_none()
+        && path.path.leading_colon.is_none()
+        && path.path.segments.len() == 1
+    {
+        let name = path.path.segments.first()?.ident.to_string();
+        consts.get(&name).map(|(value, span)| (value.clone(), *span))
+    } else {
+        None
     }
 }
 
@@ -201,25 +177,20 @@ fn const_values(items: &[Item]) -> BTreeMap<String, (String, Span)> {
 
 fn collect_consts(items: &[Item], values: &mut BTreeMap<String, (String, Span)>) {
     for item in items {
-        match item {
-            Item::Const(item) => insert_const(&item.ident, &item.expr, values),
-            Item::Static(item) => insert_const(&item.ident, &item.expr, values),
-            Item::Mod(item) => {
-                if let Some((_, nested)) = &item.content {
-                    collect_consts(nested, values);
-                }
-            }
-            _ => {}
+        if let Item::Const(constant) = item {
+            insert_const(&constant.ident, &constant.expr, values);
+        } else if let Item::Static(constant) = item {
+            insert_const(&constant.ident, &constant.expr, values);
+        } else if let Item::Mod(module) = item
+            && let Some((_, nested)) = &module.content
+        {
+            collect_consts(nested, values);
         }
     }
 }
 
 fn insert_const(ident: &Ident, expr: &Expr, values: &mut BTreeMap<String, (String, Span)>) {
-    let Expr::Lit(ExprLit {
-        lit: Lit::Str(value),
-        ..
-    }) = expr
-    else {
+    let Expr::Lit(ExprLit { lit: Lit::Str(value), .. }) = expr else {
         return;
     };
     values.insert(ident.to_string(), (value.value(), value.span()));
@@ -227,24 +198,17 @@ fn insert_const(ident: &Ident, expr: &Expr, values: &mut BTreeMap<String, (Strin
 
 fn collect_uses(items: &[Item], reads: &mut BTreeSet<String>, helpers: &mut BTreeSet<String>) {
     for item in items {
-        match item {
-            Item::Use(item) => collect_tree(&item.tree, &[], reads, helpers),
-            Item::Mod(item) => {
-                if let Some((_, nested)) = &item.content {
-                    collect_uses(nested, reads, helpers);
-                }
-            }
-            _ => {}
+        if let Item::Use(import) = item {
+            collect_tree(&import.tree, &[], reads, helpers);
+        } else if let Item::Mod(module) = item
+            && let Some((_, nested)) = &module.content
+        {
+            collect_uses(nested, reads, helpers);
         }
     }
 }
 
-fn collect_tree(
-    tree: &UseTree,
-    prefix: &[String],
-    reads: &mut BTreeSet<String>,
-    helpers: &mut BTreeSet<String>,
-) {
+fn collect_tree(tree: &UseTree, prefix: &[String], reads: &mut BTreeSet<String>, helpers: &mut BTreeSet<String>) {
     match tree {
         UseTree::Path(use_path) => {
             let mut next = prefix.to_vec();
@@ -273,13 +237,7 @@ fn collect_tree(
     }
 }
 
-fn bind(
-    original: &Ident,
-    local: &Ident,
-    prefix: &[String],
-    reads: &mut BTreeSet<String>,
-    helpers: &mut BTreeSet<String>,
-) {
+fn bind(original: &Ident, local: &Ident, prefix: &[String], reads: &mut BTreeSet<String>, helpers: &mut BTreeSet<String>) {
     let name = original.to_string();
     if is_std_env(prefix) && READS.contains(&name.as_str()) {
         reads.insert(local.to_string());

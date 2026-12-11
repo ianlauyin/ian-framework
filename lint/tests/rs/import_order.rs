@@ -1,6 +1,6 @@
 use std::path::Path;
 
-use crate::source::with_source;
+use crate::support::with_source;
 use ian_lint::rule::rs::import_order::diagnose;
 
 const FIX: &str = "Put the other crates first, then `ian_framework_rs::`, then `super::`, `self::`, and the child modules, then `crate::`.";
@@ -38,9 +38,9 @@ use crate::store::Inner;
     assert_eq!(lines, vec![2, 3, 4]);
     assert_eq!(found[0].rule.id, "import-order");
     assert_eq!(found[0].problem, "This `use` is out of import order.");
-    assert_eq!(found[0].fix, FIX);
+    assert_eq!(found[0].fix.as_deref().unwrap_or_default(), FIX);
     assert!(found.iter().all(|item| item.problem == found[0].problem));
-    assert!(found.iter().all(|item| item.fix == found[0].fix));
+    assert!(found.iter().all(|item| item.fix.as_deref().unwrap_or_default() == found[0].fix.as_deref().unwrap_or_default()));
 }
 
 #[test]

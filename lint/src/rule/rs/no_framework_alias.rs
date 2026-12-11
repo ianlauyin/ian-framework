@@ -13,14 +13,11 @@ use crate::rule::Rule;
 
 pub const RULE: Rule = Rule {
     id: "no-framework-alias",
-    reason: "A framework item has the same name in each file.",
+    reason: Some("A framework item has the same name in each file."),
 };
 
 pub fn diagnose(path: &Path, file: &RsFile, _srcs: &[PathBuf]) -> Vec<Diagnostic> {
-    let mut pass = Pass {
-        path,
-        diagnostics: Vec::new(),
-    };
+    let mut pass = Pass { path, diagnostics: Vec::new() };
     pass.visit_file(&file.ast);
     pass.diagnostics
 }
@@ -48,9 +45,12 @@ fn report_use(tree: &UseTree, path: &Path, diagnostics: &mut Vec<Diagnostic>) {
                 report_use(item, path, diagnostics);
             }
         }
-        UseTree::Rename(name) if name.rename != "_" => {
+        UseTree::Rename(name) => {
+            if name.rename == "_" {
+                return;
+            }
             let (line, column) = position(name.rename.span());
-            diagnostics.push(Diagnostic::new(
+            diagnostics.push(Diagnostic::ian_lint(
                 path,
                 line,
                 column,
@@ -59,6 +59,6 @@ fn report_use(tree: &UseTree, path: &Path, diagnostics: &mut Vec<Diagnostic>) {
                 "Import the item with its name.",
             ));
         }
-        _ => {}
+        UseTree::Name(_) | UseTree::Glob(_) => {}
     }
 }

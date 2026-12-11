@@ -7,8 +7,8 @@ use crate::file::ts::source::Source;
 /// The index of a node in `TsFile::nodes`.
 pub type NodeIndex = usize;
 
-pub struct Node<'a> {
-    pub kind: Kind<'a>,
+pub struct Node {
+    pub kind: Kind,
     pub span: Span,
     pub line: u32,
     pub column: u32,
@@ -16,8 +16,8 @@ pub struct Node<'a> {
     pub parent: Option<NodeIndex>,
 }
 
-impl<'a> Node<'a> {
-    pub(super) fn new(source: &Source<'a>, semantic: &Semantic, node: &AstNode) -> Self {
+impl Node {
+    pub(super) fn new(source: &Source<'_>, semantic: &Semantic, node: &AstNode) -> Self {
         let span = node.kind().span();
         let (line, column) = source.position(span.start);
         Self {

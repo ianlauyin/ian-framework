@@ -1,6 +1,6 @@
 use std::path::Path;
 
-use crate::source::with_source;
+use crate::support::with_source;
 use ian_lint::rule::rs::super_path::diagnose;
 
 #[test]
@@ -31,10 +31,10 @@ fn sample() {
     assert_eq!(found[0].line, 1);
     assert_eq!(found[0].rule.id, "super-path");
     assert_eq!(found[0].problem, "The path uses `super::super`.");
-    assert_eq!(found[0].fix, "Use a `crate::` path.");
+    assert_eq!(found[0].fix.as_deref().unwrap_or_default(), "Use a `crate::` path.");
     assert_eq!(found[1].line, 4);
     assert!(found.iter().all(|item| item.problem == found[0].problem));
-    assert!(found.iter().all(|item| item.fix == found[0].fix));
+    assert!(found.iter().all(|item| item.fix.as_deref().unwrap_or_default() == found[0].fix.as_deref().unwrap_or_default()));
 }
 
 #[test]

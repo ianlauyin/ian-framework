@@ -1,6 +1,6 @@
 use std::path::Path;
 
-use crate::source::with_source;
+use crate::support::with_source;
 use ian_lint::diagnostic::Diagnostic;
 use ian_lint::rule::rs::private_static::diagnose;
 
@@ -38,7 +38,7 @@ extern \"C\" {
     assert_eq!(found[0].column, 1);
     assert_eq!(found[0].rule.id, "private-static");
     assert_eq!(found[0].problem, "`LEFT` is not a private static.");
-    assert_eq!(found[0].fix, "Remove the visibility.");
+    assert_eq!(found[0].fix.as_deref().unwrap_or_default(), "Remove the visibility.");
     assert_eq!(found[1].line, 2);
     assert_eq!(found[1].problem, "`RIGHT` is not a private static.");
     assert_eq!(found[2].line, 4);
@@ -47,5 +47,5 @@ extern \"C\" {
     assert_eq!(found[3].line, 7);
     assert_eq!(found[3].column, 5);
     assert_eq!(found[3].problem, "`FOREIGN` is not a private static.");
-    assert!(found.iter().all(|item| item.fix == found[0].fix));
+    assert!(found.iter().all(|item| item.fix.as_deref().unwrap_or_default() == found[0].fix.as_deref().unwrap_or_default()));
 }

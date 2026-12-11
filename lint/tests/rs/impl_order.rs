@@ -1,6 +1,6 @@
 use std::path::Path;
 
-use crate::source::with_source;
+use crate::support::with_source;
 use ian_lint::rule::rs::impl_order::diagnose;
 
 #[test]
@@ -64,12 +64,6 @@ impl Tube {
     assert_eq!(found.len(), 1);
     assert_eq!(found[0].line, 9);
     assert_eq!(found[0].rule.id, "impl-order");
-    assert_eq!(
-        found[0].problem,
-        "The inherent impl of `Tube` comes after a trait impl."
-    );
-    assert_eq!(
-        found[0].fix,
-        "Put the inherent impl before the trait impls."
-    );
+    assert_eq!(found[0].problem, "The inherent impl of `Tube` comes after a trait impl.");
+    assert_eq!(found[0].fix.as_deref().unwrap_or_default(), "Put the inherent impl before the trait impls.");
 }

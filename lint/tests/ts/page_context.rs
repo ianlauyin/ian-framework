@@ -1,16 +1,11 @@
 use std::path::{Path, PathBuf};
 
-use crate::source::with_srcs;
+use crate::support::with_srcs;
 use ian_lint::diagnostic::Diagnostic;
 use ian_lint::rule::ts::page_context::diagnose;
 
 fn diagnostics(path: &str, source: &str) -> Vec<Diagnostic> {
-    with_srcs(
-        Path::new(path),
-        source,
-        &[PathBuf::from("web/src")],
-        diagnose,
-    )
+    with_srcs(Path::new(path), source, &[PathBuf::from("web/src")], diagnose)
 }
 
 fn problems(found: &[Diagnostic]) -> Vec<&str> {
@@ -35,10 +30,7 @@ export const loginPage = new LoginPage();
 #[test]
 fn a_page_context_with_the_class_and_the_initial_state_passes() {
     assert!(diagnostics("web/src/page/login/context.ts", SOURCE).is_empty());
-    let constant = SOURCE.replace(
-        "const initialState = (): LoginPageStore => ({email: \"\"});",
-        "const initialState: LoginPageStore = {email: \"\"};",
-    );
+    let constant = SOURCE.replace("const initialState = (): LoginPageStore => ({email: \"\"});", "const initialState: LoginPageStore = {email: \"\"};");
     assert!(diagnostics("web/src/page/login/context.ts", &constant).is_empty());
 }
 
@@ -72,18 +64,9 @@ class LoginPage extends PageContext<object> {}
         ]
     );
     assert!(found.iter().all(|item| item.rule.id == "page-context"));
-    assert_eq!(
-        found[0].fix,
-        "Import `PageContext` from `ian-framework-fe`."
-    );
-    assert_eq!(
-        found[1].fix,
-        "Write the page context as an exported class that extends `PageContext`."
-    );
-    assert_eq!(
-        found[2].fix,
-        "Declare `const initialState` with the store type from `./type`."
-    );
+    assert_eq!(found[0].fix.as_deref().unwrap_or_default(), "Import `PageContext` from `ian-framework-fe`.");
+    assert_eq!(found[1].fix.as_deref().unwrap_or_default(), "Write the page context as an exported class that extends `PageContext`.");
+    assert_eq!(found[2].fix.as_deref().unwrap_or_default(), "Declare `const initialState` with the store type from `./type`.");
 }
 
 #[test]
@@ -93,20 +76,11 @@ fn an_initial_state_with_a_type_that_is_not_from_types_fails() {
         "const initialState = (): Local => ({email: \"\"});",
         "const initialState: object = {};",
     ] {
-        let source = SOURCE.replace(
-            "const initialState = (): LoginPageStore => ({email: \"\"});",
-            line,
-        );
+        let source = SOURCE.replace("const initialState = (): LoginPageStore => ({email: \"\"});", line);
         let found = diagnostics("web/src/page/login/context.ts", &source);
-        assert_eq!(
-            problems(&found),
-            ["The type of `initialState` does not come from `./type`."]
-        );
+        assert_eq!(problems(&found), ["The type of `initialState` does not come from `./type`."]);
         assert_eq!(found[0].line, 4);
-        assert_eq!(
-            found[0].fix,
-            "Give `initialState` the store type from `./type`."
-        );
+        assert_eq!(found[0].fix.as_deref().unwrap_or_default(), "Give `initialState` the store type from `./type`.");
     }
 }
 
@@ -133,8 +107,5 @@ import type {LoginPageStore} from \"./type\";
 export class LoginPage extends PageContext<LoginPageStore> {}
 ";
     let found = diagnostics("web/src/page/login/context.ts", source);
-    assert_eq!(
-        problems(&found),
-        ["The page context has no constant `initialState`."]
-    );
+    assert_eq!(problems(&found), ["The page context has no constant `initialState`."]);
 }

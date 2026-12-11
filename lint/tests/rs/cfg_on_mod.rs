@@ -1,6 +1,6 @@
 use std::path::{Path, PathBuf};
 
-use crate::source::with_source;
+use crate::support::with_source;
 use ian_lint::rule::rs::cfg_on_mod::diagnose;
 
 fn srcs() -> Vec<PathBuf> {
@@ -47,14 +47,8 @@ fn run() {
     let lines: Vec<_> = found.iter().map(|item| item.line).collect();
     assert_eq!(lines, [1, 4, 8, 13]);
     assert_eq!(found[0].rule.id, "cfg-on-mod");
-    assert_eq!(
-        found[0].problem,
-        "`#[cfg(target_os)]` is not on a `mod` line."
-    );
-    assert_eq!(
-        found[0].fix,
-        "Put the attribute on the `mod` line of the module."
-    );
+    assert_eq!(found[0].problem, "`#[cfg(target_os)]` is not on a `mod` line.");
+    assert_eq!(found[0].fix.as_deref().unwrap_or_default(), "Put the attribute on the `mod` line of the module.");
 }
 
 #[test]
@@ -90,12 +84,6 @@ fn main() {
     let found = with_source(Path::new("api/src/main.rs"), source, &srcs(), diagnose);
     assert_eq!(found.len(), 1);
     assert_eq!(found[0].line, 6);
-    assert_eq!(
-        found[0].problem,
-        "`main.rs` has more than one `#[cfg(target_os)]` block."
-    );
-    assert_eq!(
-        found[0].fix,
-        "Start all the code for that target in one block."
-    );
+    assert_eq!(found[0].problem, "`main.rs` has more than one `#[cfg(target_os)]` block.");
+    assert_eq!(found[0].fix.as_deref().unwrap_or_default(), "Start all the code for that target in one block.");
 }

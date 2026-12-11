@@ -1,32 +1,19 @@
 use std::path::PathBuf;
-use std::sync::atomic::{AtomicU32, Ordering};
-use std::{env, fs, process};
 
 use ian_lint::diagnostic::Diagnostic;
-use ian_lint::file_tree::FileTree;
 use ian_lint::rule::folder::fe_page_import::diagnose;
+
+use crate::support::tree_of;
 
 fn diagnostics(path: &str, source: &str) -> Vec<Diagnostic> {
     diagnostics_with(path, source, &[])
 }
 
-/// Writes the file at `path` below a new root. The tree has also the paths of `others`.
+/// The tree has the file at `path` and an empty file at each path of `others`.
 fn diagnostics_with(path: &str, source: &str, others: &[&str]) -> Vec<Diagnostic> {
-    static NEXT: AtomicU32 = AtomicU32::new(0);
-    let root = env::temp_dir().join(format!(
-        "ian-lint-page-import-{}-{}",
-        process::id(),
-        NEXT.fetch_add(1, Ordering::Relaxed)
-    ));
-    fs::create_dir_all(root.join(path).parent().unwrap()).unwrap();
-    fs::write(root.join(path), source).unwrap();
-    let files = FileTree {
-        root: root.clone(),
-        files: others.iter().chain(&[path]).map(PathBuf::from).collect(),
-    };
-    let found = diagnose(&files, &[PathBuf::from("web/src")]);
-    fs::remove_dir_all(&root).unwrap();
-    found
+    let mut files: Vec<_> = others.iter().map(|other| (*other, "")).collect();
+    files.push((path, source));
+    diagnose(&tree_of(&files), &[PathBuf::from("web/src")])
 }
 
 #[test]
@@ -52,13 +39,7 @@ import {Card} from \"component/Card\";
 import {PageContext} from \"ian-framework-fe\";
 ";
     assert!(diagnostics("web/src/page/account/index.tsx", source).is_empty());
-    assert!(
-        diagnostics(
-            "web/src/page/index.tsx",
-            "import {Account} from \"./account\";\nimport {Login} from \"page/login\";\n"
-        )
-        .is_empty()
-    );
+    assert!(diagnostics("web/src/page/index.tsx", "import {Account} from \"./account\";\nimport {Login} from \"page/login\";\n").is_empty());
 }
 
 #[test]
@@ -82,25 +63,12 @@ import {Dialog} from \"page/order/Main/Dialog\";
 
 #[test]
 fn a_component_folder_of_a_sibling_page_fails() {
-    assert_eq!(
-        diagnostics(
-            "web/src/page/order/detail/Main/index.tsx",
-            "import {Header} from \"../../list/Main/Header\";\n"
-        )
-        .len(),
-        1
-    );
+    assert_eq!(diagnostics("web/src/page/order/detail/Main/index.tsx", "import {Header} from \"../../list/Main/Header\";\n").len(), 1);
 }
 
 #[test]
 fn a_file_outside_the_page_folder_passes() {
-    assert!(
-        diagnostics(
-            "web/src/component/Card/index.tsx",
-            "import {Login} from \"page/login\";\n"
-        )
-        .is_empty()
-    );
+    assert!(diagnostics("web/src/component/Card/index.tsx", "import {Login} from \"page/login\";\n").is_empty());
 }
 
 #[test]
@@ -116,12 +84,9 @@ const lazy = import(\"../signup/Form\");
     let lines: Vec<_> = found.iter().map(|item| item.line).collect();
     assert_eq!(lines, [1, 2, 3, 4, 5]);
     assert_eq!(found[0].rule.id, "page-import");
+    assert_eq!(found[0].problem, "`../signup/index` imports a sibling page.");
     assert_eq!(
-        found[0].problem,
-        "`../signup/index` imports a sibling page."
-    );
-    assert_eq!(
-        found[0].fix,
+        found[0].fix.as_deref().unwrap_or_default(),
         "Move the shared code to a parent page folder, to `component/`, or to `util/`."
     );
 }
@@ -133,10 +98,7 @@ import {Signup} from \"../signup\";
 import {shared} from \"../shared\";
 import {Order} from \"page/order\";
 ";
-    let others = [
-        "web/src/page/account/signup/index.tsx",
-        "web/src/page/account/shared.ts",
-    ];
+    let others = ["web/src/page/account/signup/index.tsx", "web/src/page/account/shared.ts"];
     let found = diagnostics_with("web/src/page/account/login/index.tsx", source, &others);
     let lines: Vec<_> = found.iter().map(|item| item.line).collect();
     assert_eq!(lines, [1]);
@@ -153,11 +115,5 @@ import {Signup} from \"../signup/index\";
 
 #[test]
 fn a_relative_path_out_of_the_src_folder_passes() {
-    assert!(
-        diagnostics(
-            "web/src/page/login/context.ts",
-            "import {x} from \"../../../../page/order/types\";\n"
-        )
-        .is_empty()
-    );
+    assert!(diagnostics("web/src/page/login/context.ts", "import {x} from \"../../../../page/order/types\";\n").is_empty());
 }

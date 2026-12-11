@@ -15,17 +15,14 @@ use crate::rule::Rule;
 
 pub const RULE: Rule = Rule {
     id: "std-env",
-    reason: "The app reads its settings only through the framework.",
+    reason: Some("The app reads its settings only through the framework."),
 };
 
 pub fn diagnose(path: &Path, file: &RsFile, srcs: &[PathBuf]) -> Vec<Diagnostic> {
     if Place::new(path, srcs).in_folder("tests") {
         return Vec::new();
     }
-    let mut pass = Pass {
-        path,
-        diagnostics: Vec::new(),
-    };
+    let mut pass = Pass { path, diagnostics: Vec::new() };
     pass.visit_file(&file.ast);
     pass.diagnostics
 }
@@ -54,12 +51,7 @@ impl Visit<'_> for Pass<'_> {
     }
 }
 
-fn report_use<'a>(
-    tree: &'a UseTree,
-    prefix: &[&'a Ident],
-    path: &Path,
-    diagnostics: &mut Vec<Diagnostic>,
-) {
+fn report_use<'a>(tree: &'a UseTree, prefix: &[&'a Ident], path: &Path, diagnostics: &mut Vec<Diagnostic>) {
     let mut idents = prefix.to_vec();
     match tree {
         UseTree::Path(use_path) => {
@@ -88,12 +80,18 @@ fn report_use<'a>(
 }
 
 fn report_path(idents: &[&Ident], path: &Path, diagnostics: &mut Vec<Diagnostic>) {
-    if !is_std_env(idents) {
+    let Some(env) = idents.get(1).filter(|_| is_std_env(idents)) else {
         return;
-    }
-    let (line, column) = position(idents[1].span());
-    diagnostics.push(Diagnostic::new(path, line, column, RULE, "`std::env` is used.",
-        "Read the value in `config.rs` with `ian_framework_rs::env` and pass the value to the caller.",));
+    };
+    let (line, column) = position(env.span());
+    diagnostics.push(Diagnostic::ian_lint(
+        path,
+        line,
+        column,
+        RULE,
+        "`std::env` is used.",
+        "Read the value in `config.rs` with `ian_framework_rs::env` and pass the value to the caller.",
+    ));
 }
 
 fn is_std_env(idents: &[&Ident]) -> bool {

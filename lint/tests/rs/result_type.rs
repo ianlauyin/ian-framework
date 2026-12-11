@@ -1,6 +1,6 @@
 use std::path::{Path, PathBuf};
 
-use crate::source::with_source;
+use crate::support::with_source;
 use ian_lint::rule::rs::result_type::diagnose;
 
 #[test]
@@ -61,17 +61,11 @@ impl Tube {
     assert_eq!(found.len(), 2);
     assert_eq!(found[0].line, 1);
     assert_eq!(found[0].rule.id, "result-type");
-    assert_eq!(
-        found[0].problem,
-        "`read` does not return `Result<T, Exception>`."
-    );
-    assert_eq!(found[0].fix, "Return `Result<T, Exception>`.");
+    assert_eq!(found[0].problem, "`read` does not return `Result<T, Exception>`.");
+    assert_eq!(found[0].fix.as_deref().unwrap_or_default(), "Return `Result<T, Exception>`.");
     assert_eq!(found[1].line, 8);
-    assert_eq!(
-        found[1].problem,
-        "`load` does not return `Result<T, Exception>`."
-    );
-    assert!(found.iter().all(|item| item.fix == found[0].fix));
+    assert_eq!(found[1].problem, "`load` does not return `Result<T, Exception>`.");
+    assert!(found.iter().all(|item| item.fix.as_deref().unwrap_or_default() == found[0].fix.as_deref().unwrap_or_default()));
 }
 
 #[test]
@@ -83,8 +77,5 @@ fn show() -> fmt::Result {
 ";
     let found = with_source(Path::new("api/src/tube.rs"), source, &[], diagnose);
     assert_eq!(found.len(), 1);
-    assert_eq!(
-        found[0].problem,
-        "`show` does not return `Result<T, Exception>`."
-    );
+    assert_eq!(found[0].problem, "`show` does not return `Result<T, Exception>`.");
 }

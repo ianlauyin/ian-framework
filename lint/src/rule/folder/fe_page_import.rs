@@ -2,11 +2,11 @@
 // Move the shared code to a parent page folder, to `component/`, or to `util/`.
 // Why a lint rule: A page stays apart from its sibling pages, so a change in one page does not break a different page.
 
-use std::fs;
 use std::path::PathBuf;
 
 use crate::diagnostic::Diagnostic;
-use crate::file::place::{Place, file_name, in_src, is_ts_name};
+use crate::file::File;
+use crate::file::place::{Place, in_src};
 use crate::file::ts::TsFile;
 use crate::file::ts::kind::Kind;
 use crate::file::ts::node::{Node, NodeIndex};
@@ -16,15 +16,18 @@ use crate::rule::check::suppress;
 
 pub const RULE: Rule = Rule {
     id: "page-import",
-    reason: "A page stays apart from its sibling pages, so a change in one page does not break a different page.",
+    reason: Some("A page stays apart from its sibling pages, so a change in one page does not break a different page."),
 };
 
 const FOLDER: &str = "page";
 
 pub fn diagnose(files: &FileTree, srcs: &[PathBuf]) -> Vec<Diagnostic> {
     let mut diagnostics = Vec::new();
-    for path in files.files() {
-        if !in_src(path, srcs) || !is_ts_name(file_name(path)) {
+    for (path, file) in files.files() {
+        let File::Ts { source, ts: file } = file else {
+            continue;
+        };
+        if !in_src(path, srcs) {
             continue;
         }
         let place = Place::new(path, srcs);
@@ -39,21 +42,11 @@ pub fn diagnose(files: &FileTree, srcs: &[PathBuf]) -> Vec<Diagnostic> {
         if page.is_empty() {
             continue;
         }
-        let Some(page_folder) = path
-            .parent()
-            .and_then(|dir| dir.ancestors().nth(rest.len()))
-        else {
-            continue;
-        };
-        // A file that this program cannot read or parse gets its own error from the rules for that file.
-        let Ok(source) = fs::read_to_string(files.root.join(path)) else {
-            continue;
-        };
-        let Ok(file) = TsFile::parse(path, &source) else {
+        let Some(page_folder) = path.parent().and_then(|dir| dir.ancestors().nth(rest.len())) else {
             continue;
         };
         let mut found = Vec::new();
-        for (text, literal) in module_paths(&file) {
+        for (text, literal) in module_paths(file) {
             let target = if is_relative(text) {
                 let Some(target) = resolve(folders, text) else {
                     continue;
@@ -65,17 +58,13 @@ pub fn diagnose(files: &FileTree, srcs: &[PathBuf]) -> Vec<Diagnostic> {
             let [FOLDER, target @ ..] = &*target else {
                 continue;
             };
-            let Some(at) = page
-                .iter()
-                .zip(pages(target))
-                .position(|(own, other)| own != other)
-            else {
+            let Some(at) = page.iter().zip(pages(target)).position(|(own, other)| own != other) else {
                 continue;
             };
             if at + 1 == target.len() && !files.has_dir(&page_folder.join(target.join("/"))) {
                 continue;
             }
-            found.push(Diagnostic::new(
+            found.push(Diagnostic::ian_lint(
                 path,
                 literal.line,
                 literal.column,
@@ -84,25 +73,19 @@ pub fn diagnose(files: &FileTree, srcs: &[PathBuf]) -> Vec<Diagnostic> {
                 "Move the shared code to a parent page folder, to `component/`, or to `util/`.",
             ));
         }
-        suppress(&mut found, &source);
+        suppress(&mut found, source);
         diagnostics.extend(found);
     }
     diagnostics
 }
 
 fn pages<'a>(parts: &'a [&'a str]) -> &'a [&'a str] {
-    let count = parts
-        .iter()
-        .take_while(|name| name.starts_with(|first: char| first.is_ascii_lowercase()))
-        .count();
-    &parts[..count]
+    let count = parts.iter().take_while(|name| name.starts_with(|first: char| first.is_ascii_lowercase())).count();
+    parts.get(..count).unwrap_or_default()
 }
 
 fn is_relative(specifier: &str) -> bool {
-    specifier == "."
-        || specifier == ".."
-        || specifier.starts_with("./")
-        || specifier.starts_with("../")
+    specifier == "." || specifier == ".." || specifier.starts_with("./") || specifier.starts_with("../")
 }
 
 fn resolve<'a>(folders: &[&'a str], specifier: &'a str) -> Option<Vec<&'a str>> {
@@ -120,37 +103,26 @@ fn resolve<'a>(folders: &[&'a str], specifier: &'a str) -> Option<Vec<&'a str>> 
 }
 
 /// The nodes directly in the node at `index`, in the order of the source.
-fn children<'f, 'a>(
-    file: &'f TsFile<'a>,
-    index: NodeIndex,
-) -> impl Iterator<Item = (NodeIndex, &'f Node<'a>)> {
-    let descendants = file
-        .nodes
-        .iter()
-        .enumerate()
-        .skip(index + 1)
-        .take_while(move |(_, node)| node.parent >= Some(index));
+fn children(file: &TsFile, index: NodeIndex) -> impl Iterator<Item = (NodeIndex, &Node)> {
+    let descendants = file.nodes.iter().enumerate().skip(index + 1).take_while(move |(_, node)| node.parent >= Some(index));
     descendants.filter(move |(_, node)| node.parent == Some(index))
 }
 
 /// The path and the node of each import, each export with `from`, and each `import("./x")`.
-fn module_paths<'f, 'a>(file: &'f TsFile<'a>) -> Vec<(&'a str, &'f Node<'a>)> {
+fn module_paths(file: &TsFile) -> Vec<(&str, &Node)> {
     let mut paths = Vec::new();
     for (index, node) in file.nodes.iter().enumerate() {
-        let literal = match node.kind {
-            Kind::Import { .. }
-            | Kind::ExportNames { from: Some(_), .. }
-            | Kind::ExportAll { .. } => children(file, index)
-                .filter(|(_, child)| matches!(child.kind, Kind::String { .. }))
-                .last()
-                .map(|(literal, _)| literal),
-            Kind::DynamicImport { source } => Some(source),
-            _ => None,
+        let literal = if let Kind::Import { .. } | Kind::ExportNames { from: Some(_), .. } | Kind::ExportAll { .. } = &node.kind {
+            children(file, index).filter(|(_, child)| matches!(child.kind, Kind::String { .. })).last().map(|(literal, _)| literal)
+        } else if let Kind::DynamicImport { source } = &node.kind {
+            Some(*source)
+        } else {
+            None
         };
-        if let Some(literal) = literal
-            && let Kind::String { value } = file.nodes[literal].kind
+        if let Some(literal) = literal.and_then(|literal| file.nodes.get(literal))
+            && let Kind::String { value } = &literal.kind
         {
-            paths.push((value, &file.nodes[literal]));
+            paths.push((value.as_str(), literal));
         }
     }
     paths

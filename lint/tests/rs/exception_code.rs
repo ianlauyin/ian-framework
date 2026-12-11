@@ -1,6 +1,6 @@
 use std::path::{Path, PathBuf};
 
-use crate::source::with_source;
+use crate::support::with_source;
 use ian_lint::rule::rs::exception_code::diagnose;
 
 #[test]
@@ -45,15 +45,12 @@ fn build() {
     assert_eq!(found.len(), 3);
     assert_eq!(found[0].line, 2);
     assert_eq!(found[0].rule.id, "exception-code");
-    assert_eq!(
-        found[0].problem,
-        "The error code in `exception!` is a string literal."
-    );
-    assert_eq!(found[0].fix, "Pass a constant for the error code.");
+    assert_eq!(found[0].problem, "The error code in `exception!` is a string literal.");
+    assert_eq!(found[0].fix.as_deref().unwrap_or_default(), "Pass a constant for the error code.");
     assert_eq!(found[1].line, 5);
     assert_eq!(found[2].line, 8);
     assert!(found.iter().all(|item| item.problem == found[0].problem));
-    assert!(found.iter().all(|item| item.fix == found[0].fix));
+    assert!(found.iter().all(|item| item.fix.as_deref().unwrap_or_default() == found[0].fix.as_deref().unwrap_or_default()));
 }
 
 #[test]
@@ -64,9 +61,6 @@ fn build() {
     exception!(code = \"CODE\", \"message\");
 }
 ";
-    let lines: Vec<_> = with_source(Path::new("api/src/app.rs"), source, &[], diagnose)
-        .into_iter()
-        .map(|item| item.line)
-        .collect();
+    let lines: Vec<_> = with_source(Path::new("api/src/app.rs"), source, &[], diagnose).into_iter().map(|item| item.line).collect();
     assert_eq!(lines, vec![2, 3]);
 }

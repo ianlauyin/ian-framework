@@ -16,7 +16,7 @@ use crate::rule::Rule;
 
 pub const RULE: Rule = Rule {
     id: "impl-order",
-    reason: "The methods of a public type come before the trait impls.",
+    reason: Some("The methods of a public type come before the trait impls."),
 };
 
 pub fn diagnose(path: &Path, file: &RsFile, _srcs: &[PathBuf]) -> Vec<Diagnostic> {
@@ -36,7 +36,7 @@ fn walk(items: &[Item], path: &Path, diagnostics: &mut Vec<Diagnostic>) {
             if imp.trait_.is_none() {
                 if trait_seen.contains(&name) {
                     let (line, column) = position(imp.span());
-                    diagnostics.push(Diagnostic::new(
+                    diagnostics.push(Diagnostic::ian_lint(
                         path,
                         line,
                         column,
@@ -61,17 +61,16 @@ fn public_types(items: &[Item]) -> BTreeSet<String> {
     items
         .iter()
         .filter_map(|item| {
-            let (name, vis) = match item {
-                Item::Struct(item) => (item.ident.to_string(), &item.vis),
-                Item::Enum(item) => (item.ident.to_string(), &item.vis),
-                Item::Union(item) => (item.ident.to_string(), &item.vis),
-                _ => return None,
-            };
-            if matches!(vis, Visibility::Inherited) {
-                None
+            let (name, vis) = if let Item::Struct(defined) = item {
+                (defined.ident.to_string(), &defined.vis)
+            } else if let Item::Enum(defined) = item {
+                (defined.ident.to_string(), &defined.vis)
+            } else if let Item::Union(defined) = item {
+                (defined.ident.to_string(), &defined.vis)
             } else {
-                Some(name)
-            }
+                return None;
+            };
+            if matches!(vis, Visibility::Inherited) { None } else { Some(name) }
         })
         .collect()
 }

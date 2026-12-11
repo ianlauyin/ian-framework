@@ -11,7 +11,7 @@ use crate::rule::Rule;
 
 pub const RULE: Rule = Rule {
     id: "test-path",
-    reason: "A test stays out of the source folder.",
+    reason: Some("A test stays out of the source folder."),
 };
 
 pub fn diagnose(path: &Path, _file: &TsFile, srcs: &[PathBuf]) -> Vec<Diagnostic> {
@@ -22,12 +22,5 @@ pub fn diagnose(path: &Path, _file: &TsFile, srcs: &[PathBuf]) -> Vec<Diagnostic
     if !name.ends_with(".test.ts") && !name.ends_with(".test.tsx") {
         return Vec::new();
     }
-    vec![Diagnostic::new(
-        path,
-        1,
-        1,
-        RULE,
-        "A test file is in the source folder.",
-        "Move the test to the `tests` folder.",
-    )]
+    vec![Diagnostic::ian_lint(path, 1, 1, RULE, "A test file is in the source folder.", "Move the test to the `tests` folder.")]
 }

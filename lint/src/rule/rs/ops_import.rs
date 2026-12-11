@@ -15,22 +15,15 @@ use crate::rule::Rule;
 
 pub const RULE: Rule = Rule {
     id: "ops-import",
-    reason: "Only the ops router uses the code in the `ops` module.",
+    reason: Some("Only the ops router uses the code in the `ops` module."),
 };
 
 pub fn diagnose(path: &Path, file: &RsFile, srcs: &[PathBuf]) -> Vec<Diagnostic> {
     let place = Place::new(path, srcs);
-    if place.in_folder("ops")
-        || place.is_file("ops.rs")
-        || place.is_file("main.rs")
-        || place.in_folder("tests")
-    {
+    if place.in_folder("ops") || place.is_file("ops.rs") || place.is_file("main.rs") || place.in_folder("tests") {
         return Vec::new();
     }
-    let mut pass = Pass {
-        path,
-        diagnostics: Vec::new(),
-    };
+    let mut pass = Pass { path, diagnostics: Vec::new() };
     pass.visit_file(&file.ast);
     pass.diagnostics
 }
@@ -44,12 +37,7 @@ impl Visit<'_> for Pass<'_> {
     fn visit_path(&mut self, path: &SynPath) {
         let mut segments = path.segments.iter();
         if let (Some(first), Some(second)) = (segments.next(), segments.next()) {
-            report_pair(
-                &first.ident,
-                &second.ident,
-                self.path,
-                &mut self.diagnostics,
-            );
+            report_pair(&first.ident, &second.ident, self.path, &mut self.diagnostics);
         }
         visit::visit_path(self, path);
     }
@@ -58,12 +46,7 @@ impl Visit<'_> for Pass<'_> {
         if let UseTree::Path(use_path) = tree
             && use_path.ident == "crate"
         {
-            report_use(
-                &use_path.ident,
-                &use_path.tree,
-                self.path,
-                &mut self.diagnostics,
-            );
+            report_use(&use_path.ident, &use_path.tree, self.path, &mut self.diagnostics);
         }
     }
 
@@ -94,7 +77,7 @@ fn report_pair(first: &Ident, second: &Ident, path: &Path, diagnostics: &mut Vec
         return;
     }
     let (line, column) = position(second.span());
-    diagnostics.push(Diagnostic::new(
+    diagnostics.push(Diagnostic::ian_lint(
         path,
         line,
         column,

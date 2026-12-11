@@ -14,7 +14,7 @@ use std::iter;
 
 pub const RULE: Rule = Rule {
     id: "page-action-first",
-    reason: "`action` reads the page from the context. An event handler runs with no owner, so the read throws there.",
+    reason: Some("`action` reads the page from the context. An event handler runs with no owner, so the read throws there."),
 };
 
 const PROPERTY: &str = "action";
@@ -26,21 +26,26 @@ pub fn diagnose(path: &Path, file: &TsFile, srcs: &[PathBuf]) -> Vec<Diagnostic>
     }
     let mut diagnostics = Vec::new();
     for (member, node) in file.nodes.iter().enumerate() {
-        let Kind::Member {
-            object,
-            property: PROPERTY,
-        } = node.kind
-        else {
+        let Kind::Member { object, property } = &node.kind else {
             continue;
         };
-        let Some(page) = identifier_name(file, object).filter(|name| name.ends_with(SUFFIX)) else {
+        if property != PROPERTY {
+            continue;
+        }
+        let Some(page) = identifier_name(file, *object).filter(|name| name.ends_with(SUFFIX)) else {
             continue;
         };
         if is_component_constant(file, member) {
             continue;
         }
-        diagnostics.push(Diagnostic::new(path, node.line, node.column, RULE, format!("`{page}.{PROPERTY}` is not a constant at the top of a component."),
-            format!("Declare `const pageAction = {page}.{PROPERTY};` as a statement of the component body, and use the constant."),));
+        diagnostics.push(Diagnostic::ian_lint(
+            path,
+            node.line,
+            node.column,
+            RULE,
+            format!("`{page}.{PROPERTY}` is not a constant at the top of a component."),
+            format!("Declare `const pageAction = {page}.{PROPERTY};` as a statement of the component body, and use the constant."),
+        ));
     }
     diagnostics
 }
@@ -48,11 +53,7 @@ pub fn diagnose(path: &Path, file: &TsFile, srcs: &[PathBuf]) -> Vec<Diagnostic>
 /// The node at `member` is the full value of a `const` that is a direct statement of the body of a top-level function declaration.
 fn is_component_constant(file: &TsFile, member: usize) -> bool {
     let mut ancestors = ancestors(file, member);
-    let mut next = || {
-        ancestors
-            .next()
-            .map(|ancestor| (ancestor, &file.nodes[ancestor].kind))
-    };
+    let mut next = || ancestors.next().map(|ancestor| (ancestor, file.kind(ancestor)));
     if !matches!(next(), Some((_, Kind::Declarator { init: Some(init), .. })) if *init == member) {
         return false;
     }
@@ -79,8 +80,8 @@ fn ancestors(file: &TsFile, index: NodeIndex) -> impl Iterator<Item = NodeIndex>
 }
 
 /// The name, when the expression at `index` is a name.
-fn identifier_name<'a>(file: &TsFile<'a>, index: NodeIndex) -> Option<&'a str> {
-    let Kind::Identifier { name, .. } = file.nodes[index].kind else {
+fn identifier_name(file: &TsFile, index: NodeIndex) -> Option<&str> {
+    let Kind::Identifier { name, .. } = file.kind(index) else {
         return None;
     };
     Some(name)

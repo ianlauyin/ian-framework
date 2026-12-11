@@ -1,3 +1,5 @@
+#![allow(clippy::tests_outside_test_module, reason = "An integration test file is a test module.")]
+
 mod cfg_on_mod;
 mod config_import;
 mod env_name;
@@ -14,8 +16,8 @@ mod no_self_import;
 mod ops_import;
 mod private_static;
 mod result_type;
-pub(crate) mod source;
 mod std_env;
 mod super_path;
+pub(crate) mod support;
 mod test_attr;
 mod test_crate_path;

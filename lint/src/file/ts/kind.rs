@@ -8,19 +8,19 @@ use crate::file::ts::name::Name;
 use crate::file::ts::node::NodeIndex;
 use crate::file::ts::source::Source;
 
-pub enum Kind<'a> {
+pub enum Kind {
     Import {
-        from: &'a str,
+        from: String,
         is_type: bool,
     },
     /// `X` in `import X from "./x";`.
     ImportDefault {
-        name: &'a str,
+        name: String,
     },
     /// `x as y` in `import {x as y} from "./x";`. Without `as`, `imported` and `local` are the same.
     ImportName {
-        imported: &'a str,
-        local: &'a str,
+        imported: String,
+        local: String,
         is_type: bool,
     },
     /// `* as x` in `import * as x from "./x";`.
@@ -37,25 +37,25 @@ pub enum Kind<'a> {
     ExportDefault,
     /// `x` in `export {x};` and in `export {x} from "./x";`. `name` is `x` in `export {x};`.
     ExportName {
-        name: Option<&'a str>,
+        name: Option<String>,
         is_type: bool,
     },
     /// `export {x};` and `export {x} from "./x";`. Its children are the names.
     ExportNames {
-        from: Option<&'a str>,
+        from: Option<String>,
         is_type: bool,
     },
     /// `export * from "./x";`.
     ExportAll {
-        from: &'a str,
+        from: String,
         is_type: bool,
     },
     /// `export = x;` and `export as namespace X;`.
     ExportAssignment,
     Class {
-        name: Option<&'a str>,
+        name: Option<String>,
         /// The base class, when it is a plain name.
-        extends: Option<&'a str>,
+        extends: Option<String>,
         has_extends: bool,
         /// `State` in `extends Base<State>`.
         extends_types: Vec<NodeIndex>,
@@ -63,26 +63,26 @@ pub enum Kind<'a> {
     ClassBody,
     ClassMethod {
         /// Empty for a computed name and for a `#` name.
-        name: &'a str,
+        name: String,
         /// `x` for the name `#x`.
-        hash_name: Option<&'a str>,
+        hash_name: Option<String>,
         is_static: bool,
         is_private: bool,
         is_constructor: bool,
         is_override: bool,
-        decorators: Vec<&'a str>,
+        decorators: Vec<String>,
     },
     ClassProperty {
-        name: &'a str,
+        name: String,
         is_static: bool,
         is_private: bool,
         value: Option<NodeIndex>,
     },
-    Function(Function<'a>),
+    Function(Function),
     Params,
     Param {
         /// Empty when it is not a plain name: `{ id, name }`, `[x, y]`.
-        name: &'a str,
+        name: String,
         type_annotation: Option<NodeIndex>,
     },
     FunctionBody,
@@ -93,7 +93,7 @@ pub enum Kind<'a> {
     },
     /// `a = 1` in `const a = 1;`.
     Declarator {
-        declared: Declared<'a>,
+        declared: Declared,
         /// The type in `const a: Type = 1;`.
         type_annotation: Option<NodeIndex>,
         init: Option<NodeIndex>,
@@ -105,14 +105,14 @@ pub enum Kind<'a> {
     Enum,
     /// A type alias or an interface.
     TypeDeclaration {
-        name: &'a str,
+        name: String,
         is_interface: bool,
         /// The line and the column of the first type after `extends` of an interface.
         extends: Option<(u32, u32)>,
     },
     /// `declare module "x" {}`. Its children are the name and the block.
     ModuleDeclaration {
-        name: &'a str,
+        name: String,
         is_declare: bool,
     },
     /// The block of a module declaration. Its children are the statements.
@@ -121,12 +121,12 @@ pub enum Kind<'a> {
     ObjectKeyword,
     /// `name: Type` in an interface or a type.
     PropertySignature {
-        name: Option<&'a str>,
+        name: Option<String>,
         type_annotation: Option<NodeIndex>,
     },
     /// `Type` or `JSX.Element`, without the type arguments.
     TypeReference {
-        name: &'a str,
+        name: String,
     },
     /// `A | B`. Its children are the types.
     TypeUnion,
@@ -135,14 +135,14 @@ pub enum Kind<'a> {
 
     /// A name that the code reads or writes.
     Identifier {
-        name: &'a str,
+        name: String,
         /// The node that declares the name, when the file declares it.
         declaration: Option<NodeIndex>,
     },
     /// `object.property`.
     Member {
         object: NodeIndex,
-        property: &'a str,
+        property: String,
     },
     /// `import.meta`.
     ImportMeta,
@@ -202,18 +202,18 @@ pub enum Kind<'a> {
     },
     Number(f64),
     String {
-        value: &'a str,
+        value: String,
     },
     /// A text part of a template literal.
     TemplateText {
-        raw: &'a str,
+        raw: String,
     },
     Null,
     Boolean,
 
     JsxElement {
         /// The name of a component tag: `Show` in `<Show>`. `None` for `<div>` and `<A.B>`.
-        tag: Option<&'a str>,
+        tag: Option<String>,
         opening: NodeIndex,
         children: Vec<NodeIndex>,
     },
@@ -222,7 +222,7 @@ pub enum Kind<'a> {
     JsxOpening,
     JsxAttribute {
         /// Empty for a name with a namespace.
-        name: &'a str,
+        name: String,
         value: Option<NodeIndex>,
     },
     /// `{expression}`.
@@ -234,12 +234,9 @@ pub enum Kind<'a> {
     Other,
 }
 
-impl<'s> Kind<'s> {
-    #[allow(
-        clippy::too_many_lines,
-        reason = "The function has one branch for each kind of parser node."
-    )]
-    pub(super) fn new(source: &Source<'s>, semantic: &Semantic, node: &AstNode) -> Self {
+impl Kind {
+    #[allow(clippy::too_many_lines, reason = "The function has one branch for each kind of parser node.")]
+    pub(super) fn new(source: &Source<'_>, semantic: &Semantic, node: &AstNode) -> Self {
         let ast_kind = node.kind();
 
         if let AstKind::ImportDeclaration(import) = ast_kind {
@@ -270,14 +267,12 @@ impl<'s> Kind<'s> {
             }
         } else if let AstKind::ExportFromDeclaration(export) = ast_kind {
             Self::ExportNames {
-                from: Some(export.source.span.shrink(1).source_text(source.text)),
+                from: Some(export.source.span.shrink(1).source_text(source.text).to_owned()),
                 is_type: export.export_kind == ast::ImportOrExportKind::Type,
             }
         } else if let AstKind::ExportAllDeclaration(export) = ast_kind {
             Self::export_all(source, export)
-        } else if let AstKind::TSExportAssignment(_) | AstKind::TSNamespaceExportDeclaration(_) =
-            ast_kind
-        {
+        } else if let AstKind::TSExportAssignment(_) | AstKind::TSNamespaceExportDeclaration(_) = ast_kind {
             Self::ExportAssignment
         } else if let AstKind::ExpressionStatement(statement) = ast_kind {
             Self::ExpressionStatement {
@@ -285,7 +280,7 @@ impl<'s> Kind<'s> {
             }
         } else if let AstKind::TSExternalModuleDeclaration(module) = ast_kind {
             Self::ModuleDeclaration {
-                name: module.id.span.shrink(1).source_text(source.text),
+                name: module.id.span.shrink(1).source_text(source.text).to_owned(),
                 is_declare: module.declare,
             }
         } else if let AstKind::TSModuleBlock(_) = ast_kind {
@@ -318,18 +313,15 @@ impl<'s> Kind<'s> {
             Self::Enum
         } else if let AstKind::TSTypeAliasDeclaration(alias) = ast_kind {
             Self::TypeDeclaration {
-                name: alias.id.span.source_text(source.text),
+                name: alias.id.span.source_text(source.text).to_owned(),
                 is_interface: false,
                 extends: None,
             }
         } else if let AstKind::TSInterfaceDeclaration(interface) = ast_kind {
             Self::TypeDeclaration {
-                name: interface.id.span.source_text(source.text),
+                name: interface.id.span.source_text(source.text).to_owned(),
                 is_interface: true,
-                extends: interface
-                    .extends
-                    .first()
-                    .map(|first| source.position(first.span.start)),
+                extends: interface.extends.first().map(|first| source.position(first.span.start)),
             }
         } else if let AstKind::TSPropertySignature(property) = ast_kind {
             Self::property_signature(source, property)
@@ -402,36 +394,36 @@ impl<'s> Kind<'s> {
         }
     }
 
-    fn import(source: &Source<'s>, import: &ast::ImportDeclaration) -> Self {
+    fn import(source: &Source<'_>, import: &ast::ImportDeclaration) -> Self {
         let path_without_quotes = import.source.span.shrink(1);
         Self::Import {
-            from: path_without_quotes.source_text(source.text),
+            from: path_without_quotes.source_text(source.text).to_owned(),
             is_type: import.import_kind == ast::ImportOrExportKind::Type,
         }
     }
 
-    fn import_name(source: &Source<'s>, specifier: &ast::ImportSpecifier) -> Self {
+    fn import_name(source: &Source<'_>, specifier: &ast::ImportSpecifier) -> Self {
         let imported = if let ast::ModuleExportName::StringLiteral(literal) = &specifier.imported {
             literal.span.shrink(1)
         } else {
             specifier.imported.span()
         };
         Self::ImportName {
-            imported: imported.source_text(source.text),
-            local: specifier.local.span.source_text(source.text),
+            imported: imported.source_text(source.text).to_owned(),
+            local: specifier.local.span.source_text(source.text).to_owned(),
             is_type: specifier.import_kind == ast::ImportOrExportKind::Type,
         }
     }
 
-    fn import_default(source: &Source<'s>, specifier: &ast::ImportDefaultSpecifier) -> Self {
+    fn import_default(source: &Source<'_>, specifier: &ast::ImportDefaultSpecifier) -> Self {
         Self::ImportDefault {
-            name: specifier.local.span.source_text(source.text),
+            name: specifier.local.span.source_text(source.text).to_owned(),
         }
     }
 
-    fn export_name(source: &Source<'s>, specifier: &ast::ExportSpecifier, parent: AstKind) -> Self {
+    fn export_name(source: &Source<'_>, specifier: &ast::ExportSpecifier, parent: AstKind) -> Self {
         let name = if let ast::ModuleExportName::IdentifierReference(local) = &specifier.local {
-            Some(local.span.source_text(source.text))
+            Some(local.span.source_text(source.text).to_owned())
         } else {
             None
         };
@@ -451,33 +443,26 @@ impl<'s> Kind<'s> {
         }
     }
 
-    fn export_all(source: &Source<'s>, export: &ast::ExportAllDeclaration) -> Self {
+    fn export_all(source: &Source<'_>, export: &ast::ExportAllDeclaration) -> Self {
         Self::ExportAll {
-            from: export.source.span.shrink(1).source_text(source.text),
+            from: export.source.span.shrink(1).source_text(source.text).to_owned(),
             is_type: export.export_kind == ast::ImportOrExportKind::Type,
         }
     }
 
-    fn class(source: &Source<'s>, class: &ast::Class) -> Self {
-        let name = class.id.as_ref().map(|id| id.span.source_text(source.text));
+    fn class(source: &Source<'_>, class: &ast::Class) -> Self {
+        let name = class.id.as_ref().map(|id| id.span.source_text(source.text).to_owned());
 
         let extends = if let Some(heritage) = &class.heritage
-            && let ast::Expression::Identifier(parent_class) =
-                heritage.expression.without_parentheses()
+            && let ast::Expression::Identifier(parent_class) = heritage.expression.without_parentheses()
         {
-            Some(parent_class.span.source_text(source.text))
+            Some(parent_class.span.source_text(source.text).to_owned())
         } else {
             None
         };
 
-        let type_arguments = class
-            .heritage
-            .as_ref()
-            .and_then(|heritage| heritage.type_arguments.as_ref());
-        let extends_types = type_arguments
-            .into_iter()
-            .flat_map(|arguments| &arguments.params)
-            .map(|argument| argument.node_id().index());
+        let type_arguments = class.heritage.as_ref().and_then(|heritage| heritage.type_arguments.as_ref());
+        let extends_types = type_arguments.into_iter().flat_map(|arguments| &arguments.params).map(|argument| argument.node_id().index());
 
         Self::Class {
             name,
@@ -487,23 +472,18 @@ impl<'s> Kind<'s> {
         }
     }
 
-    fn class_method(source: &Source<'s>, method: &ast::MethodDefinition) -> Self {
+    fn class_method(source: &Source<'_>, method: &ast::MethodDefinition) -> Self {
         let name = if let ast::PropertyKey::StaticIdentifier(identifier) = &method.key {
-            identifier.span.source_text(source.text)
+            identifier.span.source_text(source.text).to_owned()
         } else if let ast::PropertyKey::StringLiteral(literal) = &method.key {
-            literal.span.shrink(1).source_text(source.text)
+            literal.span.shrink(1).source_text(source.text).to_owned()
         } else {
-            ""
+            String::new()
         };
 
         let has_private_keyword = method.accessibility == Some(ast::TSAccessibility::Private);
         let hash_name = if let ast::PropertyKey::PrivateIdentifier(identifier) = &method.key {
-            Some(
-                identifier
-                    .span
-                    .source_text(source.text)
-                    .trim_start_matches('#'),
-            )
+            Some(identifier.span.source_text(source.text).trim_start_matches('#').to_owned())
         } else {
             None
         };
@@ -516,28 +496,28 @@ impl<'s> Kind<'s> {
                 &decorator.expression
             };
             if let ast::Expression::Identifier(identifier) = callee {
-                decorators.push(identifier.span.source_text(source.text));
+                decorators.push(identifier.span.source_text(source.text).to_owned());
             }
         }
 
         Self::ClassMethod {
             name,
             is_static: method.r#static,
-            hash_name,
             is_private: has_private_keyword || hash_name.is_some(),
+            hash_name,
             is_constructor: method.kind == ast::MethodDefinitionKind::Constructor,
             is_override: method.r#override,
             decorators,
         }
     }
 
-    fn class_property(source: &Source<'s>, property: &ast::PropertyDefinition) -> Self {
+    fn class_property(source: &Source<'_>, property: &ast::PropertyDefinition) -> Self {
         let name = if let ast::PropertyKey::StaticIdentifier(identifier) = &property.key {
-            identifier.span.source_text(source.text)
+            identifier.span.source_text(source.text).to_owned()
         } else if let ast::PropertyKey::StringLiteral(literal) = &property.key {
-            literal.span.shrink(1).source_text(source.text)
+            literal.span.shrink(1).source_text(source.text).to_owned()
         } else {
-            ""
+            String::new()
         };
 
         let has_private_keyword = property.accessibility == Some(ast::TSAccessibility::Private);
@@ -551,14 +531,11 @@ impl<'s> Kind<'s> {
         }
     }
 
-    fn param(source: &Source<'s>, param: &ast::FormalParameter) -> Self {
+    fn param(source: &Source<'_>, param: &ast::FormalParameter) -> Self {
         let plain_name = Name::from_pattern(source, &param.pattern);
         Self::Param {
             name: plain_name.map_or_default(|name| name.text),
-            type_annotation: param
-                .type_annotation
-                .as_ref()
-                .map(|annotation| annotation.type_annotation.node_id().index()),
+            type_annotation: param.type_annotation.as_ref().map(|annotation| annotation.type_annotation.node_id().index()),
         }
     }
 
@@ -569,11 +546,8 @@ impl<'s> Kind<'s> {
         }
     }
 
-    fn declarator(source: &Source<'s>, declarator: &ast::VariableDeclarator) -> Self {
-        let type_annotation = declarator
-            .type_annotation
-            .as_ref()
-            .map(|annotation| annotation.type_annotation.node_id().index());
+    fn declarator(source: &Source<'_>, declarator: &ast::VariableDeclarator) -> Self {
+        let type_annotation = declarator.type_annotation.as_ref().map(|annotation| annotation.type_annotation.node_id().index());
         let init = declarator.init.as_ref().map(|init| init.node_id().index());
 
         Self::Declarator {
@@ -583,60 +557,47 @@ impl<'s> Kind<'s> {
         }
     }
 
-    fn property_signature(source: &Source<'s>, property: &ast::TSPropertySignature) -> Self {
+    fn property_signature(source: &Source<'_>, property: &ast::TSPropertySignature) -> Self {
         let name = if let ast::PropertyKey::StaticIdentifier(identifier) = &property.key {
-            Some(identifier.span.source_text(source.text))
+            Some(identifier.span.source_text(source.text).to_owned())
         } else if let ast::PropertyKey::StringLiteral(literal) = &property.key {
-            Some(literal.span.shrink(1).source_text(source.text))
+            Some(literal.span.shrink(1).source_text(source.text).to_owned())
         } else {
             None
         };
 
-        let type_annotation = property
-            .type_annotation
-            .as_ref()
-            .map(|annotation| annotation.type_annotation.node_id().index());
+        let type_annotation = property.type_annotation.as_ref().map(|annotation| annotation.type_annotation.node_id().index());
 
-        Self::PropertySignature {
-            name,
-            type_annotation,
-        }
+        Self::PropertySignature { name, type_annotation }
     }
 
-    fn type_reference(source: &Source<'s>, reference: &ast::TSTypeReference) -> Self {
+    fn type_reference(source: &Source<'_>, reference: &ast::TSTypeReference) -> Self {
         Self::TypeReference {
-            name: reference.type_name.span().source_text(source.text),
+            name: reference.type_name.span().source_text(source.text).to_owned(),
         }
     }
 
-    fn identifier(
-        source: &Source<'s>,
-        semantic: &Semantic,
-        identifier: &ast::IdentifierReference,
-    ) -> Self {
+    fn identifier(source: &Source<'_>, semantic: &Semantic, identifier: &ast::IdentifierReference) -> Self {
         let scoping = semantic.scoping();
         let reference = identifier.reference_id.get();
         let symbol = reference.and_then(|reference| scoping.get_reference(reference).symbol_id());
         let declaration = symbol.map(|symbol| scoping.symbol_declaration(symbol).index());
 
         Self::Identifier {
-            name: identifier.span.source_text(source.text),
+            name: identifier.span.source_text(source.text).to_owned(),
             declaration,
         }
     }
 
-    fn member(source: &Source<'s>, member: &ast::StaticMemberExpression) -> Self {
+    fn member(source: &Source<'_>, member: &ast::StaticMemberExpression) -> Self {
         Self::Member {
             object: member.object.node_id().index(),
-            property: member.property.span.source_text(source.text),
+            property: member.property.span.source_text(source.text).to_owned(),
         }
     }
 
     fn call(call: &ast::CallExpression) -> Self {
-        let arguments = call
-            .arguments
-            .iter()
-            .map(|argument| argument.node_id().index());
+        let arguments = call.arguments.iter().map(|argument| argument.node_id().index());
         Self::Call {
             callee: call.callee.node_id().index(),
             arguments: arguments.collect(),
@@ -646,11 +607,7 @@ impl<'s> Kind<'s> {
     fn new_expression(new: &ast::NewExpression) -> Self {
         Self::New {
             callee: new.callee.node_id().index(),
-            arguments: new
-                .arguments
-                .iter()
-                .map(|argument| argument.node_id().index())
-                .collect(),
+            arguments: new.arguments.iter().map(|argument| argument.node_id().index()).collect(),
         }
     }
 
@@ -688,10 +645,7 @@ impl<'s> Kind<'s> {
     fn if_statement(statement: &ast::IfStatement) -> Self {
         Self::If {
             consequent: statement.consequent.node_id().index(),
-            alternate: statement
-                .alternate
-                .as_ref()
-                .map(|alternate| alternate.node_id().index()),
+            alternate: statement.alternate.as_ref().map(|alternate| alternate.node_id().index()),
         }
     }
 
@@ -702,9 +656,7 @@ impl<'s> Kind<'s> {
     }
 
     fn type_cast(inner: &ast::Expression) -> Self {
-        Self::TypeCast {
-            inner: inner.node_id().index(),
-        }
+        Self::TypeCast { inner: inner.node_id().index() }
     }
 
     fn type_assertion(assertion: &ast::TSTypeAssertion) -> Self {
@@ -731,24 +683,22 @@ impl<'s> Kind<'s> {
         Self::Number(literal.value)
     }
 
-    fn string(source: &Source<'s>, literal: &ast::StringLiteral) -> Self {
+    fn string(source: &Source<'_>, literal: &ast::StringLiteral) -> Self {
         let value_without_quotes = literal.span.shrink(1);
         Self::String {
-            value: value_without_quotes.source_text(source.text),
+            value: value_without_quotes.source_text(source.text).to_owned(),
         }
     }
 
-    fn template_text(source: &Source<'s>, element: &ast::TemplateElement) -> Self {
+    fn template_text(source: &Source<'_>, element: &ast::TemplateElement) -> Self {
         Self::TemplateText {
-            raw: element.span.source_text(source.text),
+            raw: element.span.source_text(source.text).to_owned(),
         }
     }
 
-    fn jsx_element(source: &Source<'s>, element: &ast::JSXElement) -> Self {
-        let tag = if let ast::JSXElementName::IdentifierReference(component) =
-            &element.opening_element.name
-        {
-            Some(component.span.source_text(source.text))
+    fn jsx_element(source: &Source<'_>, element: &ast::JSXElement) -> Self {
+        let tag = if let ast::JSXElementName::IdentifierReference(component) = &element.opening_element.name {
+            Some(component.span.source_text(source.text).to_owned())
         } else {
             None
         };
@@ -762,17 +712,14 @@ impl<'s> Kind<'s> {
         }
     }
 
-    fn jsx_attribute(source: &Source<'s>, attribute: &ast::JSXAttribute) -> Self {
+    fn jsx_attribute(source: &Source<'_>, attribute: &ast::JSXAttribute) -> Self {
         let name = if let ast::JSXAttributeName::Identifier(name) = &attribute.name {
-            name.span.source_text(source.text)
+            name.span.source_text(source.text).to_owned()
         } else {
-            ""
+            String::new()
         };
 
-        let value = attribute
-            .value
-            .as_ref()
-            .map(|value| value.node_id().index());
+        let value = attribute.value.as_ref().map(|value| value.node_id().index());
 
         Self::JsxAttribute { name, value }
     }

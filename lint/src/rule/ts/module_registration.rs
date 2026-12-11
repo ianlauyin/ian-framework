@@ -22,7 +22,7 @@ use crate::rule::Rule;
 
 pub const RULE: Rule = Rule {
     id: "module-registration",
-    reason: "Module registration has one shape, so each module is in `ModuleMap` and has one instance.",
+    reason: Some("Module registration has one shape, so each module is in `ModuleMap` and has one instance."),
 };
 
 const BASE: &str = "Module";
@@ -39,23 +39,31 @@ pub fn diagnose(path: &Path, file: &TsFile, srcs: &[PathBuf]) -> Vec<Diagnostic>
     let mut has_module_map = false;
     let mut modules = Vec::new();
     for (statement, node) in children(file, 0) {
-        match node.kind {
-            Kind::Import { from, is_type } => {
-                if let Some(module) = check_index_import(&mut diagnostics, path, file, statement, from, is_type) {
-                    modules.push(module);
-                }
+        if let Kind::Import { from, is_type } = &node.kind {
+            if let Some(module) = check_index_import(&mut diagnostics, path, file, statement, from, *is_type) {
+                modules.push(module);
             }
-            Kind::ExpressionStatement { expression } if is_register_call(file, expression) => {}
-            Kind::ModuleDeclaration { name: PACKAGE, is_declare: true } if is_module_map(file, statement) => has_module_map = true,
-            _ => diagnostics.push(Diagnostic::new(path, node.line, node.column, RULE, "`module/index.ts` has code outside the module registration shape.",
-                format!("Keep only module imports, the `{MODULE_MAP}` declaration, and the `{REGISTER}` calls."),)),
+        } else if let Kind::ExpressionStatement { expression } = &node.kind
+            && is_register_call(file, *expression)
+        {
+        } else if let Kind::ModuleDeclaration { name, is_declare: true } = &node.kind
+            && name == PACKAGE
+            && is_module_map(file, statement)
+        {
+            has_module_map = true;
+        } else {
+            diagnostics.push(Diagnostic::ian_lint(
+                path,
+                node.line,
+                node.column,
+                RULE,
+                "`module/index.ts` has code outside the module registration shape.",
+                format!("Keep only module imports, the `{MODULE_MAP}` declaration, and the `{REGISTER}` calls."),
+            ));
         }
     }
-    if !imports(file, PACKAGE)
-        .iter()
-        .any(|(imported, _)| *imported == REGISTER)
-    {
-        diagnostics.push(Diagnostic::new(
+    if !imports(file, PACKAGE).iter().any(|(imported, _)| *imported == REGISTER) {
+        diagnostics.push(Diagnostic::ian_lint(
             path,
             1,
             1,
@@ -65,7 +73,7 @@ pub fn diagnose(path: &Path, file: &TsFile, srcs: &[PathBuf]) -> Vec<Diagnostic>
         ));
     }
     if !has_module_map {
-        diagnostics.push(Diagnostic::new(
+        diagnostics.push(Diagnostic::ian_lint(
             path,
             1,
             1,
@@ -75,19 +83,14 @@ pub fn diagnose(path: &Path, file: &TsFile, srcs: &[PathBuf]) -> Vec<Diagnostic>
         ));
     }
     for module in modules {
-        if !children(file, 0).any(|(_, statement)| {
-            is_module_registration(file, &statement.kind, &module.class, &module.key)
-        }) {
-            diagnostics.push(Diagnostic::new(
+        if !children(file, 0).any(|(_, statement)| is_module_registration(file, &statement.kind, &module.class, &module.key)) {
+            diagnostics.push(Diagnostic::ian_lint(
                 path,
                 module.line,
                 module.column,
                 RULE,
                 format!("The module index does not register `{}`.", module.class),
-                format!(
-                    "Call `{REGISTER}(\"{}\", new {}());`.",
-                    module.key, module.class
-                ),
+                format!("Call `{REGISTER}(\"{}\", new {}());`.", module.key, module.class),
             ));
         }
     }
@@ -101,28 +104,13 @@ struct ModuleImport {
     column: u32,
 }
 
-fn check_index_import(
-    diagnostics: &mut Vec<Diagnostic>,
-    path: &Path,
-    file: &TsFile,
-    import: NodeIndex,
-    from: &str,
-    is_type: bool,
-) -> Option<ModuleImport> {
-    let single = if is_type {
-        None
-    } else {
-        single_import(file, import)
-    };
-    let is_single = |name: &str| {
-        single.is_some_and(|(imported, local, type_only)| {
-            imported == name && local == name && !type_only
-        })
-    };
+fn check_index_import(diagnostics: &mut Vec<Diagnostic>, path: &Path, file: &TsFile, import: NodeIndex, from: &str, is_type: bool) -> Option<ModuleImport> {
+    let single = if is_type { None } else { single_import(file, import) };
+    let is_single = |name: &str| single.is_some_and(|(imported, local, type_only)| imported == name && local == name && !type_only);
     if from == PACKAGE && is_single(REGISTER) {
         return None;
     }
-    let node = &file.nodes[import];
+    let node = file.nodes.get(import)?;
     if let Some(folder) = module_folder(from) {
         let class = format!("{}{BASE}", pascal_case(folder));
         if is_single(&class) {
@@ -134,37 +122,31 @@ fn check_index_import(
             });
         }
     }
-    diagnostics.push(Diagnostic::new(path, node.line, node.column, RULE, format!("The module index import `{from}` is not `{REGISTER}` or a module class."),
-        format!("Import only `{REGISTER}` from `{PACKAGE}` and one module class from each module folder."),));
+    diagnostics.push(Diagnostic::ian_lint(
+        path,
+        node.line,
+        node.column,
+        RULE,
+        format!("The module index import `{from}` is not `{REGISTER}` or a module class."),
+        format!("Import only `{REGISTER}` from `{PACKAGE}` and one module class from each module folder."),
+    ));
     None
 }
 
 /// The imported name, the local name, and if it has `type`, when the import is only one `{x}`.
-fn single_import<'a>(file: &TsFile<'a>, import: NodeIndex) -> Option<(&'a str, &'a str, bool)> {
-    let mut names = children(file, import).filter(|(_, child)| {
-        matches!(
-            child.kind,
-            Kind::ImportName { .. } | Kind::ImportDefault { .. } | Kind::ImportNamespace
-        )
-    });
+fn single_import(file: &TsFile, import: NodeIndex) -> Option<(&str, &str, bool)> {
+    let mut names = children(file, import).filter(|(_, child)| matches!(child.kind, Kind::ImportName { .. } | Kind::ImportDefault { .. } | Kind::ImportNamespace));
     let (Some((_, name)), None) = (names.next(), names.next()) else {
         return None;
     };
-    let Kind::ImportName {
-        imported,
-        local,
-        is_type,
-    } = name.kind
-    else {
+    let Kind::ImportName { imported, local, is_type } = &name.kind else {
         return None;
     };
-    Some((imported, local, is_type))
+    Some((imported, local, *is_type))
 }
 
 fn module_folder(source: &str) -> Option<&str> {
-    let name = source
-        .strip_prefix("./")
-        .or_else(|| source.strip_prefix("module/"))?;
+    let name = source.strip_prefix("./").or_else(|| source.strip_prefix("module/"))?;
     if name.is_empty() || name.contains('/') {
         return None;
     }
@@ -172,7 +154,7 @@ fn module_folder(source: &str) -> Option<&str> {
 }
 
 fn is_register_call(file: &TsFile, expression: NodeIndex) -> bool {
-    let Kind::Call { callee, .. } = &file.nodes[expression].kind else {
+    let Kind::Call { callee, .. } = file.kind(expression) else {
         return false;
     };
     identifier_name(file, *callee) == Some(REGISTER)
@@ -182,7 +164,7 @@ fn is_module_registration(file: &TsFile, statement: &Kind, class: &str, key: &st
     let Kind::ExpressionStatement { expression } = statement else {
         return false;
     };
-    let Kind::Call { callee, arguments } = &file.nodes[*expression].kind else {
+    let Kind::Call { callee, arguments } = file.kind(*expression) else {
         return false;
     };
     let [name, new] = arguments[..] else {
@@ -191,27 +173,22 @@ fn is_module_registration(file: &TsFile, statement: &Kind, class: &str, key: &st
     let Kind::New {
         callee: module,
         arguments: new_arguments,
-    } = &file.nodes[new].kind
+    } = file.kind(new)
     else {
         return false;
     };
-    identifier_name(file, *callee) == Some(REGISTER)
-        && matches!(&file.nodes[name].kind, Kind::String { value } if *value == key)
-        && identifier_name(file, *module) == Some(class)
-        && new_arguments.is_empty()
+    identifier_name(file, *callee) == Some(REGISTER) && matches!(file.kind(name), Kind::String { value } if *value == key) && identifier_name(file, *module) == Some(class) && new_arguments.is_empty()
 }
 
 /// The block of the module declaration at `module` has only the interface `ModuleMap`.
 fn is_module_map(file: &TsFile, module: NodeIndex) -> bool {
-    let Some((block, _)) =
-        children(file, module).find(|(_, child)| matches!(child.kind, Kind::ModuleBlock))
-    else {
+    let Some((block, _)) = children(file, module).find(|(_, child)| matches!(child.kind, Kind::ModuleBlock)) else {
         return false;
     };
     let mut statements = children(file, block);
     matches!(
         (statements.next(), statements.next()),
-        (Some((_, interface)), None) if matches!(interface.kind, Kind::TypeDeclaration { name: MODULE_MAP, is_interface: true, .. })
+        (Some((_, interface)), None) if matches!(&interface.kind, Kind::TypeDeclaration { name, is_interface: true, .. } if name == MODULE_MAP)
     )
 }
 
@@ -238,40 +215,29 @@ fn camel_case(name: &str) -> String {
 }
 
 /// The nodes directly in the node at `index`, in the order of the source.
-fn children<'f, 'a>(
-    file: &'f TsFile<'a>,
-    index: NodeIndex,
-) -> impl Iterator<Item = (NodeIndex, &'f Node<'a>)> {
-    let descendants = file
-        .nodes
-        .iter()
-        .enumerate()
-        .skip(index + 1)
-        .take_while(move |(_, node)| node.parent >= Some(index));
+fn children(file: &TsFile, index: NodeIndex) -> impl Iterator<Item = (NodeIndex, &Node)> {
+    let descendants = file.nodes.iter().enumerate().skip(index + 1).take_while(move |(_, node)| node.parent >= Some(index));
     descendants.filter(move |(_, node)| node.parent == Some(index))
 }
 
 /// The name, when the expression at `index` is a name.
-fn identifier_name<'a>(file: &TsFile<'a>, index: NodeIndex) -> Option<&'a str> {
-    let Kind::Identifier { name, .. } = file.nodes[index].kind else {
+fn identifier_name(file: &TsFile, index: NodeIndex) -> Option<&str> {
+    let Kind::Identifier { name, .. } = file.kind(index) else {
         return None;
     };
     Some(name)
 }
 
 /// The imported name and the local name of each `{x as y}` in the imports from `specifier`.
-fn imports<'a>(file: &TsFile<'a>, specifier: &str) -> Vec<(&'a str, &'a str)> {
+fn imports<'a>(file: &'a TsFile, specifier: &str) -> Vec<(&'a str, &'a str)> {
     let mut names = Vec::new();
     for (import, node) in children(file, 0) {
-        if !matches!(node.kind, Kind::Import { from, .. } if from == specifier) {
+        if !matches!(&node.kind, Kind::Import { from, .. } if from == specifier) {
             continue;
         }
         for (_, item) in children(file, import) {
-            if let Kind::ImportName {
-                imported, local, ..
-            } = item.kind
-            {
-                names.push((imported, local));
+            if let Kind::ImportName { imported, local, .. } = &item.kind {
+                names.push((imported.as_str(), local.as_str()));
             }
         }
     }

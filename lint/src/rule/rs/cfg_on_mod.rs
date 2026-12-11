@@ -18,7 +18,7 @@ use crate::rule::Rule;
 
 pub const RULE: Rule = Rule {
     id: "cfg-on-mod",
-    reason: "The code for one target stays in its module, and `main.rs` starts it in one place.",
+    reason: Some("The code for one target stays in its module, and `main.rs` starts it in one place."),
 };
 
 pub fn diagnose(path: &Path, file: &RsFile, srcs: &[PathBuf]) -> Vec<Diagnostic> {
@@ -43,7 +43,7 @@ impl Visit<'_> for Pass<'_> {
     fn visit_attribute(&mut self, attr: &Attribute) {
         if is_target_cfg(attr) {
             let (line, column) = position(attr.span());
-            self.diagnostics.push(Diagnostic::new(
+            self.diagnostics.push(Diagnostic::ian_lint(
                 self.path,
                 line,
                 column,
@@ -71,7 +71,7 @@ impl Visit<'_> for Pass<'_> {
             self.blocks += 1;
             if self.blocks > 1 {
                 let (line, column) = position(attr.span());
-                self.diagnostics.push(Diagnostic::new(
+                self.diagnostics.push(Diagnostic::ian_lint(
                     self.path,
                     line,
                     column,
@@ -89,16 +89,13 @@ fn is_target_cfg(attr: &Attribute) -> bool {
     if !attr.path().is_ident("cfg") {
         return false;
     }
-    match &attr.meta {
-        Meta::List(list) => names_target(list.tokens.clone()),
-        _ => false,
-    }
+    if let Meta::List(list) = &attr.meta { names_target(list.tokens.clone()) } else { false }
 }
 
 fn names_target(tokens: TokenStream) -> bool {
     tokens.into_iter().any(|tree| match tree {
         TokenTree::Ident(ident) => ident == "target_os",
         TokenTree::Group(group) => names_target(group.stream()),
-        _ => false,
+        TokenTree::Punct(_) | TokenTree::Literal(_) => false,
     })
 }

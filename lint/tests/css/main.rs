@@ -1,5 +1,6 @@
-mod class_prefix;
-mod empty_line_before;
-mod selector_nested_pattern;
-mod single_root;
-pub(crate) mod source;
+#![allow(clippy::tests_outside_test_module, reason = "An integration test file is a test module.")]
+
+mod global_prefix;
+mod nested_selector;
+mod single_root_selector;
+pub(crate) mod support;

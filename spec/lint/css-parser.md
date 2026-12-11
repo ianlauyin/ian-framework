@@ -1,11 +1,10 @@
 # CSS parser
 
-- lightningcss gives the start of each rule that it knows. The byte scanner gives each span, each declaration, and each comment, and it parses each rule that lightningcss drops.
-- A rule from lightningcss that is outside its block, or that overlaps the previous item, is not used. When lightningcss fails, the byte scanner parses the full file.
-- A statement that starts with `@` is an at-rule. A statement that starts with `--` and has a block is a declaration.
-- A statement ends after `;`, before `}`, or at the end of the file. An unclosed block ends at the end of the file.
-- A stray `}` is skipped. A `{` or a `}` in parentheses or brackets does not open or close a block. A stray `)` or `]` does not change the depth.
-- `/*` in a `url(...)` that has no quote does not start a comment.
-- In a lightningcss location, a line number starts at 0, and a column starts at 1 and counts UTF-16 units. `\r\n`, `\r`, `\n`, and a form feed each end a line.
-- A comma in parentheses, in brackets, in a string, or in a comment does not divide a selector list.
-- A `.` in brackets, in a string, or in a comment does not start a class name. A `.` before a digit does not start a class name.
+- The parser reads the CSS as text. It has no parser crate.
+- A CSS file gives a flat list of the selectors of all style rules at all nesting levels, in the order of the source. Each selector of a selector list is one item.
+- A selector has its line, its column, `nested`, `head` and `head_only`. `head` is the first simple selector: an id, a class, a combinator, `&`, a pseudo-class, or a tag. `head_only` tells that the selector is only its head.
+- A selector is nested when it is in a style rule. A selector in a top-level `@media`, `@supports`, `@container` or `@layer` block is not nested.
+- The style rules in each other at-rule, such as `@keyframes` or `@font-face`, are not read.
+- A comma in parentheses or in brackets does not divide a selector list.
+- A comment or a string that is not closed, a `}` with no `{`, and a `{` that is not closed are parse errors.
+- The file data does not have the comments, the declarations, or the empty lines. Stylelint checks these.

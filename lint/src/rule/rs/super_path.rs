@@ -15,14 +15,11 @@ use crate::rule::Rule;
 
 pub const RULE: Rule = Rule {
     id: "super-path",
-    reason: "A `super::super` path breaks when the module moves.",
+    reason: Some("A `super::super` path breaks when the module moves."),
 };
 
 pub fn diagnose(path: &Path, file: &RsFile, _srcs: &[PathBuf]) -> Vec<Diagnostic> {
-    let mut pass = Pass {
-        path,
-        diagnostics: Vec::new(),
-    };
+    let mut pass = Pass { path, diagnostics: Vec::new() };
     pass.visit_file(&file.ast);
     pass.diagnostics
 }
@@ -88,12 +85,5 @@ fn report_use(tree: &UseTree, previous: bool, path: &Path, diagnostics: &mut Vec
 
 fn report_super(path: &Path, diagnostics: &mut Vec<Diagnostic>, span: proc_macro2::Span) {
     let (line, column) = position(span);
-    diagnostics.push(Diagnostic::new(
-        path,
-        line,
-        column,
-        RULE,
-        "The path uses `super::super`.",
-        "Use a `crate::` path.",
-    ));
+    diagnostics.push(Diagnostic::ian_lint(path, line, column, RULE, "The path uses `super::super`.", "Use a `crate::` path."));
 }

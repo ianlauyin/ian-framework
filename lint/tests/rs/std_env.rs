@@ -1,6 +1,6 @@
 use std::path::{Path, PathBuf};
 
-use crate::source::with_source;
+use crate::support::with_source;
 use ian_lint::rule::rs::std_env::diagnose;
 
 fn srcs() -> Vec<PathBuf> {
@@ -25,23 +25,17 @@ fn load() {
 
 #[test]
 fn std_env_in_a_project_file_fails() {
-    for path in [
-        "api/src/app.rs",
-        "api/src/config.rs",
-        "api/src/env.rs",
-        "api/src/main.rs",
-    ] {
+    for path in ["api/src/app.rs", "api/src/config.rs", "api/src/env.rs", "api/src/main.rs"] {
         let found = with_source(Path::new(path), SOURCE, &srcs(), diagnose);
         let lines: Vec<_> = found.iter().map(|item| item.line).collect();
         assert_eq!(lines, [1, 2, 3, 4, 5, 6, 7, 10, 11, 12]);
         assert!(found.iter().all(|item| item.rule.id == "std-env"));
+        assert!(found.iter().all(|item| item.problem == "`std::env` is used."));
         assert!(
             found
                 .iter()
-                .all(|item| item.problem == "`std::env` is used.")
+                .all(|item| item.fix.as_deref().unwrap_or_default() == "Read the value in `config.rs` with `ian_framework_rs::env` and pass the value to the caller.")
         );
-        assert!(found.iter().all(|item| item.fix
-            == "Read the value in `config.rs` with `ian_framework_rs::env` and pass the value to the caller."));
     }
 }
 

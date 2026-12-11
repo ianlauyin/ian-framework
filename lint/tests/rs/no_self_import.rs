@@ -1,6 +1,6 @@
 use std::path::Path;
 
-use crate::source::with_source;
+use crate::support::with_source;
 use ian_lint::rule::rs::no_self_import::diagnose;
 
 #[test]
@@ -30,5 +30,5 @@ fn run() {
     assert_eq!(found[0].column, 16);
     assert_eq!(found[0].rule.id, "no-self-import");
     assert_eq!(found[0].problem, "The braces of this `use` contain `self`.");
-    assert_eq!(found[0].fix, "Import only the module.");
+    assert_eq!(found[0].fix.as_deref().unwrap_or_default(), "Import only the module.");
 }

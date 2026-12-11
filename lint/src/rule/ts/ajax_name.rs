@@ -15,7 +15,7 @@ use crate::rule::Rule;
 
 pub const RULE: Rule = Rule {
     id: "ajax-name",
-    reason: "The name of a call gives its handler file and its handler.",
+    reason: Some("The name of a call gives its handler file and its handler."),
 };
 
 const SUFFIX: &str = "Ajax";
@@ -34,24 +34,35 @@ pub fn diagnose(path: &Path, file: &TsFile, srcs: &[PathBuf]) -> Vec<Diagnostic>
     let mut diagnostics = Vec::new();
     let mut has_function = false;
     for (function, statement, exported) in declarations(file) {
-        let Kind::Function(function) = &&file.nodes[function].kind else {
+        let Kind::Function(function) = file.kind(function) else {
             continue;
         };
-        let Some(name) = function.name.filter(|_| exported && !function.is_arrow) else {
+        let Some(name) = function.name.as_ref().filter(|_| exported && !function.is_arrow) else {
             continue;
         };
         has_function = true;
-        let name = name.text;
-        let handler = name
-            .strip_prefix(prefix.as_str())
-            .and_then(|rest| rest.strip_suffix(SUFFIX));
+        let name = name.text.as_str();
+        let handler = name.strip_prefix(prefix.as_str()).and_then(|tail| tail.strip_suffix(SUFFIX));
         if !handler.is_some_and(|handler| !handler.starts_with(char::is_lowercase)) {
-            diagnostics.push(Diagnostic::new(path, statement.line, statement.column, RULE, format!("The function `{name}` does not have a name that starts with `{prefix}` and ends with `{SUFFIX}`."),
-                FIX,));
+            diagnostics.push(Diagnostic::ian_lint(
+                path,
+                statement.line,
+                statement.column,
+                RULE,
+                format!("The function `{name}` does not have a name that starts with `{prefix}` and ends with `{SUFFIX}`."),
+                FIX,
+            ));
         }
     }
     if !has_function {
-        diagnostics.push(Diagnostic::new(path, 1, 1, RULE, format!("The file has no exported function with a name that starts with `{prefix}` and ends with `{SUFFIX}`."), FIX));
+        diagnostics.push(Diagnostic::ian_lint(
+            path,
+            1,
+            1,
+            RULE,
+            format!("The file has no exported function with a name that starts with `{prefix}` and ends with `{SUFFIX}`."),
+            FIX,
+        ));
     }
     diagnostics
 }
@@ -81,28 +92,16 @@ fn lower_first(name: &str) -> String {
 }
 
 /// The nodes directly in the node at `index`, in the order of the source.
-fn children<'f, 'a>(
-    file: &'f TsFile<'a>,
-    index: NodeIndex,
-) -> impl Iterator<Item = (NodeIndex, &'f Node<'a>)> {
-    let descendants = file
-        .nodes
-        .iter()
-        .enumerate()
-        .skip(index + 1)
-        .take_while(move |(_, node)| node.parent >= Some(index));
+fn children(file: &TsFile, index: NodeIndex) -> impl Iterator<Item = (NodeIndex, &Node)> {
+    let descendants = file.nodes.iter().enumerate().skip(index + 1).take_while(move |(_, node)| node.parent >= Some(index));
     descendants.filter(move |(_, node)| node.parent == Some(index))
 }
 
 /// The top-level declarations, and if each is exported with `export`.
-fn declarations<'f, 'a>(
-    file: &'f TsFile<'a>,
-) -> impl Iterator<Item = (NodeIndex, &'f Node<'a>, bool)> {
+fn declarations(file: &TsFile) -> impl Iterator<Item = (NodeIndex, &Node, bool)> {
     children(file, 0).filter_map(move |(index, node)| {
         if matches!(node.kind, Kind::Export) {
-            children(file, index)
-                .next()
-                .map(|(declaration, exported)| (declaration, exported, true))
+            children(file, index).next().map(|(declaration, exported)| (declaration, exported, true))
         } else {
             Some((index, node, false))
         }

@@ -1,6 +1,6 @@
 use std::path::Path;
 
-use crate::source::with_source;
+use crate::support::with_source;
 use ian_lint::rule::ts::test_path::diagnose;
 
 #[test]
@@ -19,9 +19,6 @@ fn a_test_file_in_the_source_folder_fails() {
     assert_eq!(found[0].line, 1);
     assert_eq!(found[0].rule.id, "test-path");
     assert_eq!(found[0].problem, "A test file is in the source folder.");
-    assert_eq!(found[0].fix, "Move the test to the `tests` folder.");
-    assert_eq!(
-        with_source(Path::new("app/src/http/b.test.tsx"), source, diagnose).len(),
-        1
-    );
+    assert_eq!(found[0].fix.as_deref().unwrap_or_default(), "Move the test to the `tests` folder.");
+    assert_eq!(with_source(Path::new("app/src/http/b.test.tsx"), source, diagnose).len(), 1);
 }

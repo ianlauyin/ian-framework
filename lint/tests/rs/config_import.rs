@@ -1,6 +1,6 @@
 use std::path::{Path, PathBuf};
 
-use crate::source::with_source;
+use crate::support::with_source;
 use ian_lint::rule::rs::config_import::diagnose;
 
 fn srcs() -> Vec<PathBuf> {
@@ -56,35 +56,18 @@ fn sample(env: u8) -> u8 {
 
 #[test]
 fn env_and_secret_outside_config_rs_fail() {
-    for path in [
-        "api/src/app.rs",
-        "api/src/config/env.rs",
-        "api/src/db/config.rs",
-        "api/src/db/log_config.rs",
-    ] {
+    for path in ["api/src/app.rs", "api/src/config/env.rs", "api/src/db/config.rs", "api/src/db/log_config.rs"] {
         let found = with_source(Path::new(path), SOURCE, &srcs(), diagnose);
         let lines: Vec<_> = found.iter().map(|item| item.line).collect();
         assert_eq!(lines, [1, 2, 3, 4, 5, 6, 7, 10, 11]);
         assert!(found.iter().all(|item| item.rule.id == "config-import"));
-        assert_eq!(
-            found[0].problem,
-            "`ian_framework_rs::env` is used outside `config.rs`."
-        );
-        assert_eq!(
-            found[0].fix,
-            "Read the value in `config.rs` and pass the value to the caller."
-        );
-        assert_eq!(
-            found[3].problem,
-            "`SecretManager` is used outside `config.rs`."
-        );
-        assert_eq!(
-            found[4].problem,
-            "`secret_manager` is used outside `config.rs`."
-        );
+        assert_eq!(found[0].problem, "`ian_framework_rs::env` is used outside `config.rs`.");
+        assert_eq!(found[0].fix.as_deref().unwrap_or_default(), "Read the value in `config.rs` and pass the value to the caller.");
+        assert_eq!(found[3].problem, "`SecretManager` is used outside `config.rs`.");
+        assert_eq!(found[4].problem, "`secret_manager` is used outside `config.rs`.");
         assert_eq!(found[7].problem, found[0].problem);
         assert_eq!(found[8].problem, found[3].problem);
-        assert!(found.iter().all(|item| item.fix == found[0].fix));
+        assert!(found.iter().all(|item| item.fix.as_deref().unwrap_or_default() == found[0].fix.as_deref().unwrap_or_default()));
     }
 }
 

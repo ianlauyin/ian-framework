@@ -1,18 +1,13 @@
 use std::path::{Path, PathBuf};
 
-use crate::source::with_srcs;
+use crate::support::with_srcs;
 use ian_lint::diagnostic::Diagnostic;
 use ian_lint::rule::ts::ajax_name::diagnose;
 
 const PATH: &str = "web/src/util/ajax/api/account_setting.ts";
 
 fn diagnostics(path: &str, source: &str) -> Vec<Diagnostic> {
-    with_srcs(
-        Path::new(path),
-        source,
-        &[PathBuf::from("web/src")],
-        diagnose,
-    )
+    with_srcs(Path::new(path), source, &[PathBuf::from("web/src")], diagnose)
 }
 
 const SOURCE: &str = "\
@@ -40,21 +35,14 @@ fn a_service_file_with_the_names_of_its_path_passes() {
 
 #[test]
 fn a_file_with_one_function_that_has_the_name_of_its_path_passes() {
-    let found = diagnostics(
-        "web/src/util/ajax/api/account/logout.ts",
-        "export function accountLogoutAjax() {}\n",
-    );
+    let found = diagnostics("web/src/util/ajax/api/account/logout.ts", "export function accountLogoutAjax() {}\n");
     assert!(found.is_empty());
 }
 
 #[test]
 fn a_file_that_is_not_in_the_ajax_tree_passes() {
     let source = "export interface PageRequest {}\n";
-    for path in [
-        "web/src/util/ajax/shared-type.ts",
-        "web/src/util/ajax/view/account_view.ts",
-        "web/src/util/format.ts",
-    ] {
+    for path in ["web/src/util/ajax/shared-type.ts", "web/src/util/ajax/view/account_view.ts", "web/src/util/format.ts"] {
         assert!(diagnostics(path, source).is_empty());
     }
 }
@@ -68,40 +56,28 @@ export function accountSettingsUpdateAjax() {}
 export function accountSettingUpdate() {}
 ";
     let found = diagnostics(PATH, source);
-    let problems: Vec<_> = found
-        .iter()
-        .map(|item| (item.line, item.problem.as_str()))
-        .collect();
+    let problems: Vec<_> = found.iter().map(|item| (item.line, item.problem.as_str())).collect();
     assert_eq!(
         problems,
         [
-            (
-                2,
-                "The function `settingUpdateAjax` does not have a name that starts with `accountSetting` and ends with `Ajax`."
-            ),
+            (2, "The function `settingUpdateAjax` does not have a name that starts with `accountSetting` and ends with `Ajax`."),
             (
                 3,
                 "The function `accountSettingsUpdateAjax` does not have a name that starts with `accountSetting` and ends with `Ajax`."
             ),
-            (
-                4,
-                "The function `accountSettingUpdate` does not have a name that starts with `accountSetting` and ends with `Ajax`."
-            ),
+            (4, "The function `accountSettingUpdate` does not have a name that starts with `accountSetting` and ends with `Ajax`."),
         ]
     );
     assert_eq!(found[0].rule.id, "ajax-name");
     assert_eq!(
-        found[0].fix,
+        found[0].fix.as_deref().unwrap_or_default(),
         "Name the function from the path of the file and the name of the handler, and end the name with `Ajax`."
     );
 }
 
 #[test]
 fn an_access_tier_folder_is_a_part_of_the_name() {
-    let found = diagnostics(
-        "web/src/util/ajax/api/public/account.ts",
-        "export function accountLogoutAjax() {}\n",
-    );
+    let found = diagnostics("web/src/util/ajax/api/public/account.ts", "export function accountLogoutAjax() {}\n");
     assert_eq!(found.len(), 1);
     assert_eq!(
         found[0].problem,

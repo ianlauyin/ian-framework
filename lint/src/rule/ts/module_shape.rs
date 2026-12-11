@@ -25,7 +25,7 @@ use crate::rule::Rule;
 
 pub const RULE: Rule = Rule {
     id: "module-shape",
-    reason: "Each module has the same shape, and only a page or a module gets the module, through `this.modules`.",
+    reason: Some("Each module has the same shape, and only a page or a module gets the module, through `this.modules`."),
 };
 
 const BASE: &str = "Module";
@@ -40,11 +40,8 @@ pub fn diagnose(path: &Path, file: &TsFile, srcs: &[PathBuf]) -> Vec<Diagnostic>
     };
     let class = format!("{}{BASE}", pascal_case(folder));
     let mut diagnostics = Vec::new();
-    if !imports(file, PACKAGE)
-        .iter()
-        .any(|(imported, local)| *imported == BASE && *local == BASE)
-    {
-        diagnostics.push(Diagnostic::new(
+    if !imports(file, PACKAGE).iter().any(|(imported, local)| *imported == BASE && *local == BASE) {
+        diagnostics.push(Diagnostic::ian_lint(
             path,
             1,
             1,
@@ -54,7 +51,7 @@ pub fn diagnose(path: &Path, file: &TsFile, srcs: &[PathBuf]) -> Vec<Diagnostic>
         ));
     }
     match constant(file, INITIAL) {
-        Constant::Absent => diagnostics.push(Diagnostic::new(
+        Constant::Absent => diagnostics.push(Diagnostic::ian_lint(
             path,
             1,
             1,
@@ -63,23 +60,26 @@ pub fn diagnose(path: &Path, file: &TsFile, srcs: &[PathBuf]) -> Vec<Diagnostic>
             format!("Declare `const {INITIAL}` with the store type from `{TYPES}`."),
         )),
         Constant::Untyped(declarator) => {
-            report_type(&mut diagnostics, path, &file.nodes[declarator]);
+            if let Some(declarator) = file.nodes.get(declarator) {
+                report_type(&mut diagnostics, path, declarator);
+            }
         }
         Constant::Typed(declarator, name) => {
-            if !imports(file, TYPES).iter().any(|(_, local)| *local == name) {
-                report_type(&mut diagnostics, path, &file.nodes[declarator]);
+            if !imports(file, TYPES).iter().any(|(_, local)| *local == name)
+                && let Some(declarator) = file.nodes.get(declarator)
+            {
+                report_type(&mut diagnostics, path, declarator);
             }
         }
     }
-    let has_class =
-        children(file, 0).any(|(statement, _)| is_module_class(file, statement, &class));
+    let has_class = children(file, 0).any(|(statement, _)| is_module_class(file, statement, &class));
     for (statement, node) in children(file, 0) {
         if matches!(node.kind, Kind::Import { .. }) {
             continue;
         }
         let (declared, _) = declaration(file, statement);
-        if let Kind::TypeDeclaration { name, .. } = &file.nodes[declared].kind {
-            diagnostics.push(Diagnostic::new(
+        if let Kind::TypeDeclaration { name, .. } = file.kind(declared) {
+            diagnostics.push(Diagnostic::ian_lint(
                 path,
                 node.line,
                 node.column,
@@ -92,38 +92,33 @@ pub fn diagnose(path: &Path, file: &TsFile, srcs: &[PathBuf]) -> Vec<Diagnostic>
         if is_module_class(file, statement, &class) || is_initial_store(file, declared) {
             continue;
         }
-        if !has_class && matches!(&file.nodes[declared].kind, Kind::Class { .. }) {
+        if !has_class && matches!(file.kind(declared), Kind::Class { .. }) {
             continue;
         }
-        diagnostics.push(Diagnostic::new(
+        diagnostics.push(Diagnostic::ian_lint(
             path,
             node.line,
             node.column,
             RULE,
-            format!(
-                "The `index.ts` of a module has code that is not `{INITIAL}` or the module class."
-            ),
+            format!("The `index.ts` of a module has code that is not `{INITIAL}` or the module class."),
             format!("Keep only `{INITIAL}` and the module class in the file."),
         ));
     }
     if !has_class {
-        diagnostics.push(Diagnostic::new(
+        diagnostics.push(Diagnostic::ian_lint(
             path,
             1,
             1,
             RULE,
             format!("The module has no exported class `{class}` that extends `{BASE}`."),
-            format!(
-                "Write the module as `export class {class} extends {BASE}<{}Store>`.",
-                pascal_case(folder)
-            ),
+            format!("Write the module as `export class {class} extends {BASE}<{}Store>`.", pascal_case(folder)),
         ));
     }
     diagnostics
 }
 
 fn report_type(diagnostics: &mut Vec<Diagnostic>, path: &Path, declarator: &Node) {
-    diagnostics.push(Diagnostic::new(
+    diagnostics.push(Diagnostic::ian_lint(
         path,
         declarator.line,
         declarator.column,
@@ -135,19 +130,14 @@ fn report_type(diagnostics: &mut Vec<Diagnostic>, path: &Path, declarator: &Node
 
 fn is_module_class(file: &TsFile, statement: NodeIndex, name: &str) -> bool {
     let (class, exported) = declaration(file, statement);
-    exported
-        && matches!(&file.nodes[class].kind, Kind::Class { name: Some(found), extends: Some(BASE), .. } if *found == name)
+    exported && matches!(file.kind(class), Kind::Class { name: Some(found), extends: Some(extends), .. } if found == name && extends == BASE)
 }
 
 fn is_initial_store(file: &TsFile, variables: NodeIndex) -> bool {
-    if !matches!(
-        &file.nodes[variables].kind,
-        Kind::Variables { is_const: true, .. }
-    ) {
+    if !matches!(file.kind(variables), Kind::Variables { is_const: true, .. }) {
         return false;
     }
-    let mut declarators = children(file, variables)
-        .filter(|(_, child)| matches!(child.kind, Kind::Declarator { .. }));
+    let mut declarators = children(file, variables).filter(|(_, child)| matches!(child.kind, Kind::Declarator { .. }));
     matches!(
         (declarators.next(), declarators.next()),
         (Some((_, declarator)), None) if matches!(&declarator.kind, Kind::Declarator { declared: Declared::Name(name), .. } if name.text == INITIAL)
@@ -168,28 +158,16 @@ fn pascal_case(name: &str) -> String {
 }
 
 /// The nodes directly in the node at `index`, in the order of the source.
-fn children<'f, 'a>(
-    file: &'f TsFile<'a>,
-    index: NodeIndex,
-) -> impl Iterator<Item = (NodeIndex, &'f Node<'a>)> {
-    let descendants = file
-        .nodes
-        .iter()
-        .enumerate()
-        .skip(index + 1)
-        .take_while(move |(_, node)| node.parent >= Some(index));
+fn children(file: &TsFile, index: NodeIndex) -> impl Iterator<Item = (NodeIndex, &Node)> {
+    let descendants = file.nodes.iter().enumerate().skip(index + 1).take_while(move |(_, node)| node.parent >= Some(index));
     descendants.filter(move |(_, node)| node.parent == Some(index))
 }
 
 /// The top-level declarations, and if each is exported with `export`.
-fn declarations<'f, 'a>(
-    file: &'f TsFile<'a>,
-) -> impl Iterator<Item = (NodeIndex, &'f Node<'a>, bool)> {
+fn declarations(file: &TsFile) -> impl Iterator<Item = (NodeIndex, &Node, bool)> {
     children(file, 0).filter_map(move |(index, node)| {
         if matches!(node.kind, Kind::Export) {
-            children(file, index)
-                .next()
-                .map(|(declaration, exported)| (declaration, exported, true))
+            children(file, index).next().map(|(declaration, exported)| (declaration, exported, true))
         } else {
             Some((index, node, false))
         }
@@ -197,18 +175,15 @@ fn declarations<'f, 'a>(
 }
 
 /// The imported name and the local name of each `{x as y}` in the imports from `specifier`.
-fn imports<'a>(file: &TsFile<'a>, specifier: &str) -> Vec<(&'a str, &'a str)> {
+fn imports<'a>(file: &'a TsFile, specifier: &str) -> Vec<(&'a str, &'a str)> {
     let mut names = Vec::new();
     for (import, node) in children(file, 0) {
-        if !matches!(node.kind, Kind::Import { from, .. } if from == specifier) {
+        if !matches!(&node.kind, Kind::Import { from, .. } if from == specifier) {
             continue;
         }
         for (_, item) in children(file, import) {
-            if let Kind::ImportName {
-                imported, local, ..
-            } = item.kind
-            {
-                names.push((imported, local));
+            if let Kind::ImportName { imported, local, .. } = &item.kind {
+                names.push((imported.as_str(), local.as_str()));
             }
         }
     }
@@ -223,32 +198,30 @@ enum Constant<'a> {
 
 /// The declarator of the top-level constant `name`, with the name of its type. The type of an arrow function is its
 /// return type.
-fn constant<'a>(file: &TsFile<'a>, name: &str) -> Constant<'a> {
+fn constant<'a>(file: &'a TsFile, name: &str) -> Constant<'a> {
     for (variables, node, _) in declarations(file) {
         if !matches!(node.kind, Kind::Variables { is_const: true, .. }) {
             continue;
         }
-        for (declarator, node) in children(file, variables) {
+        for (declarator, child) in children(file, variables) {
             let Kind::Declarator {
                 declared: Declared::Name(declared),
                 type_annotation,
                 init,
-            } = &node.kind
+            } = &child.kind
             else {
                 continue;
             };
             if declared.text != name {
                 continue;
             }
-            let annotation = match init.map(|init| &file.nodes[init].kind) {
+            let annotation = match init.map(|init| file.kind(init)) {
                 Some(Kind::Function(function)) if function.is_arrow => function.return_type,
                 _ => *type_annotation,
             };
             // A type is a plain name: `Type` and `Type<T>`, and not `A.Type`.
-            return match annotation.map(|annotation| &file.nodes[annotation].kind) {
-                Some(Kind::TypeReference { name }) if !name.contains('.') => {
-                    Constant::Typed(declarator, name)
-                }
+            return match annotation.map(|annotation| file.kind(annotation)) {
+                Some(Kind::TypeReference { name: type_name }) if !type_name.contains('.') => Constant::Typed(declarator, type_name),
                 _ => Constant::Untyped(declarator),
             };
         }
@@ -258,7 +231,7 @@ fn constant<'a>(file: &TsFile<'a>, name: &str) -> Constant<'a> {
 
 /// The declaration of the top-level statement at `index`, and if it is exported with `export`.
 fn declaration(file: &TsFile, index: NodeIndex) -> (NodeIndex, bool) {
-    if matches!(file.nodes[index].kind, Kind::Export)
+    if matches!(file.kind(index), Kind::Export)
         && let Some((declaration, _)) = children(file, index).next()
     {
         (declaration, true)

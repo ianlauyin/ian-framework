@@ -1,16 +1,11 @@
 use std::path::{Path, PathBuf};
 
-use crate::source::with_source;
+use crate::support::with_source;
 use ian_lint::diagnostic::Diagnostic;
 use ian_lint::rule::rs::test_attr::diagnose;
 
 fn check_source(path: &str, source: &str) -> Vec<Diagnostic> {
-    with_source(
-        Path::new(path),
-        source,
-        &[PathBuf::from("api/src")],
-        diagnose,
-    )
+    with_source(Path::new(path), source, &[PathBuf::from("api/src")], diagnose)
 }
 
 #[test]
@@ -74,12 +69,12 @@ mod tests {}
     assert_eq!(found[0].line, 1);
     assert_eq!(found[0].rule.id, "test-attr");
     assert_eq!(found[0].problem, "A test is outside the `tests` folder.");
-    assert_eq!(found[0].fix, "Move the test under the `tests` folder.");
+    assert_eq!(found[0].fix.as_deref().unwrap_or_default(), "Move the test under the `tests` folder.");
     assert_eq!(found[1].line, 4);
     assert_eq!(found[2].line, 7);
     assert_eq!(found[3].line, 10);
     assert!(found.iter().all(|item| item.problem == found[0].problem));
-    assert!(found.iter().all(|item| item.fix == found[0].fix));
+    assert!(found.iter().all(|item| item.fix.as_deref().unwrap_or_default() == found[0].fix.as_deref().unwrap_or_default()));
 }
 
 #[test]
@@ -100,9 +95,6 @@ fn more_cases() {}
 #[test_case(1)]
 fn one_case(value: u32) {}
 ";
-    let lines: Vec<_> = check_source("api/src/read.rs", source)
-        .into_iter()
-        .map(|item| item.line)
-        .collect();
+    let lines: Vec<_> = check_source("api/src/read.rs", source).into_iter().map(|item| item.line).collect();
     assert_eq!(lines, vec![1, 4, 7, 10, 13]);
 }

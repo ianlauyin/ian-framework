@@ -9,10 +9,7 @@ fn run(args: &[&str]) -> Result<Command, String> {
 }
 
 fn check(root: &str, side: Side) -> Command {
-    Command::Check {
-        root: PathBuf::from(root),
-        side,
-    }
+    Command::Check { root: PathBuf::from(root), side }
 }
 
 #[test]
@@ -36,20 +33,11 @@ fn a_help_argument_gives_the_usage() {
 
 #[test]
 fn two_sides_or_two_roots_fail() {
-    assert_eq!(
-        run(&["fe", "be"]),
-        Err("The side is set two times.".to_owned())
-    );
-    assert_eq!(
-        run(&["app", "other"]),
-        Err("The root is set two times.".to_owned())
-    );
+    assert_eq!(run(&["fe", "be"]), Err("The side is set two times.".to_owned()));
+    assert_eq!(run(&["app", "other"]), Err("The root is set two times.".to_owned()));
 }
 
 #[test]
 fn an_argument_that_starts_with_a_dash_fails() {
-    assert_eq!(
-        run(&["--fix"]),
-        Err(format!("`--fix` is not an argument.\n{USAGE}"))
-    );
+    assert_eq!(run(&["--fix"]), Err(format!("`--fix` is not an argument.\n{USAGE}")));
 }

@@ -1,6 +1,6 @@
 use std::path::{Path, PathBuf};
 
-use crate::source::with_source;
+use crate::support::with_source;
 use ian_lint::rule::rs::json_camel_case::diagnose;
 
 fn srcs() -> Vec<PathBuf> {
@@ -49,19 +49,10 @@ async fn login(Json(request): Json<LoginRequest>) -> Result<Json<Vec<Item>>, Exc
     assert_eq!(found.len(), 2);
     assert_eq!(found[0].rule.id, "json-camel-case");
     assert_eq!(found[0].line, 2);
-    assert_eq!(
-        found[0].problem,
-        "The type `LoginRequest` in the `Json` request of the handler is not camelCase."
-    );
-    assert_eq!(
-        found[0].fix,
-        "Add `#[serde(rename_all = \"camelCase\")]` to the type."
-    );
+    assert_eq!(found[0].problem, "The type `LoginRequest` in the `Json` request of the handler is not camelCase.");
+    assert_eq!(found[0].fix.as_deref().unwrap_or_default(), "Add `#[serde(rename_all = \"camelCase\")]` to the type.");
     assert_eq!(found[1].line, 6);
-    assert_eq!(
-        found[1].problem,
-        "The type `Item` in the `Json` response of the handler is not camelCase."
-    );
+    assert_eq!(found[1].problem, "The type `Item` in the `Json` response of the handler is not camelCase.");
 }
 
 #[test]
@@ -72,10 +63,7 @@ struct Body {}
 
 async fn login(Json(request): Json<Body>) {}
 ";
-    assert_eq!(
-        with_source(Path::new(PATH), source, &srcs(), diagnose).len(),
-        1
-    );
+    assert_eq!(with_source(Path::new(PATH), source, &srcs(), diagnose).len(), 1);
 }
 
 #[test]

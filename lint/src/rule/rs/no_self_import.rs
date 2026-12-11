@@ -5,7 +5,7 @@
 use std::path::{Path, PathBuf};
 
 use syn::visit::Visit;
-use syn::{ItemUse, UseTree};
+use syn::{ItemUse, UseName, UseRename, UseTree};
 
 use crate::diagnostic::Diagnostic;
 use crate::file::rs::{RsFile, position};
@@ -13,14 +13,11 @@ use crate::rule::Rule;
 
 pub const RULE: Rule = Rule {
     id: "no-self-import",
-    reason: "One `use` imports one thing. The module path shows the source of each item.",
+    reason: Some("One `use` imports one thing. The module path shows the source of each item."),
 };
 
 pub fn diagnose(path: &Path, file: &RsFile, _srcs: &[PathBuf]) -> Vec<Diagnostic> {
-    let mut pass = Pass {
-        path,
-        diagnostics: Vec::new(),
-    };
+    let mut pass = Pass { path, diagnostics: Vec::new() };
     pass.visit_file(&file.ast);
     pass.diagnostics
 }
@@ -44,24 +41,16 @@ fn report_use(tree: &UseTree, in_braces: bool, path: &Path, diagnostics: &mut Ve
                 report_use(item, true, path, diagnostics);
             }
         }
-        UseTree::Name(name) if in_braces && name.ident == "self" => {
-            report_self(path, diagnostics, name.ident.span());
+        UseTree::Name(UseName { ident }) | UseTree::Rename(UseRename { ident, .. }) => {
+            if in_braces && ident == "self" {
+                report_self(path, diagnostics, ident.span());
+            }
         }
-        UseTree::Rename(name) if in_braces && name.ident == "self" => {
-            report_self(path, diagnostics, name.ident.span());
-        }
-        _ => {}
+        UseTree::Glob(_) => {}
     }
 }
 
 fn report_self(path: &Path, diagnostics: &mut Vec<Diagnostic>, span: proc_macro2::Span) {
     let (line, column) = position(span);
-    diagnostics.push(Diagnostic::new(
-        path,
-        line,
-        column,
-        RULE,
-        "The braces of this `use` contain `self`.",
-        "Import only the module.",
-    ));
+    diagnostics.push(Diagnostic::ian_lint(path, line, column, RULE, "The braces of this `use` contain `self`.", "Import only the module."));
 }

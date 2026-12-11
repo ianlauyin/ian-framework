@@ -3,12 +3,12 @@ use std::path::PathBuf;
 
 use ian_lint::config::{Config, Ruleset, load};
 
-use crate::project::{CONFIG, project};
+use crate::support::{CONFIG, project};
 
 fn load_text(name: &str, text: &str) -> Result<Config, String> {
     let root = project(name, &[("lint.config.json", text.as_bytes())]);
     let config = load(&root);
-    fs::remove_dir_all(root).expect("test folder is removed");
+    fs::remove_dir_all(root).map_err(|error| error.to_string())?;
     config
 }
 
@@ -25,11 +25,9 @@ fn a_config_with_two_package_folders_passes() {
             be: vec![PathBuf::from("api")],
         })
     );
-    let framework = CONFIG
-        .replace("project", "framework")
-        .replace("\"web\"", "\"./web\"");
-    let config = load_text("config-framework", &framework).expect("config is loaded");
-    assert_eq!(config.ruleset, Ruleset::Framework);
+    let framework = CONFIG.replace("project", "framework").replace("\"web\"", "\"./web\"");
+    let framework_config = load_text("config-framework", &framework).expect("config is loaded");
+    assert_eq!(framework_config.ruleset, Ruleset::Framework);
     let empty = "{\"ruleset\":\"project\",\"fe\":{\"paths\":[]},\"be\":{\"paths\":[]}}";
     load_text("config-empty", empty).unwrap();
 }
@@ -67,10 +65,7 @@ fn a_package_path_that_is_not_a_folder_fails() {
 fn a_package_path_outside_the_root_fails() {
     for path in ["../api", "/api", ""] {
         assert_eq!(
-            load_text(
-                "config-outside",
-                &CONFIG.replace("\"api\"", &format!("\"{path}\""))
-            ),
+            load_text("config-outside", &CONFIG.replace("\"api\"", &format!("\"{path}\""))),
             Err(format!("lint.config.json: `{path}` is not a package path"))
         );
     }

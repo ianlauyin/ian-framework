@@ -14,14 +14,11 @@ use crate::rule::Rule;
 
 pub const RULE: Rule = Rule {
     id: "no-nested-import",
-    reason: "A `use` with one path is easy to read, to sort, and to change.",
+    reason: Some("A `use` with one path is easy to read, to sort, and to change."),
 };
 
 pub fn diagnose(path: &Path, file: &RsFile, _srcs: &[PathBuf]) -> Vec<Diagnostic> {
-    let mut pass = Pass {
-        path,
-        diagnostics: Vec::new(),
-    };
+    let mut pass = Pass { path, diagnostics: Vec::new() };
     pass.visit_file(&file.ast);
     pass.diagnostics
 }
@@ -35,7 +32,7 @@ impl Visit<'_> for Pass<'_> {
     fn visit_item_use(&mut self, item: &ItemUse) {
         if is_nested(&item.tree) {
             let (line, column) = position(item.span());
-            self.diagnostics.push(Diagnostic::new(
+            self.diagnostics.push(Diagnostic::ian_lint(
                 self.path,
                 line,
                 column,
@@ -50,10 +47,7 @@ impl Visit<'_> for Pass<'_> {
 fn is_nested(tree: &UseTree) -> bool {
     match tree {
         UseTree::Path(use_path) => is_nested(&use_path.tree),
-        UseTree::Group(group) => group
-            .items
-            .iter()
-            .any(|item| matches!(item, UseTree::Path(_) | UseTree::Group(_))),
+        UseTree::Group(group) => group.items.iter().any(|item| matches!(item, UseTree::Path(_) | UseTree::Group(_))),
         UseTree::Name(_) | UseTree::Rename(_) | UseTree::Glob(_) => false,
     }
 }

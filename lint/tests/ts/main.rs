@@ -1,3 +1,5 @@
+#![allow(clippy::tests_outside_test_module, reason = "An integration test file is a test module.")]
+
 mod ajax_name;
 mod ajax_no_extends;
 mod capture_action_name;
@@ -12,5 +14,5 @@ mod override_method_order;
 mod page_action_first;
 mod page_context;
 mod private_method_order;
-pub(crate) mod source;
+pub(crate) mod support;
 mod test_path;

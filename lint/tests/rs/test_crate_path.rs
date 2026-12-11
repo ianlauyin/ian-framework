@@ -1,6 +1,6 @@
 use std::path::{Path, PathBuf};
 
-use crate::source::with_source;
+use crate::support::with_source;
 use ian_lint::rule::rs::test_crate_path::diagnose;
 
 fn srcs() -> Vec<PathBuf> {
@@ -25,7 +25,7 @@ fn a_super_path_in_a_test_file_fails() {
         assert_eq!(lines, [1, 2, 5, 6]);
         assert_eq!(found[0].rule.id, "test-crate-path");
         assert_eq!(found[0].problem, "A test file uses a `super` path.");
-        assert_eq!(found[0].fix, "Use a `crate::` path.");
+        assert_eq!(found[0].fix.as_deref().unwrap_or_default(), "Use a `crate::` path.");
     }
 }
 

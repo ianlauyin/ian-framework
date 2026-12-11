@@ -14,7 +14,7 @@ use crate::rule::Rule;
 
 pub const RULE: Rule = Rule {
     id: "declaration-order",
-    reason: "That order keeps the exported items in one place.",
+    reason: Some("That order keeps the exported items in one place."),
 };
 
 const IMPORT: u8 = 0;
@@ -34,8 +34,14 @@ pub fn diagnose(path: &Path, file: &TsFile, srcs: &[PathBuf]) -> Vec<Diagnostic>
             continue;
         };
         if last.is_some_and(|previous| group < previous) {
-            diagnostics.push(Diagnostic::new(path, statement.line, statement.column, RULE, "This item is out of declaration order.",
-                "Put imports first, then private types and constants, then exported items, then private interfaces, then private functions.",));
+            diagnostics.push(Diagnostic::ian_lint(
+                path,
+                statement.line,
+                statement.column,
+                RULE,
+                "This item is out of declaration order.",
+                "Put imports first, then private types and constants, then exported items, then private interfaces, then private functions.",
+            ));
         }
         last = Some(last.map_or(group, |previous| previous.max(group)));
     }
@@ -43,36 +49,25 @@ pub fn diagnose(path: &Path, file: &TsFile, srcs: &[PathBuf]) -> Vec<Diagnostic>
 }
 
 const fn group(statement: &Kind) -> Option<u8> {
-    match statement {
-        Kind::Import { .. } | Kind::ImportEquals => Some(IMPORT),
-        Kind::Variables { .. }
-        | Kind::TypeDeclaration {
-            is_interface: false,
-            ..
-        } => Some(PRIVATE_TYPE_OR_CONSTANT),
-        Kind::Export
-        | Kind::ExportDefault
-        | Kind::ExportNames { .. }
-        | Kind::ExportAll { .. }
-        | Kind::ExportAssignment => Some(EXPORT),
-        Kind::TypeDeclaration {
-            is_interface: true, ..
-        } => Some(PRIVATE_INTERFACE),
-        Kind::Function(function) if !function.is_arrow => Some(PRIVATE_FUNCTION),
-        _ => None,
+    if let Kind::Import { .. } | Kind::ImportEquals = statement {
+        Some(IMPORT)
+    } else if let Kind::Variables { .. } | Kind::TypeDeclaration { is_interface: false, .. } = statement {
+        Some(PRIVATE_TYPE_OR_CONSTANT)
+    } else if let Kind::Export | Kind::ExportDefault | Kind::ExportNames { .. } | Kind::ExportAll { .. } | Kind::ExportAssignment = statement {
+        Some(EXPORT)
+    } else if let Kind::TypeDeclaration { is_interface: true, .. } = statement {
+        Some(PRIVATE_INTERFACE)
+    } else if let Kind::Function(function) = statement
+        && !function.is_arrow
+    {
+        Some(PRIVATE_FUNCTION)
+    } else {
+        None
     }
 }
 
 /// The nodes directly in the node at `index`, in the order of the source.
-fn children<'f, 'a>(
-    file: &'f TsFile<'a>,
-    index: NodeIndex,
-) -> impl Iterator<Item = (NodeIndex, &'f Node<'a>)> {
-    let descendants = file
-        .nodes
-        .iter()
-        .enumerate()
-        .skip(index + 1)
-        .take_while(move |(_, node)| node.parent >= Some(index));
+fn children(file: &TsFile, index: NodeIndex) -> impl Iterator<Item = (NodeIndex, &Node)> {
+    let descendants = file.nodes.iter().enumerate().skip(index + 1).take_while(move |(_, node)| node.parent >= Some(index));
     descendants.filter(move |(_, node)| node.parent == Some(index))
 }

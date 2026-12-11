@@ -14,7 +14,7 @@ use crate::rule::Rule;
 
 pub const RULE: Rule = Rule {
     id: "module-import",
-    reason: "Only a page reaches a module, so a component cannot call a module directly.",
+    reason: Some("Only a page reaches a module, so a component cannot call a module directly."),
 };
 
 const FOLDER: &str = "module";
@@ -50,17 +50,22 @@ pub fn diagnose(path: &Path, file: &TsFile, srcs: &[PathBuf]) -> Vec<Diagnostic>
         if own.is_some() && rest.first().copied() == own {
             continue;
         }
-        diagnostics.push(Diagnostic::new(path, literal.line, literal.column, RULE, format!("`{text}` imports a module outside `{ENTRY}` and `{MODULE_ENTRY}`."),
-            format!("Use the module through `this.modules` in a page context or a module, or read its store with `moduleState`. Only `{ENTRY}` in the src folder and `{MODULE_ENTRY}` import a module."),));
+        diagnostics.push(Diagnostic::ian_lint(
+            path,
+            literal.line,
+            literal.column,
+            RULE,
+            format!("`{text}` imports a module outside `{ENTRY}` and `{MODULE_ENTRY}`."),
+            format!(
+                "Use the module through `this.modules` in a page context or a module, or read its store with `moduleState`. Only `{ENTRY}` in the src folder and `{MODULE_ENTRY}` import a module."
+            ),
+        ));
     }
     diagnostics
 }
 
 fn is_relative(specifier: &str) -> bool {
-    specifier == "."
-        || specifier == ".."
-        || specifier.starts_with("./")
-        || specifier.starts_with("../")
+    specifier == "." || specifier == ".." || specifier.starts_with("./") || specifier.starts_with("../")
 }
 
 fn resolve<'a>(folders: &[&'a str], specifier: &'a str) -> Option<Vec<&'a str>> {
@@ -78,44 +83,28 @@ fn resolve<'a>(folders: &[&'a str], specifier: &'a str) -> Option<Vec<&'a str>> 
 }
 
 /// The nodes directly in the node at `index`, in the order of the source.
-fn children<'f, 'a>(
-    file: &'f TsFile<'a>,
-    index: NodeIndex,
-) -> impl Iterator<Item = (NodeIndex, &'f Node<'a>)> {
-    let descendants = file
-        .nodes
-        .iter()
-        .enumerate()
-        .skip(index + 1)
-        .take_while(move |(_, node)| node.parent >= Some(index));
+fn children(file: &TsFile, index: NodeIndex) -> impl Iterator<Item = (NodeIndex, &Node)> {
+    let descendants = file.nodes.iter().enumerate().skip(index + 1).take_while(move |(_, node)| node.parent >= Some(index));
     descendants.filter(move |(_, node)| node.parent == Some(index))
 }
 
 /// The path and the node of each import, each export with `from`, and each `import("./x")`.
-fn module_paths<'f, 'a>(file: &'f TsFile<'a>, with_types: bool) -> Vec<(&'a str, &'f Node<'a>)> {
+fn module_paths(file: &TsFile, with_types: bool) -> Vec<(&str, &Node)> {
     let mut paths = Vec::new();
     for (index, node) in file.nodes.iter().enumerate() {
-        let literal = match node.kind {
-            Kind::Import { is_type, .. }
-            | Kind::ExportNames {
-                from: Some(_),
-                is_type,
-            }
-            | Kind::ExportAll { is_type, .. }
-                if with_types || !is_type =>
-            {
-                children(file, index)
-                    .filter(|(_, child)| matches!(child.kind, Kind::String { .. }))
-                    .last()
-                    .map(|(literal, _)| literal)
-            }
-            Kind::DynamicImport { source } => Some(source),
-            _ => None,
-        };
-        if let Some(literal) = literal
-            && let Kind::String { value } = file.nodes[literal].kind
+        let literal = if let Kind::Import { is_type, .. } | Kind::ExportNames { from: Some(_), is_type } | Kind::ExportAll { is_type, .. } = &node.kind
+            && (with_types || !*is_type)
         {
-            paths.push((value, &file.nodes[literal]));
+            children(file, index).filter(|(_, child)| matches!(child.kind, Kind::String { .. })).last().map(|(literal, _)| literal)
+        } else if let Kind::DynamicImport { source } = &node.kind {
+            Some(*source)
+        } else {
+            None
+        };
+        if let Some(literal) = literal.and_then(|literal| file.nodes.get(literal))
+            && let Kind::String { value } = &literal.kind
+        {
+            paths.push((value.as_str(), literal));
         }
     }
     paths

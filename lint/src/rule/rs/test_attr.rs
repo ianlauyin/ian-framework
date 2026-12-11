@@ -15,7 +15,7 @@ use crate::rule::Rule;
 
 pub const RULE: Rule = Rule {
     id: "test-attr",
-    reason: "Tests live in the `tests` folder. `mod tests` in `lib.rs` or `main.rs` stays.",
+    reason: Some("Tests live in the `tests` folder. `mod tests` in `lib.rs` or `main.rs` stays."),
 };
 
 const TEST_ATTRS: &[&str] = &["test", "rstest", "test_case"];
@@ -35,40 +35,30 @@ fn walk(items: &[Item], place: &Place, path: &Path, diagnostics: &mut Vec<Diagno
     for item in items {
         let keep_cfg_test = is_crate_root(place) && is_mod_test(item);
         report_attrs(item_attrs(item), keep_cfg_test, path, diagnostics);
-        match item {
-            Item::Mod(module) => {
-                if let Some((_, nested)) = &module.content {
-                    walk(nested, place, path, diagnostics);
-                }
+        if let Item::Mod(module) = item {
+            if let Some((_, nested)) = &module.content {
+                walk(nested, place, path, diagnostics);
             }
-            Item::Impl(item) => {
-                for impl_item in &item.items {
-                    report_attrs(impl_attrs(impl_item), false, path, diagnostics);
-                }
+        } else if let Item::Impl(block) = item {
+            for impl_item in &block.items {
+                report_attrs(impl_attrs(impl_item), false, path, diagnostics);
             }
-            Item::Trait(item) => {
-                for trait_item in &item.items {
-                    report_attrs(trait_attrs(trait_item), false, path, diagnostics);
-                }
+        } else if let Item::Trait(block) = item {
+            for trait_item in &block.items {
+                report_attrs(trait_attrs(trait_item), false, path, diagnostics);
             }
-            _ => {}
         }
     }
 }
 
-fn report_attrs(
-    attrs: &[Attribute],
-    keep_cfg_test: bool,
-    path: &Path,
-    diagnostics: &mut Vec<Diagnostic>,
-) {
+fn report_attrs(attrs: &[Attribute], keep_cfg_test: bool, path: &Path, diagnostics: &mut Vec<Diagnostic>) {
     for attr in attrs {
         if keep_cfg_test && is_cfg_test(attr) {
             continue;
         }
         if is_test_attr(attr) {
             let (line, column) = position(attr.span());
-            diagnostics.push(Diagnostic::new(
+            diagnostics.push(Diagnostic::ian_lint(
                 path,
                 line,
                 column,
@@ -89,22 +79,14 @@ fn is_mod_test(item: &Item) -> bool {
 }
 
 fn is_test_attr(attr: &Attribute) -> bool {
-    is_cfg_test(attr)
-        || attr
-            .path()
-            .segments
-            .last()
-            .is_some_and(|segment| TEST_ATTRS.iter().any(|name| segment.ident == name))
+    is_cfg_test(attr) || attr.path().segments.last().is_some_and(|segment| TEST_ATTRS.iter().any(|name| segment.ident == name))
 }
 
 fn is_cfg_test(attr: &Attribute) -> bool {
     if !attr.path().is_ident("cfg") {
         return false;
     }
-    match &attr.meta {
-        Meta::List(list) => names_test(list.tokens.clone()),
-        _ => false,
-    }
+    if let Meta::List(list) = &attr.meta { names_test(list.tokens.clone()) } else { false }
 }
 
 fn names_test(tokens: TokenStream) -> bool {
@@ -123,7 +105,7 @@ fn names_test(tokens: TokenStream) -> bool {
                 }
                 negated = false;
             }
-            _ => negated = false,
+            TokenTree::Punct(_) | TokenTree::Literal(_) => negated = false,
         }
     }
     false
@@ -146,7 +128,8 @@ fn item_attrs(item: &Item) -> &[Attribute] {
         Item::Type(item) => &item.attrs,
         Item::Union(item) => &item.attrs,
         Item::Use(item) => &item.attrs,
-        _ => &[],
+        // A new kind of item in a later version of `syn`.
+        Item::Verbatim(_) | _ => &[],
     }
 }
 
@@ -156,7 +139,7 @@ fn impl_attrs(item: &ImplItem) -> &[Attribute] {
         ImplItem::Fn(item) => &item.attrs,
         ImplItem::Type(item) => &item.attrs,
         ImplItem::Macro(item) => &item.attrs,
-        _ => &[],
+        ImplItem::Verbatim(_) | _ => &[],
     }
 }
 
@@ -166,6 +149,6 @@ fn trait_attrs(item: &TraitItem) -> &[Attribute] {
         TraitItem::Fn(item) => &item.attrs,
         TraitItem::Type(item) => &item.attrs,
         TraitItem::Macro(item) => &item.attrs,
-        _ => &[],
+        TraitItem::Verbatim(_) | _ => &[],
     }
 }

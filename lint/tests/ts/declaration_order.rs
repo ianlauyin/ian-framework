@@ -1,6 +1,6 @@
 use std::path::Path;
 
-use crate::source::with_source;
+use crate::support::with_source;
 use ian_lint::diagnostic::Diagnostic;
 use ian_lint::rule::ts::declaration_order::diagnose;
 
@@ -45,11 +45,11 @@ interface Hidden {
     assert_eq!(found[0].rule.id, "declaration-order");
     assert_eq!(found[0].problem, "This item is out of declaration order.");
     assert_eq!(
-        found[0].fix,
+        found[0].fix.as_deref().unwrap_or_default(),
         "Put imports first, then private types and constants, then exported items, then private interfaces, then private functions."
     );
     assert!(found.iter().all(|item| item.problem == found[0].problem));
-    assert!(found.iter().all(|item| item.fix == found[0].fix));
+    assert!(found.iter().all(|item| item.fix.as_deref().unwrap_or_default() == found[0].fix.as_deref().unwrap_or_default()));
 }
 
 #[test]

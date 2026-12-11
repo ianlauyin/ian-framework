@@ -1,6 +1,6 @@
 use std::path::Path;
 
-use crate::source::with_source;
+use crate::support::with_source;
 use ian_lint::diagnostic::Diagnostic;
 use ian_lint::rule::ts::page_action_first::diagnose;
 
@@ -43,12 +43,9 @@ export function Field(props) {
     assert_eq!(found[0].line, 2);
     assert_eq!(found[0].column, 31);
     assert_eq!(found[0].rule.id, "page-action-first");
+    assert_eq!(found[0].problem, "`loginPage.action` is not a constant at the top of a component.");
     assert_eq!(
-        found[0].problem,
-        "`loginPage.action` is not a constant at the top of a component."
-    );
-    assert_eq!(
-        found[0].fix,
+        found[0].fix.as_deref().unwrap_or_default(),
         "Declare `const pageAction = loginPage.action;` as a statement of the component body, and use the constant."
     );
     assert_eq!(found[1].line, 3);

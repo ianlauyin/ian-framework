@@ -16,7 +16,7 @@ use crate::rule::Rule;
 
 pub const RULE: Rule = Rule {
     id: "exception-new",
-    reason: "The `exception!` macro builds an `Exception`.",
+    reason: Some("The `exception!` macro builds an `Exception`."),
 };
 
 pub fn diagnose(path: &Path, file: &RsFile, srcs: &[PathBuf]) -> Vec<Diagnostic> {
@@ -27,19 +27,11 @@ pub fn diagnose_framework(path: &Path, file: &RsFile, srcs: &[PathBuf]) -> Vec<D
     diagnose_file(path, file, srcs, true)
 }
 
-fn diagnose_file(
-    path: &Path,
-    file: &RsFile,
-    srcs: &[PathBuf],
-    allow_exception_rs: bool,
-) -> Vec<Diagnostic> {
+fn diagnose_file(path: &Path, file: &RsFile, srcs: &[PathBuf], allow_exception_rs: bool) -> Vec<Diagnostic> {
     if allow_exception_rs && Place::new(path, srcs).is_file("exception.rs") {
         return Vec::new();
     }
-    let mut pass = Pass {
-        path,
-        diagnostics: Vec::new(),
-    };
+    let mut pass = Pass { path, diagnostics: Vec::new() };
     pass.visit_file(&file.ast);
     pass.diagnostics
 }
@@ -56,7 +48,7 @@ impl Visit<'_> for Pass<'_> {
             let name = segment.ident.to_string();
             if previous == "Exception" && name == "__new" {
                 let (line, column) = position(path.span());
-                self.diagnostics.push(Diagnostic::new(
+                self.diagnostics.push(Diagnostic::ian_lint(
                     self.path,
                     line,
                     column,

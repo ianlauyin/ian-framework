@@ -92,7 +92,7 @@ fn package_path(root: &Path, path: &str) -> Result<PathBuf, String> {
         match part {
             Component::Normal(name) => out.push(name),
             Component::CurDir => {}
-            _ => return Err(format!("{FILE_NAME}: `{path}` is not a package path")),
+            Component::Prefix(_) | Component::RootDir | Component::ParentDir => return Err(format!("{FILE_NAME}: `{path}` is not a package path")),
         }
     }
     if !root.join(&out).is_dir() {

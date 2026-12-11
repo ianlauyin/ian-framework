@@ -15,7 +15,7 @@ use crate::rule::Rule;
 
 pub const RULE: Rule = Rule {
     id: "import-order",
-    reason: "That order keeps the imports from each source in one place.",
+    reason: Some("That order keeps the imports from each source in one place."),
 };
 
 const OTHER: u8 = 0;
@@ -38,11 +38,7 @@ fn walk(items: &[Item], path: &Path, diagnostics: &mut Vec<Diagnostic>) {
         if let Item::Use(item) = item
             && let Some(group) = group(&item.tree, &modules)
         {
-            let last = if matches!(item.vis, Visibility::Inherited) {
-                &mut last_use
-            } else {
-                &mut last_reexport
-            };
+            let last = if matches!(item.vis, Visibility::Inherited) { &mut last_use } else { &mut last_reexport };
             check_use(item, group, last, path, diagnostics);
         }
         if let Item::Mod(module) = item
@@ -53,23 +49,10 @@ fn walk(items: &[Item], path: &Path, diagnostics: &mut Vec<Diagnostic>) {
     }
 }
 
-fn check_use(
-    item: &ItemUse,
-    group: u8,
-    last: &mut Option<u8>,
-    path: &Path,
-    diagnostics: &mut Vec<Diagnostic>,
-) {
+fn check_use(item: &ItemUse, group: u8, last: &mut Option<u8>, path: &Path, diagnostics: &mut Vec<Diagnostic>) {
     if last.is_some_and(|previous| group < previous) {
         let (line, column) = position(item.span());
-        diagnostics.push(Diagnostic::new(
-            path,
-            line,
-            column,
-            RULE,
-            "This `use` is out of import order.",
-            FIX,
-        ));
+        diagnostics.push(Diagnostic::ian_lint(path, line, column, RULE, "This `use` is out of import order.", FIX));
     }
     *last = Some(last.map_or(group, |previous| previous.max(group)));
 }
@@ -95,9 +78,6 @@ fn group(tree: &UseTree, modules: &BTreeSet<String>) -> Option<u8> {
 fn module_names(items: &[Item]) -> BTreeSet<String> {
     items
         .iter()
-        .filter_map(|item| match item {
-            Item::Mod(module) => Some(module.ident.to_string()),
-            _ => None,
-        })
+        .filter_map(|item| if let Item::Mod(module) = item { Some(module.ident.to_string()) } else { None })
         .collect()
 }

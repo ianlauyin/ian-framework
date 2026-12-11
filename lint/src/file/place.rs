@@ -12,11 +12,7 @@ impl Place {
             .iter()
             .filter_map(|src| {
                 let src = without_dot(src);
-                let rel = path.strip_prefix(&src).ok().or_else(|| {
-                    path.strip_prefix(src.parent()?)
-                        .ok()
-                        .filter(|rel| rel.starts_with("tests"))
-                })?;
+                let rel = path.strip_prefix(&src).ok().or_else(|| path.strip_prefix(src.parent()?).ok().filter(|rel| rel.starts_with("tests")))?;
                 Some((src.components().count(), rel.to_path_buf()))
             })
             .max_by_key(|(depth, _)| *depth)
@@ -42,17 +38,12 @@ impl Place {
     }
 
     pub(crate) fn parts(&self) -> Vec<&str> {
-        self.rel
-            .components()
-            .filter_map(|part| part.as_os_str().to_str())
-            .collect()
+        self.rel.components().filter_map(|part| part.as_os_str().to_str()).collect()
     }
 }
 
 pub(crate) fn file_name(path: &Path) -> &str {
-    path.file_name()
-        .and_then(|name| name.to_str())
-        .unwrap_or("")
+    path.file_name().and_then(|name| name.to_str()).unwrap_or("")
 }
 
 pub(crate) fn in_src(path: &Path, srcs: &[PathBuf]) -> bool {
@@ -63,11 +54,7 @@ pub(crate) fn in_src(path: &Path, srcs: &[PathBuf]) -> bool {
 pub(crate) fn in_tests(path: &Path, srcs: &[PathBuf]) -> bool {
     let path = without_dot(path);
     srcs.iter()
-        .filter_map(|src| {
-            without_dot(src)
-                .parent()
-                .map(|package| package.join("tests"))
-        })
+        .filter_map(|src| without_dot(src).parent().map(|package| package.join("tests")))
         .any(|tests| path.starts_with(tests))
 }
 

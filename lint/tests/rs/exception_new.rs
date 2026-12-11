@@ -1,6 +1,6 @@
 use std::path::{Path, PathBuf};
 
-use crate::source::with_source;
+use crate::support::with_source;
 use ian_lint::rule::rs::exception_new::{diagnose, diagnose_framework};
 
 fn srcs() -> Vec<PathBuf> {
@@ -14,15 +14,7 @@ fn build() {
     let _ = Exception::__new(1, 2, 3, 4, 5);
 }
 ";
-    assert!(
-        with_source(
-            Path::new("api/src/exception.rs"),
-            source,
-            &srcs(),
-            diagnose_framework,
-        )
-        .is_empty()
-    );
+    assert!(with_source(Path::new("api/src/exception.rs"), source, &srcs(), diagnose_framework,).is_empty());
     let other = "\
 fn build() {
     Exception::new();
@@ -30,15 +22,7 @@ fn build() {
 }
 ";
     assert!(with_source(Path::new("api/src/app.rs"), other, &srcs(), diagnose).is_empty());
-    assert!(
-        with_source(
-            Path::new("api/src/app.rs"),
-            other,
-            &srcs(),
-            diagnose_framework
-        )
-        .is_empty()
-    );
+    assert!(with_source(Path::new("api/src/app.rs"), other, &srcs(), diagnose_framework).is_empty());
 }
 
 #[test]
@@ -52,11 +36,8 @@ fn build() {
     assert_eq!(found.len(), 1);
     assert_eq!(found[0].line, 2);
     assert_eq!(found[0].rule.id, "exception-new");
-    assert_eq!(
-        found[0].problem,
-        "`Exception::__new` builds an `Exception` outside `exception.rs`."
-    );
-    assert_eq!(found[0].fix, "Build the `Exception` with `exception!`.");
+    assert_eq!(found[0].problem, "`Exception::__new` builds an `Exception` outside `exception.rs`.");
+    assert_eq!(found[0].fix.as_deref().unwrap_or_default(), "Build the `Exception` with `exception!`.");
 }
 
 #[test]
@@ -72,14 +53,11 @@ fn build() {
         assert_eq!(found.len(), 2);
         assert_eq!(found[0].line, 2);
         assert_eq!(found[0].rule.id, "exception-new");
-        assert_eq!(
-            found[0].problem,
-            "`Exception::__new` builds an `Exception` outside `exception.rs`."
-        );
-        assert_eq!(found[0].fix, "Build the `Exception` with `exception!`.");
+        assert_eq!(found[0].problem, "`Exception::__new` builds an `Exception` outside `exception.rs`.");
+        assert_eq!(found[0].fix.as_deref().unwrap_or_default(), "Build the `Exception` with `exception!`.");
         assert_eq!(found[1].line, 3);
         assert!(found.iter().all(|item| item.problem == found[0].problem));
-        assert!(found.iter().all(|item| item.fix == found[0].fix));
+        assert!(found.iter().all(|item| item.fix.as_deref().unwrap_or_default() == found[0].fix.as_deref().unwrap_or_default()));
     }
 }
 

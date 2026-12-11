@@ -1,6 +1,6 @@
 use std::path::{Path, PathBuf};
 
-use crate::source::with_source;
+use crate::support::with_source;
 use ian_lint::rule::rs::no_panic::{diagnose, diagnose_framework};
 
 fn srcs() -> Vec<PathBuf> {
@@ -29,17 +29,13 @@ fn a_panic_in_a_source_file_fails() {
     assert_eq!(lines, [2, 3, 5, 8, 9, 10]);
     assert_eq!(found[0].rule.id, "no-panic");
     assert_eq!(found[0].problem, "`unwrap` can stop the process.");
-    assert_eq!(found[0].fix, "Return an error.");
+    assert_eq!(found[0].fix.as_deref().unwrap_or_default(), "Return an error.");
     assert_eq!(found[2].problem, "`panic!` can stop the process.");
 }
 
 #[test]
 fn a_panic_in_a_test_file_passes() {
-    for path in [
-        "api/src/tests.rs",
-        "api/src/tests/app.rs",
-        "api/tests/app.rs",
-    ] {
+    for path in ["api/src/tests.rs", "api/src/tests/app.rs", "api/tests/app.rs"] {
         assert!(with_source(Path::new(path), SOURCE, &srcs(), diagnose).is_empty());
         assert!(with_source(Path::new(path), SOURCE, &srcs(), diagnose_framework).is_empty());
     }
@@ -49,10 +45,7 @@ fn a_panic_in_a_test_file_passes() {
 fn only_the_project_ruleset_allows_main() {
     let path = Path::new("api/src/main.rs");
     assert!(with_source(path, SOURCE, &srcs(), diagnose).is_empty());
-    assert_eq!(
-        with_source(path, SOURCE, &srcs(), diagnose_framework).len(),
-        6
-    );
+    assert_eq!(with_source(path, SOURCE, &srcs(), diagnose_framework).len(), 6);
 }
 
 #[test]

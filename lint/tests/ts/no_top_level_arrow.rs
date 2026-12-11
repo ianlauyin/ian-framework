@@ -1,6 +1,6 @@
 use std::path::Path;
 
-use crate::source::with_source;
+use crate::support::with_source;
 use ian_lint::diagnostic::Diagnostic;
 use ian_lint::rule::ts::no_top_level_arrow::diagnose;
 
@@ -51,5 +51,5 @@ export default () => 1;
     let lines: Vec<_> = found.iter().map(|item| item.line).collect();
     assert_eq!(lines, [1, 2, 3, 4]);
     assert_eq!(found[0].rule.id, "no-top-level-arrow");
-    assert_eq!(found[0].fix, "Write a `function` declaration.");
+    assert_eq!(found[0].fix.as_deref().unwrap_or_default(), "Write a `function` declaration.");
 }

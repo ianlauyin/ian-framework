@@ -14,7 +14,7 @@ use std::iter;
 
 pub const RULE: Rule = Rule {
     id: "capture-action-name",
-    reason: "The action name in a log event gives the page and the method that made the event.",
+    reason: Some("The action name in a log event gives the page and the method that made the event."),
 };
 
 const BASE: &str = "PageContext";
@@ -36,16 +36,10 @@ pub fn diagnose(path: &Path, file: &TsFile, srcs: &[PathBuf]) -> Vec<Diagnostic>
             continue;
         };
         let first = arguments.first();
-        let found = first.and_then(|first| {
-            if let Kind::String { value } = &file.nodes[*first].kind {
-                Some(*value)
-            } else {
-                None
-            }
-        });
+        let found = first.and_then(|first| if let Kind::String { value } = file.kind(*first) { Some(value.as_str()) } else { None });
         if found != Some(expected.as_str()) {
-            let at = first.map_or(node, |first| &file.nodes[*first]);
-            diagnostics.push(Diagnostic::new(
+            let at = first.and_then(|first| file.nodes.get(*first)).unwrap_or(node);
+            diagnostics.push(Diagnostic::ian_lint(
                 path,
                 at.line,
                 at.column,
@@ -62,36 +56,31 @@ pub fn diagnose(path: &Path, file: &TsFile, srcs: &[PathBuf]) -> Vec<Diagnostic>
 fn action_name(file: &TsFile, call: usize) -> Option<String> {
     let mut method = None;
     for ancestor in ancestors(file, call) {
-        match &file.nodes[ancestor].kind {
-            Kind::ClassMethod { name, .. } if method.is_none() => method = Some(*name),
-            Kind::Class {
-                name,
-                extends: Some(BASE),
-                ..
-            } => {
-                let method = method.filter(|method| !method.is_empty())?;
-                let name = (*name)?;
-                let name = name.strip_suffix(SUFFIX).unwrap_or(name);
-                let mut chars = name.chars();
-                let first = chars.next()?;
-                let page: String = first.to_lowercase().chain(chars).collect();
-                return Some(format!("{page}/{method}"));
+        if let Kind::ClassMethod { name, .. } = file.kind(ancestor) {
+            method = method.or(Some(name.as_str()));
+        } else if let Kind::Class { name, extends, .. } = file.kind(ancestor) {
+            if extends.as_deref() != Some(BASE) {
+                return None;
             }
-            Kind::Class { .. } => return None,
-            _ => {}
+            let method = method.filter(|method| !method.is_empty())?;
+            let name = name.as_deref()?;
+            let name = name.strip_suffix(SUFFIX).unwrap_or(name);
+            let mut chars = name.chars();
+            let first = chars.next()?;
+            let page: String = first.to_lowercase().chain(chars).collect();
+            return Some(format!("{page}/{method}"));
         }
     }
     None
 }
 
 fn is_capture(file: &TsFile, callee: usize) -> bool {
-    let Kind::Member {
-        object,
-        property: "capture",
-    } = &file.nodes[without_parentheses(file, callee)].kind
-    else {
+    let Kind::Member { object, property } = file.kind(without_parentheses(file, callee)) else {
         return false;
     };
+    if property != "capture" {
+        return false;
+    }
     identifier_name(file, *object) == Some("Logger")
 }
 
@@ -103,15 +92,15 @@ fn ancestors(file: &TsFile, index: NodeIndex) -> impl Iterator<Item = NodeIndex>
 
 /// The expression at `index`, without the parentheses around it.
 fn without_parentheses(file: &TsFile, mut index: NodeIndex) -> NodeIndex {
-    while let Kind::Parenthesized { inner } = file.nodes[index].kind {
+    while let Kind::Parenthesized { inner } = *file.kind(index) {
         index = inner;
     }
     index
 }
 
 /// The name, when the expression at `index` is a name.
-fn identifier_name<'a>(file: &TsFile<'a>, index: NodeIndex) -> Option<&'a str> {
-    let Kind::Identifier { name, .. } = file.nodes[index].kind else {
+fn identifier_name(file: &TsFile, index: NodeIndex) -> Option<&str> {
+    let Kind::Identifier { name, .. } = file.kind(index) else {
         return None;
     };
     Some(name)

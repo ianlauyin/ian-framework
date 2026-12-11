@@ -1,12 +1,8 @@
-use std::fs;
 use std::path::{Path, PathBuf};
 
 use crate::config::Ruleset;
 use crate::diagnostic::Diagnostic;
-use crate::file::css::CssFile;
-use crate::file::place::file_name;
-use crate::file::rs::RsFile;
-use crate::file::ts::TsFile;
+use crate::file::File;
 use crate::rule::{css, rs, ts};
 
 /// A comment with this text and a rule id stops that rule on one line.
@@ -15,52 +11,33 @@ use crate::rule::{css, rs, ts};
 /// Example: `// ian-lint-ignore no-panic: the reason`.
 pub const IGNORE_MARKER: &str = "ian-lint-ignore";
 
-/// `path` is relative to `root`, and `srcs` has the src folders of the side of the file. The error is for a file that
-/// this program cannot read or parse.
-pub fn check_file(
-    root: &Path,
-    path: &Path,
-    srcs: &[PathBuf],
-    ruleset: Ruleset,
-) -> Result<Vec<Diagnostic>, String> {
-    let full = root.join(path);
-    let source =
-        fs::read_to_string(&full).map_err(|error| format!("{}: {error}", full.display()))?;
-    let name = file_name(path);
-    let mut diagnostics: Vec<Diagnostic> = if name.ends_with(".css") {
-        let file = CssFile::parse(&source);
-        let rules = match ruleset {
-            Ruleset::Framework => &css::FRAMEWORK_RULES[..],
-            Ruleset::Project => &css::PROJECT_RULES[..],
-        };
-        let found = rules
-            .iter()
-            .flat_map(|diagnose| diagnose(path, &file, srcs));
-        found.collect()
-    } else if name.ends_with(".rs") {
-        let file = RsFile::parse(&source).map_err(|error| format!("{}:{error}", full.display()))?;
-        let rules = match ruleset {
-            Ruleset::Framework => &rs::FRAMEWORK_RULES[..],
-            Ruleset::Project => &rs::PROJECT_RULES[..],
-        };
-        let found = rules
-            .iter()
-            .flat_map(|diagnose| diagnose(path, &file, srcs));
-        found.collect()
-    } else {
-        let file =
-            TsFile::parse(path, &source).map_err(|error| format!("{}:{error}", full.display()))?;
-        let rules = match ruleset {
-            Ruleset::Framework => &ts::FRAMEWORK_RULES[..],
-            Ruleset::Project => &ts::PROJECT_RULES[..],
-        };
-        let found = rules
-            .iter()
-            .flat_map(|diagnose| diagnose(path, &file, srcs));
-        found.collect()
+/// `srcs` has the src folders of the side of the file.
+pub fn check_file(path: &Path, file: &File, srcs: &[PathBuf], ruleset: Ruleset) -> Vec<Diagnostic> {
+    let (mut diagnostics, source): (Vec<Diagnostic>, &str) = match file {
+        File::Css { source, css } => {
+            let rules = match ruleset {
+                Ruleset::Framework => &css::FRAMEWORK_RULES[..],
+                Ruleset::Project => &css::PROJECT_RULES[..],
+            };
+            (rules.iter().flat_map(|diagnose| diagnose(path, css, srcs)).collect(), source)
+        }
+        File::Rs { source, rs } => {
+            let rules = match ruleset {
+                Ruleset::Framework => &rs::FRAMEWORK_RULES[..],
+                Ruleset::Project => &rs::PROJECT_RULES[..],
+            };
+            (rules.iter().flat_map(|diagnose| diagnose(path, rs, srcs)).collect(), source)
+        }
+        File::Ts { source, ts } => {
+            let rules = match ruleset {
+                Ruleset::Framework => &ts::FRAMEWORK_RULES[..],
+                Ruleset::Project => &ts::PROJECT_RULES[..],
+            };
+            (rules.iter().flat_map(|diagnose| diagnose(path, ts, srcs)).collect(), source)
+        }
     };
-    suppress(&mut diagnostics, &source);
-    Ok(diagnostics)
+    suppress(&mut diagnostics, source);
+    diagnostics
 }
 
 /// Removes the diagnostics that an ignore comment in `source` stops.
@@ -81,9 +58,5 @@ pub fn suppress(diagnostics: &mut Vec<Diagnostic>, source: &str) {
             }
         }
     }
-    diagnostics.retain(|diagnostic| {
-        !ignores
-            .iter()
-            .any(|&(line, rule_id)| line == diagnostic.line && rule_id == diagnostic.rule.id)
-    });
+    diagnostics.retain(|diagnostic| !ignores.iter().any(|&(line, rule_id)| line == diagnostic.line && rule_id == diagnostic.rule.id));
 }

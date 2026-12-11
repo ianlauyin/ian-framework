@@ -15,7 +15,7 @@ use crate::rule::Rule;
 
 pub const RULE: Rule = Rule {
     id: "no-panic",
-    reason: "A panic in request-time code stops the server.",
+    reason: Some("A panic in request-time code stops the server."),
 };
 
 const METHODS: &[&str] = &["unwrap", "expect"];
@@ -29,20 +29,12 @@ pub fn diagnose_framework(path: &Path, file: &RsFile, srcs: &[PathBuf]) -> Vec<D
     diagnose_file(path, file, srcs, false)
 }
 
-fn diagnose_file(
-    path: &Path,
-    file: &RsFile,
-    srcs: &[PathBuf],
-    allow_main: bool,
-) -> Vec<Diagnostic> {
+fn diagnose_file(path: &Path, file: &RsFile, srcs: &[PathBuf], allow_main: bool) -> Vec<Diagnostic> {
     let place = Place::new(path, srcs);
     if place.in_folder("tests") || (allow_main && place.is_file("main.rs")) {
         return Vec::new();
     }
-    let mut pass = Pass {
-        path,
-        diagnostics: Vec::new(),
-    };
+    let mut pass = Pass { path, diagnostics: Vec::new() };
     pass.visit_file(&file.ast);
     pass.diagnostics
 }
@@ -60,7 +52,7 @@ impl Visit<'_> for Pass<'_> {
     fn visit_expr_method_call(&mut self, call: &ExprMethodCall) {
         if METHODS.iter().any(|name| call.method == name) {
             let (line, column) = position(call.method.span());
-            self.diagnostics.push(Diagnostic::new(
+            self.diagnostics.push(Diagnostic::ian_lint(
                 self.path,
                 line,
                 column,
@@ -77,7 +69,7 @@ impl Visit<'_> for Pass<'_> {
             && MACROS.iter().any(|name| last.ident == name)
         {
             let (line, column) = position(last.ident.span());
-            self.diagnostics.push(Diagnostic::new(
+            self.diagnostics.push(Diagnostic::ian_lint(
                 self.path,
                 line,
                 column,

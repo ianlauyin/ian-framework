@@ -1,6 +1,6 @@
 use std::path::Path;
 
-use crate::source::with_source;
+use crate::support::with_source;
 use ian_lint::diagnostic::Diagnostic;
 use ian_lint::rule::ts::private_method_order::diagnose;
 
@@ -50,18 +50,9 @@ class B {
     assert_eq!(found.len(), 3);
     assert_eq!(found[0].line, 2);
     assert_eq!(found[0].rule.id, "private-method-order");
-    assert_eq!(
-        found[0].problem,
-        "The private method `helper` is before a method that is not private."
-    );
-    assert_eq!(
-        found[0].fix,
-        "Move the private methods below all the other methods of the class."
-    );
+    assert_eq!(found[0].problem, "The private method `helper` is before a method that is not private.");
+    assert_eq!(found[0].fix.as_deref().unwrap_or_default(), "Move the private methods below all the other methods of the class.");
     assert_eq!(found[1].line, 4);
-    assert_eq!(
-        found[1].problem,
-        "The private method `#other` is before a method that is not private."
-    );
+    assert_eq!(found[1].problem, "The private method `#other` is before a method that is not private.");
     assert_eq!(found[2].line, 11);
 }

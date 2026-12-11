@@ -14,11 +14,7 @@ use crate::file_tree::FileTree;
 pub type Diagnose = fn(&FileTree, &[PathBuf]) -> Vec<Diagnostic>;
 
 /// The `framework` ruleset has no folder rule.
-pub const PROJECT_FE_RULES: [Diagnose; 3] = [
-    fe_component_folder::diagnose,
-    fe_module_folder::diagnose,
-    fe_page_import::diagnose,
-];
+pub const PROJECT_FE_RULES: [Diagnose; 3] = [fe_component_folder::diagnose, fe_module_folder::diagnose, fe_page_import::diagnose];
 
 pub const PROJECT_BE_RULES: [Diagnose; 1] = [rs_router_folder::diagnose];
 

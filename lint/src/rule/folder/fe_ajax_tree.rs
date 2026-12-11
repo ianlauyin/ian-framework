@@ -11,22 +11,17 @@ use crate::rule::Rule;
 
 pub const RULE: Rule = Rule {
     id: "ajax-tree",
-    reason: "The ajax tree matches the router tree, so the path of a call gives its handler.",
+    reason: Some("The ajax tree matches the router tree, so the path of a call gives its handler."),
 };
 
 pub fn diagnose(files: &FileTree, srcs: &[PathBuf]) -> Vec<Diagnostic> {
     let folders = files.dirs().into_iter().filter(|path| in_src(path, srcs));
-    folders
-        .flat_map(|path| diagnose_folder(path, files, srcs))
-        .collect()
+    folders.flat_map(|path| diagnose_folder(path, files, srcs)).collect()
 }
 
 fn diagnose_folder(path: &Path, files: &FileTree, srcs: &[PathBuf]) -> Vec<Diagnostic> {
     let folder = without_dot(path);
-    if !srcs
-        .iter()
-        .any(|src| without_dot(src).join("util").join("ajax").join("api") == folder)
-    {
+    if !srcs.iter().any(|src| without_dot(src).join("util").join("ajax").join("api") == folder) {
         return Vec::new();
     }
     let routers: Vec<_> = files
@@ -34,15 +29,14 @@ fn diagnose_folder(path: &Path, files: &FileTree, srcs: &[PathBuf]) -> Vec<Diagn
         .into_iter()
         .filter(|dir| {
             let dir = without_dot(dir);
-            srcs.iter()
-                .any(|src| without_dot(src).join("router").join("api") == dir)
+            srcs.iter().any(|src| without_dot(src).join("router").join("api") == dir)
         })
         .collect();
     let Some(first) = routers.first() else {
         return Vec::new();
     };
     let mut diagnostics = Vec::new();
-    for file in files.files() {
+    for (file, _) in files.files() {
         let Ok(relative) = file.strip_prefix(path) else {
             continue;
         };
@@ -51,22 +45,18 @@ fn diagnose_folder(path: &Path, files: &FileTree, srcs: &[PathBuf]) -> Vec<Diagn
         }
         let handler = relative.with_extension("rs");
         if relative.ancestors().any(|place| {
-            routers.iter().any(|router| {
-                files.has_file(&router.join(place.with_extension("rs")))
-                    && !files.has_dir(&router.join(place.with_extension("")))
-            })
+            routers
+                .iter()
+                .any(|router| files.has_file(&router.join(place.with_extension("rs"))) && !files.has_dir(&router.join(place.with_extension(""))))
         }) {
             continue;
         }
-        diagnostics.push(Diagnostic::new(
+        diagnostics.push(Diagnostic::ian_lint(
             file,
             1,
             1,
             RULE,
-            format!(
-                "The ajax file has no handler file `{}`.",
-                first.join(&handler).display()
-            ),
+            format!("The ajax file has no handler file `{}`.", first.join(&handler).display()),
             "Give the ajax file the path of the handler file, or put it in a folder with the path of the handler file.",
         ));
     }

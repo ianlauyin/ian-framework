@@ -1,6 +1,6 @@
 use std::path::Path;
 
-use crate::source::with_source;
+use crate::support::with_source;
 use ian_lint::diagnostic::Diagnostic;
 use ian_lint::rule::ts::override_method_order::diagnose;
 
@@ -48,19 +48,13 @@ class C {
     assert_eq!(found.len(), 3);
     assert_eq!(found[0].line, 2);
     assert_eq!(found[0].rule.id, "override-method-order");
+    assert_eq!(found[0].problem, "The override method `save` is before the constructor.");
     assert_eq!(
-        found[0].problem,
-        "The override method `save` is before the constructor."
-    );
-    assert_eq!(
-        found[0].fix,
+        found[0].fix.as_deref().unwrap_or_default(),
         "Move the override methods below the constructor and above the other methods of the class."
     );
     assert_eq!(found[1].line, 3);
-    assert_eq!(
-        found[1].problem,
-        "The override method `value` is before the constructor."
-    );
+    assert_eq!(found[1].problem, "The override method `value` is before the constructor.");
     assert_eq!(found[2].line, 9);
 }
 
@@ -80,9 +74,6 @@ class C extends B {
     let found = diagnostics(source);
     assert_eq!(found.len(), 2);
     assert_eq!(found[0].line, 4);
-    assert_eq!(
-        found[0].problem,
-        "The override method `save` is after a method that is not an override."
-    );
+    assert_eq!(found[0].problem, "The override method `save` is after a method that is not an override.");
     assert_eq!(found[1].line, 8);
 }

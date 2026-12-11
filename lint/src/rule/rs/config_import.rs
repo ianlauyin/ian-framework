@@ -15,7 +15,7 @@ use crate::rule::Rule;
 
 pub const RULE: Rule = Rule {
     id: "config-import",
-    reason: "Only `config.rs` reads the settings of the app.",
+    reason: Some("Only `config.rs` reads the settings of the app."),
 };
 
 const FRAMEWORK: &str = "ian_framework_rs";
@@ -26,10 +26,7 @@ pub fn diagnose(path: &Path, file: &RsFile, srcs: &[PathBuf]) -> Vec<Diagnostic>
     if place.is_file("config.rs") || place.is_file("log_config.rs") || place.in_folder("tests") {
         return Vec::new();
     }
-    let mut pass = Pass {
-        path,
-        diagnostics: Vec::new(),
-    };
+    let mut pass = Pass { path, diagnostics: Vec::new() };
     pass.visit_file(&file.ast);
     pass.diagnostics
 }
@@ -58,12 +55,7 @@ impl Visit<'_> for Pass<'_> {
     }
 }
 
-fn report_use<'a>(
-    tree: &'a UseTree,
-    prefix: &[&'a Ident],
-    path: &Path,
-    diagnostics: &mut Vec<Diagnostic>,
-) {
+fn report_use<'a>(tree: &'a UseTree, prefix: &[&'a Ident], path: &Path, diagnostics: &mut Vec<Diagnostic>) {
     let mut idents = prefix.to_vec();
     match tree {
         UseTree::Path(use_path) => {
@@ -92,7 +84,7 @@ fn report_path(idents: &[&Ident], path: &Path, diagnostics: &mut Vec<Diagnostic>
         return;
     };
     let (line, column) = position(ident.span());
-    diagnostics.push(Diagnostic::new(
+    diagnostics.push(Diagnostic::ian_lint(
         path,
         line,
         column,
@@ -111,6 +103,7 @@ fn restricted<'a>(idents: &[&'a Ident]) -> Option<(String, &'a Ident)> {
     }
     idents
         .windows(2)
-        .find(|pair| pair[0] == "gcp" && SECRETS.iter().any(|name| pair[1] == name))
-        .map(|pair| (pair[1].to_string(), pair[1]))
+        .filter_map(|pair| if let [first, second] = pair { Some((first, second)) } else { None })
+        .find(|(first, second)| **first == "gcp" && SECRETS.iter().any(|name| **second == name))
+        .map(|(_, second)| (second.to_string(), *second))
 }

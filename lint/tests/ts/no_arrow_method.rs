@@ -1,6 +1,6 @@
 use std::path::Path;
 
-use crate::source::with_source;
+use crate::support::with_source;
 use ian_lint::diagnostic::Diagnostic;
 use ian_lint::rule::ts::no_arrow_method::diagnose;
 
@@ -41,7 +41,7 @@ export abstract class B extends Module<State> {
     assert_eq!(found[0].line, 2);
     assert_eq!(found[0].rule.id, "no-arrow-method");
     assert_eq!(found[0].problem, "`load` is an arrow function.");
-    assert_eq!(found[0].fix, "Write the method as a class method.");
+    assert_eq!(found[0].fix.as_deref().unwrap_or_default(), "Write the method as a class method.");
     assert_eq!(found[1].line, 5);
     assert_eq!(found[1].problem, "`run` is an arrow function.");
 }

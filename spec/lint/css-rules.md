@@ -1,6 +1,9 @@
 # CSS rules
 
-- An id selector and descending specificity are not checked. Only `css-class-prefix` checks a class name.
-- `empty-line-before`: The first node of a file is not checked. The first child of a block and a rule after a single-line comment have no empty line before them.
-- `selector-nested-pattern`: Each selector in a list is checked on its own. A rule in an at-rule is not checked.
-- `single-root`: Only the `project` ruleset runs it. It checks each `index.css`, but not the `index.css` directly in the src folder. Each selector in a list is one root selector. A rule in an at-rule is not a root selector.
+Stylelint checks the format of the CSS, such as the empty line before a rule.
+
+- The root selector of a file is its first selector.
+- `nested-selector`: The two rulesets run it. A nested selector starts with a class name, an id, a combinator (`>`, `+`, `~`), or `&`. `& .a`, `& div`, `&:where(&)`, a selector that starts with `:`, and a tag are errors. A top-level selector is not checked.
+- `single-root-selector`: Only the `project` ruleset runs it. It checks each `index.css` in `component` and in `module` directly in the src folder. Each top-level selector has the head of the root selector, and it is only the head when the root selector is only the head. A top-level `@media`, `@supports`, `@container` or `@layer` block can contain the root selector again.
+- `global-prefix`: Only the `project` ruleset runs it. It checks each `index.css` in `component` directly in the src folder. The root selector starts with a class name that has the `g-` prefix.
+- No rule checks the CSS files in `page`.

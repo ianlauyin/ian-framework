@@ -5,9 +5,7 @@
 use std::path::{Path, PathBuf};
 
 use syn::token::Paren;
-use syn::{
-    Attribute, FnArg, GenericArgument, Item, ItemFn, PathArguments, ReturnType, Type, TypePath,
-};
+use syn::{Attribute, FnArg, GenericArgument, Item, ItemEnum, ItemFn, ItemStruct, PathArguments, ReturnType, Type, TypePath};
 
 use crate::diagnostic::Diagnostic;
 use crate::file::place::Place;
@@ -16,7 +14,7 @@ use crate::rule::Rule;
 
 pub const RULE: Rule = Rule {
     id: "json-camel-case",
-    reason: "Each JSON request and response uses the same key case.",
+    reason: Some("Each JSON request and response uses the same key case."),
 };
 
 pub fn diagnose(path: &Path, file: &RsFile, srcs: &[PathBuf]) -> Vec<Diagnostic> {
@@ -51,17 +49,8 @@ fn check_handler(handler: &ItemFn, items: &[Item], path: &Path, diagnostics: &mu
     }
 }
 
-fn check_type(
-    ty: &Type,
-    response: bool,
-    items: &[Item],
-    path: &Path,
-    diagnostics: &mut Vec<Diagnostic>,
-) {
-    let Type::Path(TypePath {
-        path: type_path, ..
-    }) = ty
-    else {
+fn check_type(ty: &Type, response: bool, items: &[Item], path: &Path, diagnostics: &mut Vec<Diagnostic>) {
+    let Type::Path(TypePath { path: type_path, .. }) = ty else {
         return;
     };
     let Some(last) = type_path.segments.last() else {
@@ -77,17 +66,8 @@ fn check_type(
     }
 }
 
-fn check_named(
-    ty: &Type,
-    response: bool,
-    items: &[Item],
-    path: &Path,
-    diagnostics: &mut Vec<Diagnostic>,
-) {
-    let Type::Path(TypePath {
-        path: type_path, ..
-    }) = ty
-    else {
+fn check_named(ty: &Type, response: bool, items: &[Item], path: &Path, diagnostics: &mut Vec<Diagnostic>) {
+    let Type::Path(TypePath { path: type_path, .. }) = ty else {
         return;
     };
     let Some(last) = type_path.segments.last() else {
@@ -102,7 +82,7 @@ fn check_named(
     if !camel_case(attrs, response) {
         let (name, request) = (ident, if response { "response" } else { "request" });
         let (line, column) = position(ident.span());
-        diagnostics.push(Diagnostic::new(
+        diagnostics.push(Diagnostic::ian_lint(
             path,
             line,
             column,
@@ -114,21 +94,17 @@ fn check_named(
 }
 
 fn generic_types(arguments: &PathArguments) -> impl Iterator<Item = &Type> {
-    let args = match arguments {
-        PathArguments::AngleBracketed(args) => Some(&args.args),
-        _ => None,
-    };
-    args.into_iter().flatten().filter_map(|arg| match arg {
-        GenericArgument::Type(ty) => Some(ty),
-        _ => None,
-    })
+    let args = if let PathArguments::AngleBracketed(args) = arguments { Some(&args.args) } else { None };
+    args.into_iter().flatten().filter_map(|arg| if let GenericArgument::Type(ty) = arg { Some(ty) } else { None })
 }
 
 fn local_type<'a>(item: &'a Item, name: &syn::Ident) -> Option<(&'a [Attribute], &'a syn::Ident)> {
-    match item {
-        Item::Struct(item) if item.ident == *name => Some((&item.attrs, &item.ident)),
-        Item::Enum(item) if item.ident == *name => Some((&item.attrs, &item.ident)),
-        _ => None,
+    if let Item::Struct(ItemStruct { attrs, ident, .. }) | Item::Enum(ItemEnum { attrs, ident, .. }) = item
+        && ident == name
+    {
+        Some((attrs, ident))
+    } else {
+        None
     }
 }
 
@@ -136,7 +112,7 @@ fn camel_case(attrs: &[Attribute], response: bool) -> bool {
     let direction = if response { "serialize" } else { "deserialize" };
     let mut found = false;
     for attr in attrs.iter().filter(|attr| attr.path().is_ident("serde")) {
-        let _ = attr.parse_nested_meta(|meta| {
+        let _: syn::Result<()> = attr.parse_nested_meta(|meta| {
             if !meta.path.is_ident("rename_all") {
                 if meta.input.peek(syn::Token![=]) {
                     meta.value()?.parse::<syn::Expr>()?;

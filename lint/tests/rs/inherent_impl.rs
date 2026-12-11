@@ -1,6 +1,6 @@
 use std::path::Path;
 
-use crate::source::with_source;
+use crate::support::with_source;
 use ian_lint::rule::rs::inherent_impl::diagnose;
 
 #[test]
@@ -36,12 +36,6 @@ impl Tube {
     assert_eq!(found.len(), 1);
     assert_eq!(found[0].line, 1);
     assert_eq!(found[0].rule.id, "inherent-impl");
-    assert_eq!(
-        found[0].problem,
-        "The inherent impl of `Tube` is outside the file that defines `Tube`."
-    );
-    assert_eq!(
-        found[0].fix,
-        "Move the inherent impl into the file that defines `Tube`."
-    );
+    assert_eq!(found[0].problem, "The inherent impl of `Tube` is outside the file that defines `Tube`.");
+    assert_eq!(found[0].fix.as_deref().unwrap_or_default(), "Move the inherent impl into the file that defines `Tube`.");
 }

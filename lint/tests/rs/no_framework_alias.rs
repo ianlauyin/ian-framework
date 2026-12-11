@@ -1,6 +1,6 @@
 use std::path::Path;
 
-use crate::source::with_source;
+use crate::support::with_source;
 use ian_lint::rule::rs::no_framework_alias::diagnose;
 
 #[test]
@@ -24,9 +24,6 @@ use ian_framework_rs::exception::{Exception as Error, Severity};
     let lines: Vec<_> = found.iter().map(|item| item.line).collect();
     assert_eq!(lines, [1, 2]);
     assert_eq!(found[0].rule.id, "no-framework-alias");
-    assert_eq!(
-        found[0].problem,
-        "This `use` gives an alias to an `ian_framework_rs` item."
-    );
-    assert_eq!(found[0].fix, "Import the item with its name.");
+    assert_eq!(found[0].problem, "This `use` gives an alias to an `ian_framework_rs` item.");
+    assert_eq!(found[0].fix.as_deref().unwrap_or_default(), "Import the item with its name.");
 }

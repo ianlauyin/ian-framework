@@ -6,8 +6,8 @@ use std::path::{Path, PathBuf};
 
 use std::collections::BTreeSet;
 
-use syn::Item;
 use syn::spanned::Spanned as _;
+use syn::{Item, ItemEnum, ItemStruct, ItemUnion};
 
 use crate::diagnostic::Diagnostic;
 use crate::file::rs::item::type_name;
@@ -16,7 +16,7 @@ use crate::rule::Rule;
 
 pub const RULE: Rule = Rule {
     id: "inherent-impl",
-    reason: "The type and its methods stay in one file. A trait impl can be in another file.",
+    reason: Some("The type and its methods stay in one file. A trait impl can be in another file."),
 };
 
 pub fn diagnose(path: &Path, file: &RsFile, _srcs: &[PathBuf]) -> Vec<Diagnostic> {
@@ -29,32 +29,17 @@ pub fn diagnose(path: &Path, file: &RsFile, _srcs: &[PathBuf]) -> Vec<Diagnostic
 
 fn collect_types(items: &[Item], defined: &mut BTreeSet<String>) {
     for item in items {
-        match item {
-            Item::Struct(item) => {
-                defined.insert(item.ident.to_string());
-            }
-            Item::Enum(item) => {
-                defined.insert(item.ident.to_string());
-            }
-            Item::Union(item) => {
-                defined.insert(item.ident.to_string());
-            }
-            Item::Mod(item) => {
-                if let Some((_, nested)) = &item.content {
-                    collect_types(nested, defined);
-                }
-            }
-            _ => {}
+        if let Item::Struct(ItemStruct { ident, .. }) | Item::Enum(ItemEnum { ident, .. }) | Item::Union(ItemUnion { ident, .. }) = item {
+            defined.insert(ident.to_string());
+        } else if let Item::Mod(module) = item
+            && let Some((_, nested)) = &module.content
+        {
+            collect_types(nested, defined);
         }
     }
 }
 
-fn walk(
-    items: &[Item],
-    defined: &BTreeSet<String>,
-    path: &Path,
-    diagnostics: &mut Vec<Diagnostic>,
-) {
+fn walk(items: &[Item], defined: &BTreeSet<String>, path: &Path, diagnostics: &mut Vec<Diagnostic>) {
     for item in items {
         if let Item::Impl(item) = item
             && item.trait_.is_none()
@@ -62,7 +47,7 @@ fn walk(
             && !defined.contains(&name)
         {
             let (line, column) = position(item.span());
-            diagnostics.push(Diagnostic::new(
+            diagnostics.push(Diagnostic::ian_lint(
                 path,
                 line,
                 column,

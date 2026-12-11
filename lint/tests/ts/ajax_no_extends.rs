@@ -1,18 +1,13 @@
 use std::path::{Path, PathBuf};
 
-use crate::source::with_srcs;
+use crate::support::with_srcs;
 use ian_lint::diagnostic::Diagnostic;
 use ian_lint::rule::ts::ajax_no_extends::diagnose;
 
 const PATH: &str = "web/src/util/ajax/api/account/logout.ts";
 
 fn diagnostics(path: &str, source: &str) -> Vec<Diagnostic> {
-    with_srcs(
-        Path::new(path),
-        source,
-        &[PathBuf::from("web/src")],
-        diagnose,
-    )
+    with_srcs(Path::new(path), source, &[PathBuf::from("web/src")], diagnose)
 }
 
 #[test]

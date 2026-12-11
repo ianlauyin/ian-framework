@@ -25,10 +25,7 @@ pub fn parse(args: impl IntoIterator<Item = OsString>) -> Result<Command, String
             continue;
         }
         if arg.to_string_lossy().starts_with('-') {
-            return Err(format!(
-                "`{}` is not an argument.\n{USAGE}",
-                arg.to_string_lossy()
-            ));
+            return Err(format!("`{}` is not an argument.\n{USAGE}", arg.to_string_lossy()));
         }
         if root.replace(PathBuf::from(arg)).is_some() {
             return Err("The root is set two times.".to_owned());

@@ -7,6 +7,6 @@ pub mod ts;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub struct Rule {
     pub id: &'static str,
-    /// Why the rule exists.
-    pub reason: &'static str,
+    /// Why the rule exists. A rule of Biome or Stylelint has none.
+    pub reason: Option<&'static str>,
 }

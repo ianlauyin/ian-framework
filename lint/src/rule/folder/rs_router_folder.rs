@@ -11,16 +11,14 @@ use crate::rule::Rule;
 
 pub const RULE: Rule = Rule {
     id: "router-folder",
-    reason: "Each feature of the API is one folder or one file, so a new access tier or a new permission does not move a file.",
+    reason: Some("Each feature of the API is one folder or one file, so a new access tier or a new permission does not move a file."),
 };
 
 const TIERS: [&str; 2] = ["public", "protected"];
 
 pub fn diagnose(files: &FileTree, srcs: &[PathBuf]) -> Vec<Diagnostic> {
     let folders = files.dirs().into_iter().filter(|path| in_src(path, srcs));
-    folders
-        .flat_map(|path| diagnose_folder(path, srcs))
-        .collect()
+    folders.flat_map(|path| diagnose_folder(path, srcs)).collect()
 }
 
 fn diagnose_folder(path: &Path, srcs: &[PathBuf]) -> Vec<Diagnostic> {
@@ -34,7 +32,7 @@ fn diagnose_folder(path: &Path, srcs: &[PathBuf]) -> Vec<Diagnostic> {
     {
         return Vec::new();
     }
-    vec![Diagnostic::new(
+    vec![Diagnostic::ian_lint(
         path,
         1,
         1,
