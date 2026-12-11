@@ -1,6 +1,9 @@
 # Page hooks
 
 - `provide` calls `onEnter` after the first settle and calls `onLeave` when the page is disposed.
+- `onEnter` gets the route params. Outside a router, the params are an empty object.
+- When a route param changes, `provide` calls `onLeave`, then `onEnter` with the new params, and starts the tick timer again. Thus a page that stays mounted for a different param value starts as a new visit. A change of the query string does not do this.
+- The params are those of the full matched path, because the router does not give the params of one route level. Thus a layout page also enters again when a param of a child route changes.
 - `provide` calls `onTick` each `tickInterval` milliseconds, only when the extended class overrides `onTick`, so a page without `onTick` has no timer.
 - The default `tickInterval` is 60,000, because each tick records a log event and the log queue holds a maximum of 1,000 events. `provide` reads `tickInterval` after the constructor, so an extended class can set it in its constructor or as a field.
 - A hook returns `void` or `Promise<void>`, so a hook with no `await` does not return `Promise.resolve()`.

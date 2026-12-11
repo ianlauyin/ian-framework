@@ -1,3 +1,4 @@
+import {createRouter, type Params, type RouteSectionProps, useNavigate} from "@solidjs/router";
 import {type JSX, render} from "@solidjs/web";
 import {flush} from "solid-js";
 import {describe, expect, expectTypeOf, it, onTestFinished, vi} from "vitest";
@@ -70,7 +71,31 @@ class DefaultTickPage extends PageContext<object> {
     }
 }
 
+class ParamsPage extends PageContext<object> {
+    protected readonly name = "params";
+    readonly events: string[] = [];
+
+    constructor() {
+        super({});
+    }
+
+    protected override onEnter(params: Params): void {
+        this.events.push(`enter ${JSON.stringify(params)}`);
+    }
+
+    protected override onLeave(): void {
+        this.events.push("leave");
+    }
+}
+
 let dispose: (() => void) | undefined;
+
+async function settle(): Promise<void> {
+    await new Promise(resolve => {
+        setTimeout(resolve, 20);
+    });
+    flush();
+}
 
 function setup(): void {
     onTestFinished(() => {
@@ -234,6 +259,42 @@ describe(PageContext, () => {
         dispose = undefined;
         vi.advanceTimersByTime(1000);
         expect(page.events).toStrictEqual(["enter", "tick", "tick", "leave"]);
+    });
+
+    it("gives the route params to onEnter and enters again only when a param changes", async () => {
+        setup();
+        const layout = new ParamsPage();
+        const detail = new ParamsPage();
+        let navigate: (path: string) => void = () => undefined;
+        const Router = createRouter({
+            routes: [
+                {
+                    path: "/group/:groupId",
+                    component: (props: RouteSectionProps) => {
+                        navigate = useNavigate();
+                        return layout.provide(() => props.children);
+                    },
+                    children: [{path: "/client/:clientId", component: () => detail.provide(() => <p />)}],
+                },
+            ],
+        });
+        window.history.pushState({}, "", "/group/a/client/1");
+        const root = document.createElement("div");
+        dispose = render(() => <Router />, root);
+        await settle();
+        const first = 'enter {"groupId":"a","clientId":"1"}';
+        expect(layout.events).toStrictEqual([first]);
+        expect(detail.events).toStrictEqual([first]);
+
+        navigate("/group/a/client/1?tab=2");
+        await settle();
+        expect(detail.events).toStrictEqual([first]);
+
+        navigate("/group/a/client/2");
+        await settle();
+        const second = [first, "leave", 'enter {"groupId":"a","clientId":"2"}'];
+        expect(layout.events).toStrictEqual(second);
+        expect(detail.events).toStrictEqual(second);
     });
 
     it("logs each hook with the page name", () => {

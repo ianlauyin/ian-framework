@@ -1,4 +1,5 @@
-import {type Accessor, type Context, createContext, createSignal, createStore, onSettled, type Setter, type Store, type StoreSetter, useContext} from "solid-js";
+import {type Params, useInRouter, useParams} from "@solidjs/router";
+import {type Accessor, type Context, createContext, createEffect, createSignal, createStore, type Setter, type Store, type StoreSetter, useContext} from "solid-js";
 import {Logger} from "../logger/logger";
 import {type ModuleActions, moduleMap} from "./Module";
 import type {JSX} from "@solidjs/web";
@@ -51,7 +52,7 @@ export abstract class PageContext<State extends object> {
         return moduleMap();
     }
 
-    protected onEnter(): void | Promise<void> {}
+    protected onEnter(_params: Params): void | Promise<void> {}
 
     protected onTick(): void | Promise<void> {}
 
@@ -75,14 +76,18 @@ export abstract class PageContext<State extends object> {
     }
 
     readonly provide = (children: () => JSX.Element): JSX.Element => {
-        onSettled(() => {
-            this.log("onEnter", () => this.onEnter());
-            const id = this.onTick === PageContext.prototype.onTick ? undefined : setInterval(() => this.log("onTick", () => this.onTick()), this.tickInterval);
-            return (): void => {
-                clearInterval(id);
-                this.log("onLeave", () => this.onLeave());
-            };
-        });
+        const params = useInRouter() ? useParams() : {};
+        createEffect(
+            () => JSON.stringify(params),
+            key => {
+                this.log("onEnter", () => this.onEnter(JSON.parse(key)));
+                const id = this.onTick === PageContext.prototype.onTick ? undefined : setInterval(() => this.log("onTick", () => this.onTick()), this.tickInterval);
+                return (): void => {
+                    clearInterval(id);
+                    this.log("onLeave", () => this.onLeave());
+                };
+            }
+        );
         const Provider = this.context;
         return <Provider value={this}>{children()}</Provider>;
     };
