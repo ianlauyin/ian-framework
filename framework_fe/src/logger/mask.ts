@@ -45,6 +45,14 @@ export class Mask {
         return masked;
     }
 
+    json(values: unknown[]): string {
+        try {
+            return JSON.stringify(values, (key, value: unknown) => (this.matches(key) ? MASK : value));
+        } catch (error) {
+            return `[failed to stringify: ${String(error)}]`;
+        }
+    }
+
     private matches(key: string): boolean {
         return this.patterns.some(pattern => key.search(pattern) !== -1);
     }

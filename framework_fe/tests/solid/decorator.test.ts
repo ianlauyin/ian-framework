@@ -22,6 +22,9 @@ class DecoratedPage extends PageContext<object> {
     mark(): void {
         this.seen.push(false);
     }
+
+    @Log
+    pick(_id: string, _count: number, _filter: {tags: string[]} | null, _note?: string): void {}
 }
 
 describe("page decorators", () => {
@@ -44,5 +47,23 @@ describe("page decorators", () => {
         page.mark();
         expect(page.seen).toStrictEqual([false]);
         expect(capture.mock.calls.at(-1)?.[0]).toBe("decorated/mark");
+    });
+
+    it("records the arguments as one JSON text in the extra field", async () => {
+        const extras: object[] = [];
+        vi.spyOn(Logger, "capture").mockImplementation(async (_action, work) => {
+            const extra = {};
+            const output = await work(extra);
+            extras.push(extra);
+            return output;
+        });
+        const page = new DecoratedPage();
+
+        page.pick("a1", 2, {tags: ["x"]}, undefined);
+        page.pick("a2", 0, null);
+        page.mark();
+        await Promise.resolve();
+
+        expect(extras).toStrictEqual([{payload: '["a1",2,{"tags":["x"]},null]'}, {payload: '["a2",0,null]'}, {payload: "[]"}]);
     });
 });

@@ -20,4 +20,14 @@ describe(Mask, () => {
         expect(mask.url("https://app.example/secret/home?a=secret")).toBe("https://app.example/***/home?a=***");
         expect(mask.url("https://app.example/secret")).toBe("https://app.example/***");
     });
+
+    it("masks the value of a nested key in the JSON text and does not throw", () => {
+        const mask = new Mask([/password/iu]);
+        const circular: {self?: unknown} = {};
+        circular.self = circular;
+
+        expect(mask.json(["a1", 2, {user: {newPassword: "x", name: "n"}}, null, undefined])).toBe('["a1",2,{"user":{"newPassword":"***","name":"n"}},null,null]');
+        expect(mask.json([])).toBe("[]");
+        expect(mask.json([circular])).toContain("[failed to stringify: ");
+    });
 });
