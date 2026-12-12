@@ -46,3 +46,26 @@ async fn receive(headers: HeaderMap, Json(log): Json<ClientLog>) -> Result<Statu
     }
     Ok(StatusCode::NO_CONTENT)
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use axum::body::Body;
+    use axum::extract::Request;
+    use tower::ServiceExt as _;
+
+    #[tokio::test]
+    async fn other_methods_and_paths_are_not_accepted() {
+        let router = client_log_router().unwrap();
+        let get = Request::builder().uri("/log").body(Body::empty()).unwrap();
+        let response = router.clone().oneshot(get).await.unwrap();
+        assert_eq!(response.status(), StatusCode::METHOD_NOT_ALLOWED);
+        let other = Request::builder()
+            .method("POST")
+            .uri("/other")
+            .body(Body::empty())
+            .unwrap();
+        let response = router.oneshot(other).await.unwrap();
+        assert_eq!(response.status(), StatusCode::NOT_FOUND);
+    }
+}

@@ -159,3 +159,77 @@ struct Inner {
     shipping: Mutex<()>,
     chunk_ready: Notify,
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::logging::tests::{default_mask_patterns, http_shipper, logger};
+    use std::pin::Pin;
+
+    struct MemoryShipper {
+        shipped: sync::Arc<sync::Mutex<Vec<LogEvent>>>,
+    }
+
+    impl LogShipper for MemoryShipper {
+        fn ship<'a>(
+            &'a self,
+            events: &'a [LogEvent],
+        ) -> Pin<Box<dyn Future<Output = Result<(), Exception>> + Send + 'a>> {
+            Box::pin(async move {
+                self.shipped.lock().unwrap().extend_from_slice(events);
+                Ok(())
+            })
+        }
+    }
+
+    fn buffered() -> Logger {
+        logger(http_shipper("api", "https://logs.example"))
+    }
+
+    #[tokio::test]
+    async fn a_project_shipper_gets_the_masked_batch() {
+        let shipped = sync::Arc::new(sync::Mutex::new(Vec::new()));
+        let shipper = Logger::new(
+            MemoryShipper {
+                shipped: sync::Arc::clone(&shipped),
+            },
+            default_mask_patterns(),
+        )
+        .unwrap();
+        shipper.record(LogEvent::info("one").with_extra("password", "hunter2"));
+        shipper.record(LogEvent::info("two"));
+        assert_eq!(shipper.send_buffer().await.unwrap(), 2);
+        assert_eq!(shipper.buffered_len(), 0);
+        let shipped = shipped.lock().unwrap();
+        assert_eq!(shipped.len(), 2);
+        assert_eq!(shipped[0].action, "one");
+        assert_eq!(shipped[0].extra["password"], "***");
+        assert_eq!(shipped[1].action, "two");
+    }
+
+    #[test]
+    fn record_keeps_the_event_and_omits_scope_keys() {
+        let shipper = buffered();
+        let mut event = LogEvent::info(format!("GET /{}", "p".repeat(3000)));
+        event.id = "i".repeat(200);
+        event
+            .context
+            .insert("user_agent".to_owned(), "é".repeat(2000).into());
+        let stored_copy = event.clone();
+        shipper.record(event);
+        let stored = shipper.buffered_events().remove(0);
+        assert_eq!(stored.action, stored_copy.action);
+        assert_eq!(stored.id, stored_copy.id);
+        assert_eq!(stored.context, stored_copy.context);
+        let value: serde_json::Value = serde_json::to_value(&stored).unwrap();
+        assert!(value.get("app").is_none());
+        assert!(value.get("project").is_none());
+    }
+
+    #[tokio::test]
+    async fn empty_buffer_does_not_post() {
+        let shipper = logger(http_shipper("api", "http://127.0.0.1:9"));
+        assert_eq!(shipper.send_buffer().await.unwrap(), 0);
+        assert_eq!(shipper.buffered_len(), 0);
+    }
+}

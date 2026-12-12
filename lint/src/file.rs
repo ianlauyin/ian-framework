@@ -8,7 +8,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use crate::file::css::CssFile;
-use crate::file::place::{file_name, is_frontend_source, is_rust_source};
+use crate::file::place::{Place, file_name, is_frontend_source, is_rust_source};
 use crate::file::rs::RsFile;
 use crate::file::ts::TsFile;
 
@@ -36,7 +36,10 @@ impl File {
             })
         } else if is_rust_source(path, be) {
             fs::read_to_string(full).map_err(|error| error.to_string()).and_then(|source| {
-                let rs = RsFile::parse(&source)?;
+                let mut rs = RsFile::parse(&source)?;
+                if !Place::new(path, be).in_folder("tests") {
+                    rs.remove_test_items();
+                }
                 Ok(Self::Rs { source, rs })
             })
         } else {

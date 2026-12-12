@@ -211,21 +211,6 @@ async fn returns_bad_gateway_when_the_log_server_refuses_the_batch() {
 }
 
 #[tokio::test]
-async fn other_methods_and_paths_are_not_accepted() {
-    let router = client_log_router().unwrap();
-    let get = Request::builder().uri("/log").body(Body::empty()).unwrap();
-    let response = router.clone().oneshot(get).await.unwrap();
-    assert_eq!(response.status(), StatusCode::METHOD_NOT_ALLOWED);
-    let other = Request::builder()
-        .method("POST")
-        .uri("/other")
-        .body(Body::empty())
-        .unwrap();
-    let response = router.oneshot(other).await.unwrap();
-    assert_eq!(response.status(), StatusCode::NOT_FOUND);
-}
-
-#[tokio::test]
 async fn sends_client_events_and_buffers_the_request_event() {
     global_logger();
     let router = Router::new()

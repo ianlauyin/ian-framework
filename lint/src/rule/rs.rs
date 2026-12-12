@@ -16,7 +16,6 @@ pub mod private_static;
 pub mod result_type;
 pub mod std_env;
 pub mod super_path;
-pub mod test_attr;
 pub mod test_crate_path;
 
 use std::path::{Path, PathBuf};
@@ -27,7 +26,7 @@ use crate::file::rs::RsFile;
 /// A rule gets each `.rs` file of the backend, with the src folders of the backend.
 pub type Diagnose = fn(&Path, &RsFile, &[PathBuf]) -> Vec<Diagnostic>;
 
-pub const FRAMEWORK_RULES: [Diagnose; 15] = [
+pub const FRAMEWORK_RULES: [Diagnose; 14] = [
     private_static::diagnose,
     super_path::diagnose,
     env_name::diagnose_framework,
@@ -36,7 +35,6 @@ pub const FRAMEWORK_RULES: [Diagnose; 15] = [
     impl_order::diagnose,
     inherent_impl::diagnose,
     result_type::diagnose,
-    test_attr::diagnose,
     import_order::diagnose,
     no_nested_import::diagnose,
     no_self_import::diagnose,
@@ -45,7 +43,7 @@ pub const FRAMEWORK_RULES: [Diagnose; 15] = [
     no_panic::diagnose_framework,
 ];
 
-pub const PROJECT_RULES: [Diagnose; 20] = [
+pub const PROJECT_RULES: [Diagnose; 19] = [
     env_name::diagnose,
     private_static::diagnose,
     super_path::diagnose,
@@ -54,7 +52,6 @@ pub const PROJECT_RULES: [Diagnose; 20] = [
     impl_order::diagnose,
     inherent_impl::diagnose,
     result_type::diagnose,
-    test_attr::diagnose,
     import_order::diagnose,
     no_nested_import::diagnose,
     config_import::diagnose,

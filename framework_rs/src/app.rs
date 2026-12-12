@@ -49,3 +49,20 @@ pub async fn run(servers: Vec<(TcpListener, Router)>, shutdown: ShutdownReceiver
     }
     code
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::time::Duration;
+    use tokio::time::timeout;
+
+    #[tokio::test]
+    async fn run_with_no_server_stops_at_once() {
+        let shutdown = ShutdownReceiver::new();
+        let code = timeout(Duration::from_secs(5), run(Vec::new(), shutdown.clone()))
+            .await
+            .unwrap();
+        assert_eq!(code, ExitCode::SUCCESS);
+        assert!(shutdown.is_shutdown());
+    }
+}

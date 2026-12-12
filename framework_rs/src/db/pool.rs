@@ -104,3 +104,22 @@ pub fn parse_url(url: &str) -> Result<PgConnectOptions, Exception> {
     url.parse()
         .map_err(|_err| exception!(code = DB_URL_INVALID, "postgresql url is not valid"))
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn parse_url_accepts_postgres_schemes() {
+        parse_url("postgres://user:pass@localhost:5432/app").unwrap();
+        parse_url("postgresql://user:pass@localhost:5432/app?sslmode=require").unwrap();
+    }
+
+    #[test]
+    fn parse_url_rejects_other_schemes_without_leaking_url() {
+        let err = parse_url("mysql://secret_user:secret_pass@localhost:3306/app").unwrap_err();
+        assert_eq!(err.code(), DB_URL_INVALID);
+        assert!(!err.message().contains("secret_pass"));
+        assert!(!err.message().contains("mysql"));
+    }
+}

@@ -5,6 +5,14 @@ members = ["macros"]
 name = "ian-framework-rs"
 version = "0.1.0"
 edition = "2024"
+# Each file in `tests/` except these two is a module of `framework`, not a test crate.
+autotests = false
+
+[[test]]
+name = "framework"
+
+[[test]]
+name = "shutdown_log"
 
 [features]
 auth = [

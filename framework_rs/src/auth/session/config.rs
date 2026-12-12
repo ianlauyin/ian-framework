@@ -68,3 +68,42 @@ fn is_cookie_name(name: &str) -> bool {
             .bytes()
             .all(|byte| byte.is_ascii_graphic() && !b"()<>@,;:\\\"/[]?={}".contains(&byte))
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn config_with(change: impl FnOnce(&mut SessionConfig)) -> SessionConfig {
+        let mut config = SessionConfig::default();
+        change(&mut config);
+        config
+    }
+
+    #[test]
+    fn a_config_out_of_range_is_refused() {
+        SessionConfig::default().check().unwrap();
+        let bad = [
+            config_with(|config| config.ttl_secs = 0),
+            config_with(|config| config.ttl_secs = MAX_TTL_SECS + 1),
+            config_with(|config| config.absolute_ttl_secs = 0),
+            config_with(|config| config.absolute_ttl_secs = config.ttl_secs - 1),
+            config_with(|config| config.max_sessions_per_subject = 0),
+            config_with(|config| config.ttl_secs = u64::MAX),
+            config_with(|config| config.cookie_name = String::new()),
+            config_with(|config| config.cookie_name = "a b".to_owned()),
+            config_with(|config| config.cookie_name = "a;b".to_owned()),
+            config_with(|config| config.cookie_name = "a=b".to_owned()),
+            config_with(|config| config.cookie_name = "séance".to_owned()),
+        ];
+        for config in bad {
+            let err = config.check().unwrap_err();
+            assert_eq!(err.code(), "SESSION_CONFIG_INVALID");
+        }
+        let edge = config_with(|config| {
+            config.ttl_secs = MAX_TTL_SECS;
+            config.absolute_ttl_secs = MAX_TTL_SECS;
+            config.cookie_name = "__Host-sid".to_owned();
+        });
+        edge.check().unwrap();
+    }
+}

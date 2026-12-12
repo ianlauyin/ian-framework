@@ -19,5 +19,5 @@ mod result_type;
 mod std_env;
 mod super_path;
 pub(crate) mod support;
-mod test_attr;
 mod test_crate_path;
+mod test_items;

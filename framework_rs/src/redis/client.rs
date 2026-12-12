@@ -44,3 +44,21 @@ pub fn parse_url(url: &str) -> Result<ConnectionInfo, Exception> {
     url.into_connection_info()
         .map_err(|err| to_exception("redis url is not valid", err))
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::redis::REDIS_URL_INVALID;
+
+    #[test]
+    fn a_tls_url_is_accepted() {
+        parse_url("rediss://default:secret@redis.example.com:6379").unwrap();
+    }
+
+    #[test]
+    fn a_url_that_is_not_redis_is_refused() {
+        let err = parse_url("postgres://default:secret@example.com").unwrap_err();
+        assert_eq!(err.code(), REDIS_URL_INVALID);
+        assert!(!err.to_string().contains("secret"));
+    }
+}
