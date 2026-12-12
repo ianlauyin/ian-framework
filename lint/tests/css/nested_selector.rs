@@ -10,7 +10,7 @@ fn nested_selector_accepts_the_three_forms() {
         color: red;
     }
 
-    &, &.active, &:hover, &::before, &-suffix, &[open], & > .e, &:where(.f), &:is(.g, .h) {
+    &, &.active, &:hover, &::before, &-suffix, &[open], & > .e, &:where(.f), &:is(.g, .h), & .j, & div {
         color: red;
     }
 
@@ -34,7 +34,7 @@ fn nested_selector_reports_each_wrong_form() {
 .main-footer {
     color: red;
 
-    & .a, & div, :hover, div, [type] {
+    :hover, div, [type] {
         color: red;
     }
 
@@ -44,13 +44,11 @@ fn nested_selector_reports_each_wrong_form() {
 }
 ";
     let errors = check(FOOTER, &nested_selector::RULE, css);
-    assert_eq!(errors.len(), 6, "{errors:#?}");
-    assert!(errors[0].contains(":5 ") && errors[0].contains("Remove `& `."));
-    assert!(errors[1].contains("Change `& ` to `> ` for a child"));
-    assert!(errors[2].contains("Add `&` before the `:`."));
-    assert!(errors[3].contains("Add `> ` before it for a child"));
-    assert!(errors[4].contains("Add `> ` before it for a child"));
-    assert!(errors[5].contains(":9 ") && errors[5].contains("Write `&`."));
+    assert_eq!(errors.len(), 4, "{errors:#?}");
+    assert!(errors[0].contains(":5 ") && errors[0].contains("Add `&` before the `:`."));
+    assert!(errors[1].contains("Add `> ` before it for a child"));
+    assert!(errors[2].contains("Add `> ` before it for a child"));
+    assert!(errors[3].contains(":9 ") && errors[3].contains("Write `&`."));
 }
 
 #[test]

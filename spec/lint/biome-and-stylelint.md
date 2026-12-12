@@ -9,4 +9,9 @@
 - Stylelint starts slowly, so it runs only when the package has a `.css` file below `src`.
 - A tool that exits with an error and gives no diagnostic is a failure, and the report prints its raw output. A failure is not a lint error: the exit code is 2.
 - A diagnostic of a tool has no `fix` line and no reason. An `ian-lint-ignore` comment does not stop it: use the ignore comment of the tool.
-- `framework_fe` has a Stylelint configuration that extends `stylelint-config-standard`.
+- `framework_fe` has a Stylelint configuration that extends `stylelint-config-standard`. It also sets the rules of Stylelint that the standard configuration does not set, and it reports each disable comment that is not necessary, has no scope, or has no description. A project copies this configuration.
+- The configuration does not set these rules:
+  - The `*-list` and `*-pattern` rules. They need project data.
+  - `max-nesting-depth`, the `selector-max-*` rules, `selector-no-qualifying-type` and `no-descending-specificity`. The CSS rules of `ian-lint` decide the selector structure.
+  - The `*-layout-mappings` rules and `color-no-hex`.
+- `relative-selector-nesting-notation` is `implicit`: `& .a`, `& div` and `& > .a` are errors of Stylelint, not of `ian-lint`.

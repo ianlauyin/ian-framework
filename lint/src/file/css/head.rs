@@ -15,14 +15,10 @@ pub enum Head {
 
 #[derive(PartialEq, Eq)]
 pub enum ParentRelation {
-    /// `&`, `&.a`, `&:hover`, `& > a`.
+    /// `&`, `&.a`, `&:hover`. Stylelint checks `& .a` and `& > a`.
     Ok,
     /// `&:where(&)`.
     Same,
-    /// `& .a`, `& #a`.
-    DescendantName,
-    /// `& div`.
-    DescendantTag,
 }
 
 impl fmt::Display for Head {
@@ -65,14 +61,8 @@ fn name(rest: &str) -> (&str, bool) {
 
 fn parent_relation(rest: &str) -> ParentRelation {
     if rest.chars().filter(|c| !c.is_whitespace()).eq(":where(&)".chars()) {
-        return ParentRelation::Same;
-    }
-    let descendant = rest.trim_start();
-    if descendant.len() == rest.len() || descendant.starts_with(['>', '+', '~']) {
-        ParentRelation::Ok
-    } else if descendant.starts_with(['.', '#']) {
-        ParentRelation::DescendantName
+        ParentRelation::Same
     } else {
-        ParentRelation::DescendantTag
+        ParentRelation::Ok
     }
 }

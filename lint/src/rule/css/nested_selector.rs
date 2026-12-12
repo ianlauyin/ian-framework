@@ -24,8 +24,6 @@ const fn error(head: &Head) -> Option<(&'static str, &'static str)> {
     match head {
         Head::Id(_) | Head::Class(_) | Head::Combinator | Head::Parent(ParentRelation::Ok) => None,
         Head::Parent(ParentRelation::Same) => Some(("`&:where(&)` is the same as `&`.", "Write `&`.")),
-        Head::Parent(ParentRelation::DescendantName) => Some(("The selector starts with `& ` for a descendant.", "Remove `& `.")),
-        Head::Parent(ParentRelation::DescendantTag) => Some(("The selector starts with `& ` for a descendant tag.", "Change `& ` to `> ` for a child, or give the tag a class name.")),
         Head::Pseudo => Some((
             "A nested selector that starts with `:` selects each descendant that matches it, not the parent.",
             "Add `&` before the `:`.",
