@@ -68,3 +68,26 @@ impl Diagnostic {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn ian_lint_diagnostic_has_the_fix_line() {
+        let diagnostic = Diagnostic::ian_lint(
+            Path::new("src/a.css"),
+            2,
+            1,
+            Rule {
+                id: "single-root-selector",
+                reason: Some("reason"),
+            },
+            "`.b` is a second root selector.",
+            "Nest it in `.a`.",
+        );
+        assert_eq!(
+            diagnostic.render(false),
+            "src/a.css:2:1 ian-lint/single-root-selector: `.b` is a second root selector.\n    fix: Nest it in `.a`."
+        );
+    }
+}

@@ -64,3 +64,12 @@ pub const PROJECT_RULES: [Diagnose; 19] = [
     ops_import::diagnose,
     json_camel_case::diagnose,
 ];
+
+#[cfg(test)]
+pub(crate) mod tests {
+    use super::*;
+    pub(crate) fn with_source(path: &Path, source: &str, srcs: &[PathBuf], diagnose: Diagnose) -> Vec<Diagnostic> {
+        let file = RsFile::parse(source).expect("the source is parsed");
+        diagnose(path, &file, srcs)
+    }
+}

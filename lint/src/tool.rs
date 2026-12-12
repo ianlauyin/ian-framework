@@ -39,3 +39,36 @@ fn run(linter: Linter, name: &str, args: &[&str], dir: &Path, parse: impl FnOnce
         }),
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::path::Path;
+
+    use crate::diagnostic::Linter;
+
+    #[test]
+    fn text_that_is_not_the_json_of_the_tool_is_a_parse_error() {
+        let stylelint_failures = ["Error: ENOENT: no such file or directory", "", "{}"].map(|text| stylelint::parse(text, Path::new(".")).unwrap_err());
+        let biome_failures = ["configuration: Biome exited because the configuration resulted in errors.", "[]"].map(|text| biome::parse(text).unwrap_err());
+        assert!(
+            stylelint_failures
+                .iter()
+                .all(|failure| failure.linter == Linter::Stylelint && failure.output.starts_with("output parse error: "))
+        );
+        assert!(
+            biome_failures
+                .iter()
+                .all(|failure| failure.linter == Linter::Biome && failure.output.starts_with("output parse error: "))
+        );
+        assert_eq!(stylelint_failures[2].output, "output parse error: the JSON is not an array of file results");
+        assert_eq!(biome_failures[1].output, "output parse error: the JSON has no `diagnostics` array");
+    }
+
+    #[test]
+    fn tools_do_not_run_with_no_frontend_package() {
+        let root = Path::new("/no/such/folder");
+        assert!(biome::run(root, &[]).unwrap().is_empty());
+        assert!(stylelint::run(root, &[], &[]).unwrap().is_empty());
+    }
+}

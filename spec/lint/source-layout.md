@@ -17,4 +17,5 @@
 - The rule code does not index a slice and does not use a `_` arm for an enum, because the clippy list of the crate does not permit them.
 - A CSS file gives a flat list of its selectors. Each selector has its line and its column.
 - A Rust file gives the syntax tree. `file/rs.rs` gives the line and the column of a span.
-- A test is in `css`, `folder`, `framework`, `rs`, or `ts`. The helpers of a test folder are in its `support.rs`.
+- The unit tests of a source file are in `#[cfg(test)] mod tests` at the end of that file. The helpers of the tests of a rule group are in the `tests` module of the module file of the group.
+- A test that needs the file system is in `tests/framework`. Its helpers are in `support.rs`.

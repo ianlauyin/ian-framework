@@ -45,3 +45,26 @@ impl TsFile {
         self.nodes.get(index).map_or(&Kind::Other, |node| &node.kind)
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::path::Path;
+
+    use crate::file::ts::declared::Declared;
+    use crate::file::ts::kind::Kind;
+
+    #[test]
+    fn array_declaration_keeps_the_position_of_each_name() {
+        let file = TsFile::parse(Path::new("example.ts"), "const [first, , { nested }, last] = values;").expect("the source is parsed");
+        let names = file.nodes.iter().find_map(|node| {
+            if let Kind::Declarator { declared: Declared::Array(names), .. } = &node.kind {
+                Some(names.iter().map(Option::as_deref).collect::<Vec<_>>())
+            } else {
+                None
+            }
+        });
+
+        assert_eq!(names, Some(vec![Some("first"), None, None, Some("last")]));
+    }
+}

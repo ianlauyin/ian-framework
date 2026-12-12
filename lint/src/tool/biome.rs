@@ -50,3 +50,44 @@ pub fn parse(text: &str) -> Result<Vec<Diagnostic>, Failure> {
     }
     Ok(diagnostics)
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::diagnostic::Linter;
+
+    fn lines(diagnostics: &[Diagnostic]) -> Vec<String> {
+        diagnostics.iter().map(|diagnostic| diagnostic.render(false)).collect()
+    }
+
+    #[test]
+    fn biome_json_becomes_diagnostics() {
+        let json = r#"{
+        "summary": {"errors": 1, "warnings": 1, "infos": 1},
+        "diagnostics": [
+            {"severity": "error", "message": "Forbidden non-null assertion.", "category": "lint/style/noNonNullAssertion",
+             "location": {"path": "src/util/a.ts", "start": {"line": 6, "column": 12}, "end": {"line": 6, "column": 17}}, "advices": []},
+            {"severity": "info", "message": "This is an unexpected use of the debugger statement.", "category": "lint/suspicious/noDebugger",
+             "location": {"path": "src/b.ts", "start": {"line": 1, "column": 1}, "end": {"line": 1, "column": 10}}, "advices": []},
+            {"severity": "error", "message": "No such file or directory (os error 2)", "category": "internalError/io",
+             "location": {"path": "/repo/src/c.ts", "start": {"line": 0, "column": 0}, "end": {"line": 0, "column": 0}}, "advices": []}
+        ],
+        "command": "check"
+    }"#;
+        let diagnostics = parse(json).unwrap();
+        assert!(diagnostics.iter().all(|diagnostic| diagnostic.linter == Linter::Biome && diagnostic.fix.is_none()));
+        assert_eq!(
+            lines(&diagnostics),
+            [
+                "src/util/a.ts:6:12 biome/lint/style/noNonNullAssertion: Forbidden non-null assertion.",
+                "src/b.ts:1:1 biome/lint/suspicious/noDebugger: This is an unexpected use of the debugger statement.",
+                "/repo/src/c.ts:1:1 biome/internalError/io: No such file or directory (os error 2)",
+            ]
+        );
+    }
+
+    #[test]
+    fn biome_output_with_no_errors_is_an_empty_list() {
+        assert!(parse(r#"{"summary": {"errors": 0}, "diagnostics": [], "command": "check"}"#).unwrap().is_empty());
+    }
+}

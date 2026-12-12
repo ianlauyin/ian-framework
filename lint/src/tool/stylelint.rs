@@ -95,3 +95,50 @@ pub fn parse(text: &str, root: &Path) -> Result<Vec<Diagnostic>, Failure> {
     }
     Ok(diagnostics)
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::env;
+
+    use crate::diagnostic::Linter;
+
+    fn lines(diagnostics: &[Diagnostic]) -> Vec<String> {
+        diagnostics.iter().map(|diagnostic| diagnostic.render(false)).collect()
+    }
+
+    #[test]
+    fn stylelint_json_becomes_diagnostics() {
+        let root = env::current_dir().unwrap().canonicalize().unwrap();
+        let source = root.join("src/component/Foo/index.css");
+        let json = format!(
+            r##"[{{
+            "source": {source:?}, "deprecations": [{{"text": "The rule `x` is deprecated."}}],
+            "invalidOptionWarnings": [{{"text": "Invalid option for rule `y`."}}],
+            "parseErrors": [{{"line": 3, "column": 2, "stylelintType": "parseError", "text": "Cannot parse the selector."}}],
+            "errored": true,
+            "warnings": [
+                {{"line": 1, "column": 18, "rule": "color-hex-length", "severity": "error", "text": "Expected \"#FFFFFF\" to be \"#FFF\" (color-hex-length)"}},
+                {{"line": 2, "column": 1, "rule": "rule-empty-line-before", "severity": "warning", "text": "Expected empty line before rule (rule-empty-line-before)"}}
+            ]
+        }}]"##
+        );
+        let diagnostics = parse(&json, &root).unwrap();
+        assert!(diagnostics.iter().all(|diagnostic| diagnostic.linter == Linter::Stylelint && diagnostic.fix.is_none()));
+        assert_eq!(
+            lines(&diagnostics),
+            [
+                "src/component/Foo/index.css:1:18 stylelint/color-hex-length: Expected \"#FFFFFF\" to be \"#FFF\"",
+                "src/component/Foo/index.css:2:1 stylelint/rule-empty-line-before: Expected empty line before rule",
+                "src/component/Foo/index.css:3:2 stylelint/parseError: Cannot parse the selector.",
+                "src/component/Foo/index.css:1:1 stylelint/invalidOption: Invalid option for rule `y`.",
+                "src/component/Foo/index.css:1:1 stylelint/deprecation: The rule `x` is deprecated.",
+            ]
+        );
+    }
+
+    #[test]
+    fn stylelint_output_with_no_errors_is_an_empty_list() {
+        assert!(parse("[]", Path::new(".")).unwrap().is_empty());
+    }
+}
