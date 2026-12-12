@@ -89,5 +89,10 @@ export const Logger = {
 };
 
 function record(input: Omit<EventInput, "context">): void {
-    queue.push(buildEvent(mask, {...input, context}));
+    const event = buildEvent(mask, {...input, context});
+    if (import.meta.env.DEV) {
+        console.info(event);
+    } else {
+        queue.push(event);
+    }
 }

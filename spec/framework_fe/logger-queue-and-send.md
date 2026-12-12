@@ -2,6 +2,7 @@
 
 The browser logger sends events to the log route of `framework_rs`.
 
+- In a DEV build of Vite (`import.meta.env.DEV`), the logger does not send the events. It prints each event to the console with `console.info`, so a local server needs no log route. The rules below are for a production build.
 - `init` gets the mask patterns and the send interval. A second `init` throws.
 - The default send interval is 60 seconds. An interval of less than 1 second throws, because the log route allows 10 requests each second from one IP address after the burst, and many browsers can share one IP address.
 - One beacon holds a maximum of 60,000 bytes, because the browser refuses a larger beacon. A large queue goes in more than one beacon. An event that is larger than that limit is dropped.

@@ -11,7 +11,7 @@
         "experimentalDecorators": true,
         "jsx": "preserve",
         "jsxImportSource": "@solidjs/web",
-        "types": []
+        "types": ["vite/client"]
     },
     "include": ["src", "tests"]
 }

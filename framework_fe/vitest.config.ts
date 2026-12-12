@@ -5,6 +5,9 @@ export default defineConfig({
     plugins: [solidPlugin({ssr: false})],
     test: {
         unstubGlobals: true,
+        unstubEnvs: true,
+        // The tests run as a production build, so the logger sends the events and does not print them.
+        env: {DEV: ""},
         restoreMocks: true,
         projects: [
             {

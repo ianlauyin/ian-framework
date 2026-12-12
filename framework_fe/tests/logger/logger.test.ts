@@ -68,6 +68,25 @@ function setup(): void {
 }
 
 describe("Logger", () => {
+    it("prints each event to the console and sends nothing in a DEV build", async () => {
+        setup();
+        vi.stubEnv("DEV", true);
+        const info = vi.spyOn(console, "info").mockImplementation(() => undefined);
+        const Logger = await loadLogger();
+        Logger.init({maskPatterns: []});
+
+        Logger.info("started", {code: 1});
+        Logger.error("boom", new Error("it broke"));
+        hidePage();
+        await vi.advanceTimersByTimeAsync(60_000);
+
+        expect(info).toHaveBeenCalledTimes(2);
+        expect(info).toHaveBeenNthCalledWith(1, expect.objectContaining({action: "started", level: "info", extra: {code: 1}}));
+        expect(info).toHaveBeenNthCalledWith(2, expect.objectContaining({action: "boom", level: "error", errorMessage: "it broke"}));
+        expect(sendBeacon).not.toHaveBeenCalled();
+        expect(fetchLog).not.toHaveBeenCalled();
+    });
+
     it("sends the queued events as one batch on each 1 minute interval", async () => {
         setup();
         const Logger = await loadLogger();
