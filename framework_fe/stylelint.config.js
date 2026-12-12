@@ -6,9 +6,6 @@ export default {
     reportInvalidScopeDisables: true,
     reportNeedlessDisables: true,
     reportUnscopedDisables: true,
-    // The rules of Stylelint that `stylelint-config-standard` does not set.
-    // Not set: the `*-list` and `*-pattern` rules, which need project data, the `*-layout-mappings` rules and
-    // `color-no-hex`, and `max-nesting-depth`, `selector-max-*`, `selector-no-qualifying-type`, which `ian-lint` decides.
     rules: {
         "no-descending-specificity": null,
         "rule-empty-line-before": ["always", {except: ["first-nested", "after-single-line-comment"]}],
