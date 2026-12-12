@@ -7,3 +7,5 @@
 - `no-framework-alias`: Only the `project` ruleset runs it. An alias on an `ian_framework_rs` import is an error. `as _` is not an alias. A `use` in a function body and a test file are checked.
 - `super-path`: A `super::super` path is an error.
 - `ops-import`: Only the `project` ruleset runs it. A `use` and a path that start with `crate::ops` are each an error outside the `ops` module. The `ops` module is the `ops` folder and `ops.rs` directly in the src folder. `main.rs` directly in the src folder is not checked. A path that starts with `super` is not checked. A test file is not checked.
+- `single-import`: Only the `project` ruleset runs it. A `use` with braces is an error, also with one name in the braces. `*` is permitted. Each `use` is checked, also a `use` in a function body and in a test file.
+- `no-super`: Only the `project` ruleset runs it. A `use` and a path that start with `super` are each an error in each file. `pub(super)` is not an error.

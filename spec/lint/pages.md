@@ -2,7 +2,8 @@
 
 Only the `project` ruleset runs these rules. The page folder is `page` directly in the src folder, and it is the root page.
 
-- `page-context`: It checks `page/{page}/context.ts`. `context.ts` directly in `page` and `context.ts` in a deeper folder are not checked. A page with no `context.ts` is not an error.
+- `page-context`: It checks the `context.ts` of each page, and `context.ts` directly in `page`, which is the context of the root page. A `context.ts` in a folder that is not a page is not checked. A page with no `context.ts` is not an error.
+- `page-context`: The names come from the folder of the page. The name of the root page is `main`. The class has the name `{Page}Page`. The class has a property `name` with the page name in camel case as a string literal. The file exports the constant `{page}Page` with the value `registerPage(new {Page}Page())`. The file can import `registerPage` with an alias, because the page `register` has an export with that name.
 - `page-context`: The file imports `PageContext` from `ian-framework-fe` with no alias and has an exported class that extends `PageContext` by a plain name. The file has the constant `initialState`, and its type is a name that the file imports from `./type`.
 - `page-context`: A class that extends `PageContext<object>` has no store, and that file does not need `initialState`. When that file has `initialState`, its type is checked.
 - `page-import`: A page is a folder below `page` with a name that starts with a lowercase letter, with only pages between it and `page`. A folder with a different name, such as `Main`, is a part of its page and is not a page.

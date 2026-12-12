@@ -1,4 +1,4 @@
-//! Each `index.css` of a component has only one root selector.
+//! Each `index.css` of a component or a module, and each CSS file of a page, has only one root selector.
 //!
 //! The root selector is the first selector at the top level of the file.
 //! A top-level `@media`, `@supports`, `@container` or `@layer` block can contain the root selector again.
@@ -22,7 +22,8 @@ pub const RULE: Rule = Rule {
 pub fn diagnose(path: &Path, file: &CssFile, srcs: &[PathBuf]) -> Vec<Diagnostic> {
     let mut diagnostics = Vec::new();
     let place = Place::new(path, srcs);
-    if !path.ends_with("index.css") || !(place.in_folder("component") || place.in_folder("module")) {
+    let is_checked = place.in_folder("page") || (path.ends_with("index.css") && (place.in_folder("component") || place.in_folder("module")));
+    if !is_checked {
         return diagnostics;
     }
     let Some(root) = file.selectors.first() else {

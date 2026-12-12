@@ -45,7 +45,7 @@ const FILES: &[(&str, &[u8])] = &[
 
 #[test]
 fn a_project_with_no_error_passes() {
-    let files: &[(&str, &[u8])] = &[("api/src/lib.rs", b"pub fn run() {}\n"), ("web/src/a.ts", b"export const a = 1;\n"), ("web/src/a.css", b"a {}\n")];
+    let files: &[(&str, &[u8])] = &[("api/src/lib.rs", b"pub fn run() {}\n"), ("web/src/a.ts", b"export const a = 1;\n"), ("web/src/style/a.css", b"a {}\n")];
     let report = report("run-ok", files, Side::All);
     assert!(report.is_empty());
 }

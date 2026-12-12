@@ -8,3 +8,5 @@ Only the `project` ruleset runs these rules. An ajax file is a file below `util/
 - `ajax-name`: Each exported function declaration has the name `{name}{handler}Ajax`. The handler part starts a new word, and it can be empty. A file with no exported function declaration is an error.
 - `ajax-name` does not check the name or the place of a type.
 - `ajax-no-extends`: Each class with `extends` and each interface with `extends` is an error. A test file is checked.
+- `ajax-import`: Only `module/{module}/index.ts` can import a value from a file below `util/ajax/api`. Each other file can import only a type: `import type {A}`, or `import {type A, type B}`. An import with `type` only on some names is a value import.
+- `ajax-import`: An `import`, a re-export with `from`, and an `import()` are each checked. An alias path and a relative path are each checked. A test file is not checked.

@@ -6,11 +6,18 @@
 // Declare `const initialState` with the store type from `./type`.
 // The type of `initialState` does not come from `./type`.
 // Give `initialState` the store type from `./type`.
+// The class of the page context does not have the name `{class}`.
+// Name the class `{class}`.
+// The class `{class}` has no property `name` with the value `"{name}"`.
+// Add `protected readonly name = "{name}";` to the class.
+// The page context does not export `{export}` as `registerPage(new {class}())`.
+// Add `export const {export} = registerPage(new {class}());`.
 // Why a lint rule: Each page context has the same shape, and the store type of a page is in one file.
 
 use std::path::{Path, PathBuf};
 
 use crate::diagnostic::Diagnostic;
+use crate::file::case::Case;
 use crate::file::place::Place;
 use crate::file::ts::TsFile;
 use crate::file::ts::declared::Declared;
@@ -28,12 +35,21 @@ const BASE: &str = "PageContext";
 const PACKAGE: &str = "ian-framework-fe";
 const INITIAL: &str = "initialState";
 const TYPES: &str = "./type";
+const REGISTER: &str = "registerPage";
+/// The name of the root page: `context.ts` directly in `page`.
+const ROOT_PAGE: &str = "main";
 
 pub fn diagnose(path: &Path, file: &TsFile, srcs: &[PathBuf]) -> Vec<Diagnostic> {
     let place = Place::new(path, srcs);
-    let ["page", _, "context.ts"] = place.parts()[..] else {
+    let parts = place.parts();
+    let ["page", pages @ .., "context.ts"] = &*parts else {
         return Vec::new();
     };
+    // A page is a folder with a name that starts with a lowercase letter, with only pages between it and `page`.
+    if !pages.iter().all(|name| name.starts_with(|first: char| first.is_ascii_lowercase())) {
+        return Vec::new();
+    }
+    let page = pages.last().copied().unwrap_or(ROOT_PAGE);
     let mut diagnostics = Vec::new();
     if !imports(file, PACKAGE).iter().any(|(imported, local)| *imported == BASE && *local == BASE) {
         diagnostics.push(Diagnostic::ian_lint(
@@ -45,16 +61,20 @@ pub fn diagnose(path: &Path, file: &TsFile, srcs: &[PathBuf]) -> Vec<Diagnostic>
             format!("Import `{BASE}` from `{PACKAGE}`."),
         ));
     }
-    // The types in `extends PageContext<...>` of the exported class.
-    let class = children(file, 0).find_map(|(statement, _)| {
+    // The exported class, with the types in `extends PageContext<...>`.
+    let class = children(file, 0).find_map(|(statement, node)| {
         let (class, true) = declaration(file, statement) else {
             return None;
         };
-        let Kind::Class { extends, extends_types, .. } = file.kind(class) else {
+        let Kind::Class { name, extends, extends_types, .. } = file.kind(class) else {
             return None;
         };
-        (extends.as_deref() == Some(BASE)).then_some(extends_types)
+        (extends.as_deref() == Some(BASE)).then_some((class, node, name.as_deref().unwrap_or_default(), extends_types))
     });
+    if let Some((class, node, name, _)) = class {
+        check_names(&mut diagnostics, path, file, page, class, node, name);
+    }
+    let class = class.map(|(_, _, _, types)| types);
     if class.is_none() {
         diagnostics.push(Diagnostic::ian_lint(
             path,
@@ -90,6 +110,80 @@ pub fn diagnose(path: &Path, file: &TsFile, srcs: &[PathBuf]) -> Vec<Diagnostic>
         }
     }
     diagnostics
+}
+
+/// The names that come from the folder of the page: the class, the `name` property, and the registered page.
+fn check_names(diagnostics: &mut Vec<Diagnostic>, path: &Path, file: &TsFile, page: &str, class: NodeIndex, node: &Node, found_name: &str) {
+    let page_name = Case::Camel.convert(page);
+    let class_name = format!("{}Page", Case::Pascal.convert(page));
+    let export = format!("{page_name}Page");
+    if found_name != class_name {
+        diagnostics.push(Diagnostic::ian_lint(
+            path,
+            node.line,
+            node.column,
+            RULE,
+            format!("The class of the page context does not have the name `{class_name}`."),
+            format!("Name the class `{class_name}`."),
+        ));
+    }
+    let properties = children(file, class)
+        .filter(|(_, child)| matches!(child.kind, Kind::ClassBody))
+        .flat_map(|(body, _)| children(file, body));
+    let has_name = properties.into_iter().any(|(_, property)| {
+        let Kind::ClassProperty { name, value: Some(value), .. } = &property.kind else {
+            return false;
+        };
+        name == "name" && matches!(file.kind(*value), Kind::String { value } if *value == page_name)
+    });
+    if !has_name {
+        diagnostics.push(Diagnostic::ian_lint(
+            path,
+            node.line,
+            node.column,
+            RULE,
+            format!("The class `{class_name}` has no property `name` with the value `\"{page_name}\"`."),
+            format!("Add `protected readonly name = \"{page_name}\";` to the class."),
+        ));
+    }
+    // The page `register` imports `registerPage` with an alias, because its export has that name.
+    let register = imports(file, PACKAGE).into_iter().find(|(imported, _)| *imported == REGISTER).map_or(REGISTER, |(_, local)| local);
+    let is_registered = declarations(file).any(|(variables, declaration, exported)| {
+        exported
+            && matches!(declaration.kind, Kind::Variables { is_const: true, .. })
+            && children(file, variables).any(|(_, declarator)| {
+                let Kind::Declarator {
+                    declared: Declared::Name(declared),
+                    init: Some(init),
+                    ..
+                } = &declarator.kind
+                else {
+                    return false;
+                };
+                let Kind::Call { callee, arguments } = file.kind(*init) else {
+                    return false;
+                };
+                let [argument] = arguments[..] else {
+                    return false;
+                };
+                let Kind::New { callee: created, .. } = file.kind(argument) else {
+                    return false;
+                };
+                declared.text == export
+                    && matches!(file.kind(*callee), Kind::Identifier { name, .. } if *name == register)
+                    && matches!(file.kind(*created), Kind::Identifier { name, .. } if *name == class_name)
+            })
+    });
+    if !is_registered {
+        diagnostics.push(Diagnostic::ian_lint(
+            path,
+            node.line,
+            node.column,
+            RULE,
+            format!("The page context does not export `{export}` as `{REGISTER}(new {class_name}())`."),
+            format!("Add `export const {export} = {REGISTER}(new {class_name}());`."),
+        ));
+    }
 }
 
 fn report_type(diagnostics: &mut Vec<Diagnostic>, path: &Path, declarator: &Node) {
@@ -208,12 +302,14 @@ import type {LoginPageStore} from \"./type\";
 const initialState = (): LoginPageStore => ({email: \"\"});
 
 export class LoginPage extends PageContext<LoginPageStore> {
+    protected readonly name = \"login\";
+
     constructor() {
         super(initialState());
     }
 }
 
-export const loginPage = new LoginPage();
+export const loginPage = registerPage(new LoginPage());
 ";
 
     #[test]
@@ -226,14 +322,43 @@ export const loginPage = new LoginPage();
     #[test]
     fn a_file_that_is_not_a_page_context_passes() {
         let source = "export const value = 1;\n";
-        for path in [
-            "web/src/page/login/type.ts",
-            "web/src/page/context.ts",
-            "web/src/page/layout/home/context.ts",
-            "web/src/module/login/context.ts",
-        ] {
+        for path in ["web/src/page/login/type.ts", "web/src/page/login/Main/context.ts", "web/src/module/login/context.ts"] {
             assert!(diagnostics(path, source).is_empty());
         }
+    }
+
+    #[test]
+    fn a_nested_page_and_the_root_page_are_checked() {
+        let nested = SOURCE
+            .replace("LoginPage", "ClientDetailPage")
+            .replace("loginPage", "clientDetailPage")
+            .replace("\"login\"", "\"clientDetail\"");
+        assert!(diagnostics("web/src/page/user-layout/client-detail/context.ts", &nested).is_empty());
+        let root = SOURCE.replace("LoginPage", "MainPage").replace("loginPage", "mainPage").replace("\"login\"", "\"main\"");
+        assert!(diagnostics("web/src/page/context.ts", &root).is_empty());
+        assert_eq!(diagnostics("web/src/page/context.ts", "export const value = 1;\n").len(), 3);
+    }
+
+    #[test]
+    fn a_page_context_with_names_that_are_not_from_the_folder_fails() {
+        let alias = SOURCE
+            .replace("{Logger, PageContext}", "{Logger, PageContext, registerPage as register}")
+            .replace("loginPage = registerPage", "loginPage = register");
+        assert!(diagnostics("web/src/page/login/context.ts", &alias).is_empty());
+        let source = SOURCE.replace("loginPage = registerPage", "loginPage = register");
+        let found = diagnostics("web/src/page/login/context.ts", &source);
+        assert_eq!(problems(&found), ["The page context does not export `loginPage` as `registerPage(new LoginPage())`."]);
+        assert_eq!(found[0].line, 6);
+        assert_eq!(found[0].fix.as_deref().unwrap_or_default(), "Add `export const loginPage = registerPage(new LoginPage());`.");
+        let renamed = diagnostics("web/src/page/sign-in/context.ts", SOURCE);
+        assert_eq!(
+            problems(&renamed),
+            [
+                "The class of the page context does not have the name `SignInPage`.",
+                "The class `SignInPage` has no property `name` with the value `\"signIn\"`.",
+                "The page context does not export `signInPage` as `registerPage(new SignInPage())`.",
+            ]
+        );
     }
 
     #[test]
@@ -279,10 +404,14 @@ class LoginPage extends PageContext<object> {}
 import {PageContext} from \"ian-framework-fe\";
 
 export class LayoutPage extends PageContext<object> {
+    protected readonly name = \"layout\";
+
     constructor() {
         super({});
     }
 }
+
+export const layoutPage = registerPage(new LayoutPage());
 ";
         assert!(diagnostics("web/src/page/layout/context.ts", source).is_empty());
     }
@@ -293,7 +422,11 @@ export class LayoutPage extends PageContext<object> {
 import {PageContext} from \"ian-framework-fe\";
 import type {LoginPageStore} from \"./type\";
 
-export class LoginPage extends PageContext<LoginPageStore> {}
+export class LoginPage extends PageContext<LoginPageStore> {
+    protected readonly name = \"login\";
+}
+
+export const loginPage = registerPage(new LoginPage());
 ";
         let found = diagnostics("web/src/page/login/context.ts", source);
         assert_eq!(problems(&found), ["The page context has no constant `initialState`."]);

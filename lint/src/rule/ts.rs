@@ -1,8 +1,12 @@
+pub mod ajax_import;
 pub mod ajax_name;
 pub mod ajax_no_extends;
 pub mod capture_action_name;
 pub mod component_folder;
+pub mod component_props;
 pub mod declaration_order;
+pub mod file_name;
+pub mod layer_import;
 pub mod module_import;
 pub mod module_registration;
 pub mod module_shape;
@@ -31,7 +35,7 @@ pub const FRAMEWORK_RULES: [Diagnose; 5] = [
     override_method_order::diagnose,
 ];
 
-pub const PROJECT_RULES: [Diagnose; 15] = [
+pub const PROJECT_RULES: [Diagnose; 19] = [
     no_top_level_arrow::diagnose,
     declaration_order::diagnose,
     test_path::diagnose,
@@ -47,6 +51,10 @@ pub const PROJECT_RULES: [Diagnose; 15] = [
     page_action_first::diagnose,
     private_method_order::diagnose,
     override_method_order::diagnose,
+    ajax_import::diagnose,
+    layer_import::diagnose,
+    component_props::diagnose,
+    file_name::diagnose,
 ];
 
 #[cfg(test)]

@@ -2,6 +2,7 @@ pub mod cfg_on_mod;
 pub mod config_import;
 pub mod env_name;
 pub mod exception_code;
+pub mod exception_message;
 pub mod exception_new;
 pub mod impl_order;
 pub mod import_order;
@@ -11,12 +12,16 @@ pub mod no_framework_alias;
 pub mod no_nested_import;
 pub mod no_panic;
 pub mod no_self_import;
+pub mod no_super;
 pub mod ops_import;
 pub mod private_static;
 pub mod result_type;
+pub mod serde_rename_all;
+pub mod single_import;
 pub mod std_env;
 pub mod super_path;
 pub mod test_crate_path;
+pub mod test_mod;
 
 use std::path::{Path, PathBuf};
 
@@ -43,7 +48,7 @@ pub const FRAMEWORK_RULES: [Diagnose; 14] = [
     no_panic::diagnose_framework,
 ];
 
-pub const PROJECT_RULES: [Diagnose; 19] = [
+pub const PROJECT_RULES: [Diagnose; 24] = [
     env_name::diagnose,
     private_static::diagnose,
     super_path::diagnose,
@@ -63,6 +68,11 @@ pub const PROJECT_RULES: [Diagnose; 19] = [
     no_framework_alias::diagnose,
     ops_import::diagnose,
     json_camel_case::diagnose,
+    single_import::diagnose,
+    no_super::diagnose,
+    test_mod::diagnose,
+    exception_message::diagnose,
+    serde_rename_all::diagnose,
 ];
 
 #[cfg(test)]

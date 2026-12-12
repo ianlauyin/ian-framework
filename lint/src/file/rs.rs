@@ -6,6 +6,16 @@ use syn::{Attribute, Item, Meta};
 
 pub struct RsFile {
     pub ast: syn::File,
+    /// The test modules at the top level that `remove_test_items` removed.
+    pub test_modules: Vec<TestModule>,
+}
+
+pub struct TestModule {
+    pub name: String,
+    pub line: u32,
+    pub column: u32,
+    /// The module is the last item of the file.
+    pub is_last: bool,
 }
 
 impl RsFile {
@@ -15,11 +25,25 @@ impl RsFile {
             let (line, column) = position(error.span());
             format!("{line}:{column}: The file does not parse: {error}")
         })?;
-        Ok(Self { ast })
+        Ok(Self { ast, test_modules: Vec::new() })
     }
 
     /// A rule does not check a test in a source file. A test item has a `cfg` that names `test` or a test attribute.
     pub fn remove_test_items(&mut self) {
+        let last = self.ast.items.len().saturating_sub(1);
+        for (index, item) in self.ast.items.iter().enumerate() {
+            if let Item::Mod(module) = item
+                && module.attrs.iter().any(is_test_attr)
+            {
+                let (line, column) = position(module.ident.span());
+                self.test_modules.push(TestModule {
+                    name: module.ident.to_string(),
+                    line,
+                    column,
+                    is_last: index == last,
+                });
+            }
+        }
         remove_tests(&mut self.ast.items);
     }
 }

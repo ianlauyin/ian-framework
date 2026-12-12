@@ -8,6 +8,26 @@ use crate::file::ts::name::Name;
 use crate::file::ts::node::NodeIndex;
 use crate::file::ts::source::Source;
 
+/// `Name = "value"` in an enum.
+pub struct EnumMember {
+    /// The value, when it is a string literal.
+    pub value: Option<String>,
+    pub line: u32,
+    pub column: u32,
+}
+
+impl EnumMember {
+    fn new(source: &Source<'_>, member: &ast::TSEnumMember) -> Self {
+        let (line, column) = source.position(member.span.start);
+        let value = if let Some(ast::Expression::StringLiteral(literal)) = &member.initializer {
+            Some(literal.span.shrink(1).source_text(source.text).to_owned())
+        } else {
+            None
+        };
+        Self { value, line, column }
+    }
+}
+
 pub enum Kind {
     Import {
         from: String,
@@ -102,7 +122,10 @@ pub enum Kind {
     ExpressionStatement {
         expression: NodeIndex,
     },
-    Enum,
+    Enum {
+        name: String,
+        members: Vec<EnumMember>,
+    },
     /// A type alias or an interface.
     TypeDeclaration {
         name: String,
@@ -309,8 +332,11 @@ impl Kind {
             Self::variables(variables)
         } else if let AstKind::VariableDeclarator(declarator) = ast_kind {
             Self::declarator(source, declarator)
-        } else if let AstKind::TSEnumDeclaration(_) = ast_kind {
-            Self::Enum
+        } else if let AstKind::TSEnumDeclaration(declaration) = ast_kind {
+            Self::Enum {
+                name: declaration.id.span.source_text(source.text).to_owned(),
+                members: declaration.body.members.iter().map(|member| EnumMember::new(source, member)).collect(),
+            }
         } else if let AstKind::TSTypeAliasDeclaration(alias) = ast_kind {
             Self::TypeDeclaration {
                 name: alias.id.span.source_text(source.text).to_owned(),

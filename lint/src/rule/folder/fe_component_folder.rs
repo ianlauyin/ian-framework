@@ -1,5 +1,7 @@
 // The component folder has no `index.tsx`.
 // Add an `index.tsx` that exports the component.
+// The file is directly in `component`.
+// Move the file to a component folder.
 // Why a lint rule: Each component is a folder, so a file imports the component by the folder name.
 
 use std::path::{Path, PathBuf};
@@ -16,7 +18,16 @@ pub const RULE: Rule = Rule {
 
 pub fn diagnose(files: &FileTree, srcs: &[PathBuf]) -> Vec<Diagnostic> {
     let folders = files.dirs().into_iter().filter(|path| in_src(path, srcs));
-    folders.flat_map(|path| diagnose_folder(path, files, srcs)).collect()
+    let mut diagnostics: Vec<Diagnostic> = folders.flat_map(|path| diagnose_folder(path, files, srcs)).collect();
+    for src in srcs {
+        let component = without_dot(src).join("component");
+        for path in files.files_below(&component) {
+            if path.parent() == Some(&component) {
+                diagnostics.push(Diagnostic::ian_lint(path, 1, 1, RULE, "The file is directly in `component`.", "Move the file to a component folder."));
+            }
+        }
+    }
+    diagnostics
 }
 
 fn diagnose_folder(path: &Path, files: &FileTree, srcs: &[PathBuf]) -> Vec<Diagnostic> {
@@ -56,6 +67,20 @@ mod tests {
     fn a_folder_that_is_not_a_component_folder_passes() {
         let files = tree(&["web/src/component/Button/index.tsx", "web/src/component/Button/asset/icon.ts", "web/src/page/login/context.ts"]);
         assert!(diagnose(&files, &srcs()).is_empty());
+    }
+
+    #[test]
+    fn a_file_directly_in_the_component_folder_fails() {
+        let files = tree(&["web/src/component/Button/index.tsx", "web/src/component/SaveButton.tsx", "web/src/component/util.ts"]);
+        let found = diagnose(&files, &srcs());
+        let problems: Vec<_> = found.iter().map(|item| (item.path.to_str(), item.problem.as_str())).collect();
+        assert_eq!(
+            problems,
+            [
+                (Some("web/src/component/SaveButton.tsx"), "The file is directly in `component`."),
+                (Some("web/src/component/util.ts"), "The file is directly in `component`."),
+            ]
+        );
     }
 
     #[test]

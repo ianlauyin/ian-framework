@@ -1,5 +1,6 @@
 pub mod global_prefix;
 pub mod nested_selector;
+pub mod page_css;
 pub mod single_root_selector;
 
 use std::path::{Path, PathBuf};
@@ -12,7 +13,7 @@ pub type Diagnose = fn(&Path, &CssFile, &[PathBuf]) -> Vec<Diagnostic>;
 
 pub const FRAMEWORK_RULES: [Diagnose; 1] = [nested_selector::diagnose];
 
-pub const PROJECT_RULES: [Diagnose; 3] = [single_root_selector::diagnose, global_prefix::diagnose, nested_selector::diagnose];
+pub const PROJECT_RULES: [Diagnose; 4] = [single_root_selector::diagnose, global_prefix::diagnose, nested_selector::diagnose, page_css::diagnose];
 
 #[cfg(test)]
 pub(crate) mod tests {

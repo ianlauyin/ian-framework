@@ -19,3 +19,5 @@
 - A Rust file gives the syntax tree. `file/rs.rs` gives the line and the column of a span.
 - The unit tests of a source file are in `#[cfg(test)] mod tests` at the end of that file. The helpers of the tests of a rule group are in the `tests` module of the module file of the group.
 - A test that needs the file system is in `tests/framework`. Its helpers are in `support.rs`.
+- `folder/ajax_pair.rs` is not a rule. It gives each service file with its handler file to the rules `ajax-handler`, `ajax-path`, and `ajax-type`.
+- A rule id can have a file rule and a folder rule: `component-folder`, `module-shape`, and `json-camel-case`.

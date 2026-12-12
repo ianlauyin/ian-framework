@@ -5,7 +5,7 @@
 use std::path::{Path, PathBuf};
 
 use syn::token::Paren;
-use syn::{Attribute, FnArg, GenericArgument, Item, ItemEnum, ItemFn, ItemStruct, PathArguments, ReturnType, Type, TypePath};
+use syn::{Attribute, FnArg, GenericArgument, Item, ItemEnum, ItemStruct, PathArguments, ReturnType, Type, TypePath};
 
 use crate::diagnostic::Diagnostic;
 use crate::file::place::Place;
@@ -18,78 +18,85 @@ pub const RULE: Rule = Rule {
 };
 
 pub fn diagnose(path: &Path, file: &RsFile, srcs: &[PathBuf]) -> Vec<Diagnostic> {
-    let place = Place::new(path, srcs);
-    let parts = place.parts();
-    let Some((_, folders)) = parts.split_last() else {
-        return Vec::new();
-    };
-    if place.in_folder("tests") || !folders.contains(&"router") {
+    if !is_router_file(path, srcs) {
         return Vec::new();
     }
     let mut diagnostics = Vec::new();
-    for item in &file.ast.items {
-        let Item::Fn(handler) = item else {
+    for (name, response) in json_types(file) {
+        let Some((attrs, ident)) = file.ast.items.iter().find_map(|item| local_type(item, &name)) else {
             continue;
         };
-        if handler.sig.asyncness.is_some() {
-            check_handler(handler, &file.ast.items, path, &mut diagnostics);
+        if !camel_case(attrs, response) {
+            diagnostics.push(report(path, ident, response));
         }
     }
     diagnostics
 }
 
-fn check_handler(handler: &ItemFn, items: &[Item], path: &Path, diagnostics: &mut Vec<Diagnostic>) {
-    for arg in &handler.sig.inputs {
-        if let FnArg::Typed(arg) = arg {
-            check_type(&arg.ty, false, items, path, diagnostics);
-        }
-    }
-    if let ReturnType::Type(_, ty) = &handler.sig.output {
-        check_type(ty, true, items, path, diagnostics);
-    }
+/// A file in a `router` folder that is not a test file.
+pub(crate) fn is_router_file(path: &Path, srcs: &[PathBuf]) -> bool {
+    let place = Place::new(path, srcs);
+    let parts = place.parts();
+    let Some((_, folders)) = parts.split_last() else {
+        return false;
+    };
+    !place.in_folder("tests") && folders.contains(&"router")
 }
 
-fn check_type(ty: &Type, response: bool, items: &[Item], path: &Path, diagnostics: &mut Vec<Diagnostic>) {
+pub(crate) fn report(path: &Path, ident: &syn::Ident, response: bool) -> Diagnostic {
+    let request = if response { "response" } else { "request" };
+    let (line, column) = position(ident.span());
+    Diagnostic::ian_lint(
+        path,
+        line,
+        column,
+        RULE,
+        format!("The type `{ident}` in the `Json` {request} of the handler is not camelCase."),
+        "Add `#[serde(rename_all = \"camelCase\")]` to the type.",
+    )
+}
+
+/// The name of each type in `Json<...>` of each handler, and if it is in the response. A name is in the list one time
+/// for a request and one time for a response.
+pub(crate) fn json_types(file: &RsFile) -> Vec<(syn::Ident, bool)> {
+    let mut names: Vec<(syn::Ident, bool)> = Vec::new();
+    for item in &file.ast.items {
+        let Item::Fn(handler) = item else {
+            continue;
+        };
+        if handler.sig.asyncness.is_none() {
+            continue;
+        }
+        let mut found = Vec::new();
+        for arg in &handler.sig.inputs {
+            if let FnArg::Typed(arg) = arg {
+                collect_type(&arg.ty, false, false, &mut found);
+            }
+        }
+        if let ReturnType::Type(_, ty) = &handler.sig.output {
+            collect_type(ty, true, false, &mut found);
+        }
+        for name in found {
+            if !names.contains(&name) {
+                names.push(name);
+            }
+        }
+    }
+    names
+}
+
+fn collect_type(ty: &Type, response: bool, in_json: bool, names: &mut Vec<(syn::Ident, bool)>) {
     let Type::Path(TypePath { path: type_path, .. }) = ty else {
         return;
     };
     let Some(last) = type_path.segments.last() else {
         return;
     };
-    let json = last.ident == "Json";
-    for arg in generic_types(&last.arguments) {
-        if json {
-            check_named(arg, response, items, path, diagnostics);
-        } else {
-            check_type(arg, response, items, path, diagnostics);
-        }
+    if in_json {
+        names.push((last.ident.clone(), response));
     }
-}
-
-fn check_named(ty: &Type, response: bool, items: &[Item], path: &Path, diagnostics: &mut Vec<Diagnostic>) {
-    let Type::Path(TypePath { path: type_path, .. }) = ty else {
-        return;
-    };
-    let Some(last) = type_path.segments.last() else {
-        return;
-    };
     for arg in generic_types(&last.arguments) {
-        check_named(arg, response, items, path, diagnostics);
-    }
-    let Some((attrs, ident)) = items.iter().find_map(|item| local_type(item, &last.ident)) else {
-        return;
-    };
-    if !camel_case(attrs, response) {
-        let (name, request) = (ident, if response { "response" } else { "request" });
-        let (line, column) = position(ident.span());
-        diagnostics.push(Diagnostic::ian_lint(
-            path,
-            line,
-            column,
-            RULE,
-            format!("The type `{name}` in the `Json` {request} of the handler is not camelCase."),
-            "Add `#[serde(rename_all = \"camelCase\")]` to the type.",
-        ));
+        collect_type(arg, response, in_json || last.ident == "Json", names);
     }
 }
 
@@ -98,7 +105,7 @@ fn generic_types(arguments: &PathArguments) -> impl Iterator<Item = &Type> {
     args.into_iter().flatten().filter_map(|arg| if let GenericArgument::Type(ty) = arg { Some(ty) } else { None })
 }
 
-fn local_type<'a>(item: &'a Item, name: &syn::Ident) -> Option<(&'a [Attribute], &'a syn::Ident)> {
+pub(crate) fn local_type<'a>(item: &'a Item, name: &syn::Ident) -> Option<(&'a [Attribute], &'a syn::Ident)> {
     if let Item::Struct(ItemStruct { attrs, ident, .. }) | Item::Enum(ItemEnum { attrs, ident, .. }) = item
         && ident == name
     {
@@ -108,7 +115,7 @@ fn local_type<'a>(item: &'a Item, name: &syn::Ident) -> Option<(&'a [Attribute],
     }
 }
 
-fn camel_case(attrs: &[Attribute], response: bool) -> bool {
+pub(crate) fn camel_case(attrs: &[Attribute], response: bool) -> bool {
     let direction = if response { "serialize" } else { "deserialize" };
     let mut found = false;
     for attr in attrs.iter().filter(|attr| attr.path().is_ident("serde")) {

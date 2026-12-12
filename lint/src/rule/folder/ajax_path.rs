@@ -1,0 +1,227 @@
+// The path of `{function}` is not a string literal.
+// Write the path of the route as a string literal.
+// The path `{path}` is not a route in `{file}`.
+// Use the path of a route of the handler file.
+// The route `{path}` in `{file}` has no `{method}` handler.
+// Use the method of the route.
+// Why a lint rule: A call with a path or a method that the handler file does not have fails only at run time.
+
+use std::collections::BTreeMap;
+use std::path::PathBuf;
+
+use syn::visit::Visit;
+use syn::{Expr, ExprCall, ExprLit, ExprMethodCall, Lit, Macro, visit};
+
+use crate::diagnostic::Diagnostic;
+use crate::file::rs::RsFile;
+use crate::file::rs::macro_body::stmts;
+use crate::file::ts::kind::Kind;
+use crate::file_tree::FileTree;
+use crate::rule::Rule;
+use crate::rule::check::suppress;
+use crate::rule::folder::ajax_pair::ajax_pairs;
+
+pub const RULE: Rule = Rule {
+    id: "ajax-path",
+    reason: Some("A call with a path or a method that the handler file does not have fails only at run time."),
+};
+
+const AJAX: &str = "ajax";
+const UPLOAD: &str = "upload";
+/// `upload` does not add this to its path.
+const UPLOAD_PREFIX: &str = "/api";
+const METHODS: &[&str] = &["get", "post", "put", "delete", "patch"];
+
+pub fn diagnose(files: &FileTree, srcs: &[PathBuf]) -> Vec<Diagnostic> {
+    let mut diagnostics = Vec::new();
+    for pair in ajax_pairs(files, srcs) {
+        let routes = routes(pair.rs);
+        let handler_file = pair.rs_path.display();
+        let mut found = Vec::new();
+        for node in &pair.ts.nodes {
+            let Kind::Call { callee, arguments } = &node.kind else {
+                continue;
+            };
+            let Kind::Identifier { name: function, .. } = pair.ts.kind(*callee) else {
+                continue;
+            };
+            if function != AJAX && function != UPLOAD {
+                continue;
+            }
+            let mut arguments = arguments.iter().map(|argument| pair.ts.kind(*argument));
+            let Some(Kind::String { value: text }) = arguments.next() else {
+                found.push(Diagnostic::ian_lint(
+                    pair.ts_path,
+                    node.line,
+                    node.column,
+                    RULE,
+                    format!("The path of `{function}` is not a string literal."),
+                    "Write the path of the route as a string literal.",
+                ));
+                continue;
+            };
+            let (path, method) = if function == UPLOAD {
+                (text.strip_prefix(UPLOAD_PREFIX).unwrap_or(text), Some("post".to_owned()))
+            } else {
+                let method = if let Some(Kind::String { value }) = arguments.next() {
+                    Some(value.to_ascii_lowercase())
+                } else {
+                    None
+                };
+                (text.as_str(), method)
+            };
+            let Some(methods) = routes.get(path) else {
+                found.push(Diagnostic::ian_lint(
+                    pair.ts_path,
+                    node.line,
+                    node.column,
+                    RULE,
+                    format!("The path `{path}` is not a route in `{handler_file}`."),
+                    "Use the path of a route of the handler file.",
+                ));
+                continue;
+            };
+            if let Some(method) = method.filter(|method| !methods.contains(method)) {
+                found.push(Diagnostic::ian_lint(
+                    pair.ts_path,
+                    node.line,
+                    node.column,
+                    RULE,
+                    format!("The route `{path}` in `{handler_file}` has no `{}` handler.", method.to_ascii_uppercase()),
+                    "Use the method of the route.",
+                ));
+            }
+        }
+        suppress(&mut found, pair.ts_source);
+        diagnostics.extend(found);
+    }
+    diagnostics
+}
+
+/// The methods of each path in `.route("/path", get(a).post(b))`.
+fn routes(file: &RsFile) -> BTreeMap<String, Vec<String>> {
+    let mut pass = Routes { routes: BTreeMap::new() };
+    pass.visit_file(&file.ast);
+    pass.routes
+}
+
+struct Routes {
+    routes: BTreeMap<String, Vec<String>>,
+}
+
+impl Visit<'_> for Routes {
+    fn visit_expr_method_call(&mut self, call: &ExprMethodCall) {
+        let mut args = call.args.iter();
+        if call.method == "route"
+            && let Some(Expr::Lit(ExprLit { lit: Lit::Str(path), .. })) = args.next()
+            && let Some(handlers) = args.next()
+        {
+            let mut methods = Methods { methods: Vec::new() };
+            methods.visit_expr(handlers);
+            self.routes.entry(path.value()).or_default().extend(methods.methods);
+        }
+        visit::visit_expr_method_call(self, call);
+    }
+
+    fn visit_macro(&mut self, mac: &Macro) {
+        for stmt in &stmts(mac) {
+            self.visit_stmt(stmt);
+        }
+    }
+}
+
+struct Methods {
+    methods: Vec<String>,
+}
+
+impl Visit<'_> for Methods {
+    fn visit_expr_call(&mut self, call: &ExprCall) {
+        if let Expr::Path(path) = &*call.func
+            && let Some(last) = path.path.segments.last()
+        {
+            self.add(&last.ident);
+        }
+        visit::visit_expr_call(self, call);
+    }
+
+    fn visit_expr_method_call(&mut self, call: &ExprMethodCall) {
+        self.add(&call.method);
+        visit::visit_expr_method_call(self, call);
+    }
+}
+
+impl Methods {
+    fn add(&mut self, ident: &syn::Ident) {
+        let name = ident.to_string();
+        if METHODS.contains(&name.as_str()) {
+            self.methods.push(name);
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::rule::folder::tests::tree_of;
+
+    const HANDLERS: &str = "\
+fn client() -> Router {
+    Router::new()
+        .route(\"/clients\", get(list).post(create))
+        .route(\"/clients/{id}\", routing::put(update))
+        .route(\"/clients/{id}/logo\", post(logo))
+}
+";
+
+    fn problems(service: &str) -> Vec<(u32, String)> {
+        let files = [("web/src/util/ajax/api/client.ts", service), ("api/src/router/api/client.rs", HANDLERS)];
+        let found = diagnose(&tree_of(&files), &[PathBuf::from("web/src"), PathBuf::from("api/src")]);
+        found.into_iter().map(|item| (item.line, item.problem)).collect()
+    }
+
+    #[test]
+    fn a_call_with_a_route_of_the_handler_file_passes() {
+        let service = "\
+export function clientListAjax() {
+    return ajax(\"/clients\", \"GET\");
+}
+export function clientCreateAjax(request) {
+    return ajax(\"/clients\", \"POST\", request);
+}
+export function clientUpdateAjax(id, request) {
+    return ajax(\"/clients/{id}\", \"PUT\", request, {id});
+}
+export function clientLogoAjax(file) {
+    other(\"/no-route\");
+    return upload(\"/api/clients/{id}/logo\", \"file\", file);
+}
+";
+        assert!(problems(service).is_empty());
+    }
+
+    #[test]
+    fn a_call_with_a_different_path_or_method_fails() {
+        let service = "\
+export function clientListAjax(path) {
+    ajax(\"/client\", \"GET\");
+    ajax(\"/clients\", \"DELETE\");
+    ajax(path, \"GET\");
+    ajax(`/clients/${path}`, \"GET\");
+    upload(\"/clients/{id}/logo\", \"file\", file);
+    upload(\"/api/clients/{id}\", \"file\", file);
+    // ian-lint-ignore ajax-path: the route comes later
+    ajax(\"/later\", \"GET\");
+}
+";
+        assert_eq!(
+            problems(service),
+            [
+                (2, "The path `/client` is not a route in `api/src/router/api/client.rs`.".to_owned()),
+                (3, "The route `/clients` in `api/src/router/api/client.rs` has no `DELETE` handler.".to_owned()),
+                (4, "The path of `ajax` is not a string literal.".to_owned()),
+                (5, "The path of `ajax` is not a string literal.".to_owned()),
+                (7, "The route `/clients/{id}` in `api/src/router/api/client.rs` has no `POST` handler.".to_owned()),
+            ]
+        );
+    }
+}

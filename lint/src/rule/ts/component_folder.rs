@@ -1,5 +1,7 @@
 // The file has no named export `{name}`.
 // Export the component with the name of its folder.
+// Export the component with the name of its file.
+// Export the component with the name of its page.
 // The props type `{name}` does not have the name `Props`.
 // Name the props type `Props`.
 // The props type does not have the name `Props`.
@@ -15,6 +17,7 @@
 use std::path::{Path, PathBuf};
 
 use crate::diagnostic::Diagnostic;
+use crate::file::case::Case;
 use crate::file::place::Place;
 use crate::file::ts::TsFile;
 use crate::file::ts::declared::Declared;
@@ -31,24 +34,23 @@ pub const RULE: Rule = Rule {
 };
 
 const PROPS: &str = "Props";
+/// The folder of the outermost component of a page. The outermost component of the root page has this name.
+const MAIN: &str = "Main";
 
 pub fn diagnose(path: &Path, file: &TsFile, srcs: &[PathBuf]) -> Vec<Diagnostic> {
     let place = Place::new(path, srcs);
-    let ["component", .., folder, "index.tsx"] = place.parts()[..] else {
+    let parts = place.parts();
+    let Some((component_name, fix, checks_props)) = component_name(&parts) else {
         return Vec::new();
     };
     let mut diagnostics = Vec::new();
-    let Some((start, component)) = children(file, 0).find_map(|(statement, node)| component(file, statement, folder).map(|component| (node.span.start, component))) else {
-        diagnostics.push(Diagnostic::ian_lint(
-            path,
-            1,
-            1,
-            RULE,
-            format!("The file has no named export `{folder}`."),
-            "Export the component with the name of its folder.",
-        ));
+    let Some((start, component)) = children(file, 0).find_map(|(statement, node)| component(file, statement, &component_name).map(|component| (node.span.start, component))) else {
+        diagnostics.push(Diagnostic::ian_lint(path, 1, 1, RULE, format!("The file has no named export `{component_name}`."), fix));
         return diagnostics;
     };
+    if !checks_props {
+        return diagnostics;
+    }
     let Some(props_type) = first_param_type(file, component) else {
         return diagnostics;
     };
@@ -78,6 +80,34 @@ pub fn diagnose(path: &Path, file: &TsFile, srcs: &[PathBuf]) -> Vec<Diagnostic>
         ));
     }
     diagnostics
+}
+
+/// The name of the component of a file, the fix for a file with no export of that name, and if the props type is
+/// checked. The props type of a component of a page is not checked.
+///
+/// In `component`, the name of an `index.tsx` is the name of its folder. In `page`, the name of a different file is the
+/// name of the file, and the name of the `index.tsx` of a page or of its `Main` folder is the name of the page.
+fn component_name(parts: &[&str]) -> Option<(String, &'static str, bool)> {
+    const BY_FOLDER: &str = "Export the component with the name of its folder.";
+    match parts {
+        ["component", .., folder, "index.tsx"] => Some(((*folder).to_owned(), BY_FOLDER, true)),
+        ["page", folders @ .., file] => {
+            let name = file.strip_suffix(".tsx")?;
+            if name != "index" {
+                return Some((name.to_owned(), "Export the component with the name of its file.", false));
+            }
+            let is_page = |folder: &&str| folder.starts_with(|first: char| first.is_ascii_lowercase());
+            match folders.last() {
+                Some(folder) if *folder != MAIN && !is_page(folder) => Some(((*folder).to_owned(), BY_FOLDER, false)),
+                _ => {
+                    let page = folders.iter().take_while(|folder| is_page(folder)).last();
+                    let page_name = page.map_or_else(|| MAIN.to_owned(), |page| Case::Pascal.convert(page));
+                    Some((page_name, "Export the component with the name of its page.", false))
+                }
+            }
+        }
+        _ => None,
+    }
 }
 
 fn check_props(diagnostics: &mut Vec<Diagnostic>, path: &Path, file: &TsFile, component_start: u32) {
@@ -204,9 +234,33 @@ export function Button(props: Props) {
     #[test]
     fn a_file_that_is_not_the_index_of_a_component_passes() {
         let source = "export function Other(props: OtherProps) {}\n";
-        for path in ["web/src/component/Button/part.tsx", "web/src/page/login/Main/index.tsx"] {
+        for path in ["web/src/component/Button/part.tsx", "web/src/module/login/Main/index.tsx", "web/src/page/login/context.ts"] {
             assert!(diagnostics(path, source).is_empty());
         }
+    }
+
+    #[test]
+    fn a_component_of_a_page_has_the_name_of_its_file_its_folder_or_its_page() {
+        let cases = [
+            ("web/src/page/login/Main/BackButton.tsx", "BackButton"),
+            ("web/src/page/login/Main/Form/index.tsx", "Form"),
+            ("web/src/page/login/Main/index.tsx", "Login"),
+            ("web/src/page/user-layout/client-detail/Main/index.tsx", "ClientDetail"),
+            ("web/src/page/user-layout/home/index.tsx", "Home"),
+            ("web/src/page/Main/index.tsx", "Main"),
+            ("web/src/page/Main/Toast/index.tsx", "Toast"),
+        ];
+        for (path, name) in cases {
+            assert!(diagnostics(path, &format!("export function {name}(): JSX.Element {{}}\n")).is_empty(), "{path}");
+            let found = diagnostics(path, "export function Other(): JSX.Element {}\n");
+            assert_eq!(found.len(), 1, "{path}");
+            assert_eq!(found[0].problem, format!("The file has no named export `{name}`."));
+        }
+        let found = diagnostics("web/src/page/login/Main/index.tsx", "export function Main() {}\n");
+        assert_eq!(found[0].fix.as_deref().unwrap_or_default(), "Export the component with the name of its page.");
+        assert!(diagnostics("web/src/page/login/Main/BackButton.tsx", "export function BackButton(props: {id: string}) {}\n").is_empty());
+        let by_file = diagnostics("web/src/page/login/Main/BackButton.tsx", "export function Main() {}\n");
+        assert_eq!(by_file[0].fix.as_deref().unwrap_or_default(), "Export the component with the name of its file.");
     }
 
     #[test]
