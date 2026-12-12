@@ -1,8 +1,6 @@
 // `{specifier}` imports a sibling page.
 // Move the shared code to a parent page folder, to `component/`, or to `util/`.
-// `{specifier}` imports the context of a child page.
-// Hold the value in the state of this page, and let the child page read it.
-// Why a lint rule: A page stays apart from its sibling pages and from the context of its child pages, so a change in one page does not break a different page.
+// Why a lint rule: A page stays apart from its sibling pages, so a change in one page does not break a different page.
 
 use std::path::PathBuf;
 
@@ -18,7 +16,7 @@ use crate::rule::check::suppress;
 
 pub const RULE: Rule = Rule {
     id: "page-import",
-    reason: Some("A page stays apart from its sibling pages and from the context of its child pages, so a change in one page does not break a different page."),
+    reason: Some("A page stays apart from its sibling pages, so a change in one page does not break a different page."),
 };
 
 const FOLDER: &str = "page";
@@ -61,19 +59,6 @@ pub fn diagnose(files: &FileTree, srcs: &[PathBuf]) -> Vec<Diagnostic> {
                 continue;
             };
             let Some(at) = page.iter().zip(pages(target)).position(|(own, other)| own != other) else {
-                if let [.., "context" | "type"] = target
-                    && target.len() > page.len() + 1
-                    && pages(target).len() == target.len()
-                {
-                    found.push(Diagnostic::ian_lint(
-                        path,
-                        literal.line,
-                        literal.column,
-                        RULE,
-                        format!("`{text}` imports the context of a child page."),
-                        "Hold the value in the state of this page, and let the child page read it.",
-                    ));
-                }
                 continue;
             };
             if at + 1 == target.len() && !files.has_dir(&page_folder.join(target.join("/"))) {

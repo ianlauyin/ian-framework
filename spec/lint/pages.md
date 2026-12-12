@@ -7,7 +7,6 @@ Only the `project` ruleset runs these rules. The page folder is `page` directly 
 - `page-context`: A class that extends `PageContext<object>` has no store, and that file does not need `initialState`. When that file has `initialState`, its type is checked.
 - `page-import`: A page is a folder below `page` with a name that starts with a lowercase letter, with only pages between it and `page`. A folder with a different name, such as `Main`, is a part of its page and is not a page.
 - `page-import`: A file in a page can import a file in its own page, in a parent page, or in a child page. A path into a different branch of pages is an error.
-- `page-import`: A file in a page cannot import `context` or `type` of a child page, so a parent page does not call the actions or read the state of a child page. The parent page holds the value that the two pages share, and the child page reads it. The other files of a child page, such as its `Main`, are permitted.
 - `page-import`: When the path ends at the first page name that differs, a folder with that name is a sibling page and a file is a file of a parent page. The file tree gives the answer, so a folder with no checked file below it is not a page.
 - `page-import`: It is a folder rule, because it needs the file tree. It reads the parsed page files of the file tree. An ignore comment stops it.
 - `page-import`: A file of the root page, such as `page/Main/Router.tsx`, and a file outside `page` are not checked. `import type` is checked, because a type also ties two pages.

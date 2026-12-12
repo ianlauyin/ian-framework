@@ -43,23 +43,6 @@ import {PageContext} from \"ian-framework-fe\";
 }
 
 #[test]
-fn the_context_and_the_type_of_a_child_page_fail() {
-    let source = "\
-import {Detail} from \"../detail/Main\";
-import {detailPage} from \"../detail/context\";
-import type {DetailPageStore} from \"page/order/detail/type\";
-import {itemPage} from \"../detail/item/context\";
-import {orderPage} from \"../context\";
-import type {OrderPageStore} from \"../type\";
-";
-    let found = diagnostics("web/src/page/order/Main/index.tsx", source);
-    let lines: Vec<_> = found.iter().map(|item| item.line).collect();
-    assert_eq!(lines, [2, 3, 4]);
-    assert_eq!(found[0].problem, "`../detail/context` imports the context of a child page.");
-    assert_eq!(found[0].fix.as_deref().unwrap_or_default(), "Hold the value in the state of this page, and let the child page read it.");
-}
-
-#[test]
 fn a_component_folder_of_the_root_page_imports_each_page() {
     let source = "\
 import {mainPage} from \"../context\";

@@ -219,25 +219,6 @@ describe(PageContext, () => {
         expect(() => page.action).toThrow();
     });
 
-    it("gives the actions of a parent page to the class of a child page", () => {
-        setup();
-        const parent = registerPage(new TestPage("first"));
-        class ChildPage extends PageContext<object> {
-            protected readonly name = "child";
-
-            constructor() {
-                super({});
-            }
-
-            renameParent(name: string): void {
-                this.parentAction(parent).rename(name);
-            }
-        }
-        new ChildPage().renameParent("second");
-        flush();
-        expect(parent.state.name).toBe("second");
-    });
-
     it("gives state outside the page", () => {
         setup();
         const page = registerPage(new TestPage("first"));

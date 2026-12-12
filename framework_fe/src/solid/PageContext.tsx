@@ -10,8 +10,6 @@ type Own<P> = Exclude<keyof P, "action" | "provide" | "state" | "loading">;
 type PageGetter<P> = {[K in Own<P> as P[K] extends Fn ? never : K]: P[K]};
 type PageStore<P> = P extends {readonly state: infer State} ? State : never;
 
-const instances = new WeakMap<object, PageContext<any>>();
-
 export type PageAction<P> = {[K in Own<P> as P[K] extends Action ? K : never]: P[K]};
 
 export type PageState<P> = PageStore<P> & PageGetter<P>;
@@ -24,7 +22,7 @@ export interface Page<P extends PageContext<any>> {
 }
 
 export function registerPage<P extends PageContext<any>>(page: P): Page<P> {
-    const registered: Page<P> = {
+    return {
         state: pageState(page),
         provide: page.provide,
         get loading(): boolean {
@@ -34,8 +32,6 @@ export function registerPage<P extends PageContext<any>>(page: P): Page<P> {
             return page.action;
         },
     };
-    instances.set(registered, page);
-    return registered;
 }
 
 export abstract class PageContext<State extends object> {
@@ -54,11 +50,6 @@ export abstract class PageContext<State extends object> {
 
     protected get modules(): ModuleActions {
         return moduleMap();
-    }
-
-    // A method of the class has no owner, so it cannot read `action` of the parent page.
-    protected parentAction<P extends PageContext<any>>(parent: Page<P>): PageAction<P> {
-        return instances.get(parent) as P;
     }
 
     protected onEnter(_params: Params): void | Promise<void> {}
