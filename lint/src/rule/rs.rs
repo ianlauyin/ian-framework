@@ -16,7 +16,6 @@ pub mod no_super;
 pub mod ops_import;
 pub mod private_static;
 pub mod result_type;
-pub mod serde_rename_all;
 pub mod single_import;
 pub mod std_env;
 pub mod super_path;
@@ -48,7 +47,7 @@ pub const FRAMEWORK_RULES: [Diagnose; 14] = [
     no_panic::diagnose_framework,
 ];
 
-pub const PROJECT_RULES: [Diagnose; 24] = [
+pub const PROJECT_RULES: [Diagnose; 23] = [
     env_name::diagnose,
     private_static::diagnose,
     super_path::diagnose,
@@ -72,7 +71,6 @@ pub const PROJECT_RULES: [Diagnose; 24] = [
     no_super::diagnose,
     test_mod::diagnose,
     exception_message::diagnose,
-    serde_rename_all::diagnose,
 ];
 
 #[cfg(test)]
