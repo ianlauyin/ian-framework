@@ -1,8 +1,10 @@
 use std::collections::BTreeMap;
 use std::time::Duration;
 
-use chrono::{DateTime, FixedOffset};
-use serde::{Deserialize, Serialize};
+use chrono::DateTime;
+use chrono::FixedOffset;
+use serde::Deserialize;
+use serde::Serialize;
 use serde_json::Number;
 use uuid::Uuid;
 
@@ -154,9 +156,10 @@ fn exception_text(exception: &Exception) -> String {
 }
 
 #[cfg(test)]
-mod tests {
+mod test {
     use super::*;
-    use crate::{exception, logging};
+    use crate::exception;
+    use crate::logging;
 
     #[test]
     fn a_missing_schema_field_is_rejected() {
@@ -218,7 +221,7 @@ mod tests {
         let value: serde_json::Value = serde_json::from_str(&json).unwrap();
         assert!(value.get("app").is_none());
         assert!(value.get("project").is_none());
-        logging::tests::assert_uuid_v7(value["id"].as_str().unwrap());
+        logging::test::assert_uuid_v7(value["id"].as_str().unwrap());
         assert!(value["context"].as_object().unwrap().is_empty());
         assert_eq!(value["action"], "");
         assert!(value.get("request").is_none());
@@ -298,7 +301,7 @@ mod tests {
         let error = LogEvent::error("a", "boom");
         assert_eq!(error.level, LogLevel::Error);
         assert_eq!(error.error_message.as_deref(), Some("boom"));
-        logging::tests::assert_uuid_v7(&error.id);
+        logging::test::assert_uuid_v7(&error.id);
         assert!(error.context.is_empty());
         assert!(error.extra.is_empty());
     }

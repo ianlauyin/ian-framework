@@ -19,6 +19,8 @@ pub const RULE: Rule = Rule {
 };
 
 const FRAMEWORK: &str = "ian_framework_rs";
+/// The functions of `config` that `#[derive(Config)]` calls.
+const CONFIG_READS: &[&str] = &["env", "secret"];
 const SECRETS: &[&str] = &["secret_manager", "SecretManager"];
 
 pub fn diagnose(path: &Path, file: &RsFile, srcs: &[PathBuf]) -> Vec<Diagnostic> {
@@ -101,6 +103,13 @@ fn restricted<'a>(idents: &[&'a Ident]) -> Option<(String, &'a Ident)> {
     {
         return Some((format!("{FRAMEWORK}::env"), second));
     }
+    if let [first, second, third, ..] = idents
+        && *first == FRAMEWORK
+        && *second == "config"
+        && CONFIG_READS.iter().any(|name| **third == name)
+    {
+        return Some((format!("{FRAMEWORK}::config::{third}"), third));
+    }
     idents
         .windows(2)
         .filter_map(|pair| if let [first, second] = pair { Some((first, second)) } else { None })
@@ -180,6 +189,27 @@ fn sample(env: u8) -> u8 {
             assert_eq!(found[8].problem, found[3].problem);
             assert!(found.iter().all(|item| item.fix.as_deref().unwrap_or_default() == found[0].fix.as_deref().unwrap_or_default()));
         }
+    }
+
+    #[test]
+    fn a_config_read_function_fails() {
+        let source = "\
+use ian_framework_rs::config::Config;
+use ian_framework_rs::config::secret;
+
+fn load(errors: &mut Vec<Exception>) -> Option<String> {
+    ian_framework_rs::config::env(NAME, errors)
+}
+";
+        let found = with_source(Path::new("api/src/app.rs"), source, &srcs(), diagnose);
+        let problems: Vec<_> = found.iter().map(|item| (item.line, item.problem.as_str())).collect();
+        assert_eq!(
+            problems,
+            [
+                (2, "`ian_framework_rs::config::secret` is used outside `config.rs`."),
+                (5, "`ian_framework_rs::config::env` is used outside `config.rs`."),
+            ]
+        );
     }
 
     #[test]

@@ -1,7 +1,9 @@
 use std::error::Error as _;
 use std::net::TcpListener;
 
-use ian_framework_rs::logging::{HttpLogShipper, LogEvent, LogShipper as _};
+use ian_framework_rs::logging::HttpLogShipper;
+use ian_framework_rs::logging::LogEvent;
+use ian_framework_rs::logging::LogShipper as _;
 
 #[tokio::test]
 async fn a_ship_error_does_not_hold_the_request_url() {

@@ -1,6 +1,6 @@
 # Pages
 
-Only the `project` ruleset runs these rules. The page folder is `page` directly in the src folder, and it is the root page.
+The page folder is `page` directly in the src folder, and it is the root page.
 
 - `page-context`: It checks the `context.ts` of each page, and `context.ts` directly in `page`, which is the context of the root page. A `context.ts` in a folder that is not a page is not checked. A page with no `context.ts` is not an error.
 - `page-context`: The names come from the folder of the page. The name of the root page is `main`. The class has the name `{Page}Page`. The class has a property `name` with the page name in camel case as a string literal. The file exports the constant `{page}Page` with the value `registerPage(new {Page}Page())`. The file can import `registerPage` with an alias, because the page `register` has an export with that name.

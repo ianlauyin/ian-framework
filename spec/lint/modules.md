@@ -1,6 +1,6 @@
 # Modules
 
-Only the `project` ruleset runs these rules. The module folder is `module` directly in the src folder.
+The module folder is `module` directly in the src folder.
 
 - `module-shape` (folder rule): When the `module` folder exists, it must have `index.ts`. Each module folder has an `index.ts` and a `type.ts`. A TypeScript file directly in `module`, other than `index.ts`, is an error. A folder deeper in a module folder is not checked.
 - `module-shape` (TypeScript rule): It checks `module/{module}/index.ts`. The names come from the folder name. A `-` and a `_` each start a new word.

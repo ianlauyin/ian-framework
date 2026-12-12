@@ -1,15 +1,20 @@
 use std::io;
-use std::path::{Path, PathBuf};
+use std::path::Path;
+use std::path::PathBuf;
 
 use axum::Router;
 use axum::body::Body;
-use axum::http::{Request, StatusCode, header};
-use axum::response::{IntoResponse as _, Response};
+use axum::http::Request;
+use axum::http::StatusCode;
+use axum::http::header;
+use axum::response::IntoResponse as _;
+use axum::response::Response;
 use tokio::fs;
 
 use crate::exception;
 use crate::exception::Severity;
-use crate::http::error_code::{INTERNAL_ERROR, NOT_FOUND};
+use crate::http::error_code::INTERNAL_ERROR;
+use crate::http::error_code::NOT_FOUND;
 use crate::logging::LogEvent;
 use crate::logging::record;
 
@@ -103,11 +108,12 @@ fn internal_error(action: &str, path: &Path, message: &'static str, error: io::E
 }
 
 #[cfg(test)]
-mod tests {
+mod test {
     use super::*;
     use axum::body::to_bytes;
+    use std::env;
     use std::fs;
-    use std::{env, process};
+    use std::process;
     use tokio::sync::Mutex;
     use tower::ServiceExt as _;
 

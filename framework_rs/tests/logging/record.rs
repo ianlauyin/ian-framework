@@ -1,6 +1,7 @@
 use ian_framework_rs::logging::*;
 
-use crate::logging::{buffered_events, global_logger};
+use crate::logging::buffered_events;
+use crate::logging::global_logger;
 
 #[test]
 fn it_puts_the_masked_event_in_the_buffer_of_the_logger() {

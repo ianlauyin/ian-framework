@@ -1,12 +1,17 @@
+pub mod comment;
 pub(crate) mod item;
 pub(crate) mod macro_body;
 
 use proc_macro2::{Span, TokenStream, TokenTree};
 use syn::{Attribute, Item, Meta};
 
+use crate::file::rs::comment::Comment;
+
 pub struct RsFile {
     pub ast: syn::File,
-    /// The test modules at the top level that `remove_test_items` removed.
+    /// All comments of the file, also the comments in a test item.
+    pub comments: Vec<Comment>,
+    /// The inline test modules at the top level that `remove_test_items` removed.
     pub test_modules: Vec<TestModule>,
 }
 
@@ -25,7 +30,11 @@ impl RsFile {
             let (line, column) = position(error.span());
             format!("{line}:{column}: The file does not parse: {error}")
         })?;
-        Ok(Self { ast, test_modules: Vec::new() })
+        Ok(Self {
+            ast,
+            comments: comment::comments(source),
+            test_modules: Vec::new(),
+        })
     }
 
     /// A rule does not check a test in a source file. A test item has a `cfg` that names `test` or a test attribute.
@@ -33,6 +42,7 @@ impl RsFile {
         let last = self.ast.items.len().saturating_sub(1);
         for (index, item) in self.ast.items.iter().enumerate() {
             if let Item::Mod(module) = item
+                && module.content.is_some()
                 && module.attrs.iter().any(is_test_attr)
             {
                 let (line, column) = position(module.ident.span());

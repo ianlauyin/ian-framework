@@ -1,7 +1,8 @@
 use std::time::Duration;
 
 use axum::Router;
-use axum::extract::{Json, State};
+use axum::extract::Json;
+use axum::extract::State;
 use axum::http::StatusCode;
 use axum::routing::post;
 use tokio::net::TcpListener;
@@ -9,7 +10,10 @@ use tokio::sync::mpsc;
 use tokio::sync::mpsc::UnboundedSender;
 use tokio::time::timeout;
 
-use ian_framework_rs::logging::{HttpLogShipper, LogLevel, LogRequest, Logger};
+use ian_framework_rs::logging::HttpLogShipper;
+use ian_framework_rs::logging::LogLevel;
+use ian_framework_rs::logging::LogRequest;
+use ian_framework_rs::logging::Logger;
 use ian_framework_rs::shutdown::ShutdownReceiver;
 
 #[tokio::test]

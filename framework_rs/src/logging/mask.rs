@@ -1,6 +1,7 @@
 use std::borrow::Cow;
 
-use super::{LogEvent, LogValue};
+use super::LogEvent;
+use super::LogValue;
 use crate::exception;
 use crate::exception::Exception;
 
@@ -101,10 +102,12 @@ fn compile(pattern: &str, source: &str) -> Result<regex::Regex, Exception> {
 }
 
 #[cfg(test)]
-mod tests {
+mod test {
     use super::*;
     use crate::logging::Logger;
-    use crate::logging::tests::{default_shipper, http_shipper, logger};
+    use crate::logging::test::default_shipper;
+    use crate::logging::test::http_shipper;
+    use crate::logging::test::logger;
 
     fn buffered() -> Logger {
         logger(http_shipper("api", "https://logs.example"))

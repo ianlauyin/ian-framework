@@ -40,7 +40,7 @@ impl SessionCookie {
 }
 
 #[cfg(test)]
-mod tests {
+mod test {
     use super::*;
     use axum::http::header::COOKIE;
 

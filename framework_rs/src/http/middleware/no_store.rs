@@ -1,5 +1,6 @@
 use axum::extract::Request;
-use axum::http::{HeaderValue, header};
+use axum::http::HeaderValue;
+use axum::http::header;
 use axum::middleware::Next;
 use axum::response::Response;
 
@@ -14,7 +15,7 @@ pub async fn no_store(request: Request, next: Next) -> Response {
 }
 
 #[cfg(test)]
-mod tests {
+mod test {
     use super::*;
     use axum::Router;
     use axum::body::Body;

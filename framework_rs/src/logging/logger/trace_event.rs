@@ -1,4 +1,5 @@
-use crate::logging::{LogEvent, LogLevel};
+use crate::logging::LogEvent;
+use crate::logging::LogLevel;
 
 pub(crate) fn trace_event(log_event: &LogEvent) {
     let context = serde_json::to_string(&log_event.context).unwrap_or_default();

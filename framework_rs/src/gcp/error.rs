@@ -57,11 +57,12 @@ pub fn error_code(err: &Error) -> &'static str {
 }
 
 #[cfg(test)]
-mod tests {
+mod test {
     use super::*;
     use axum::body::Bytes;
     use axum::http::HeaderMap;
-    use google_cloud_gax::error::rpc::{Code, Status};
+    use google_cloud_gax::error::rpc::Code;
+    use google_cloud_gax::error::rpc::Status;
 
     fn http(status: u16) -> Error {
         Error::http(status, HeaderMap::default(), Bytes::default())

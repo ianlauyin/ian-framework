@@ -5,7 +5,8 @@
 use std::path::{Path, PathBuf};
 
 use syn::spanned::Spanned as _;
-use syn::{GenericArgument, ImplItem, Item, PathArguments, PathSegment, ReturnType, Type, TypeGroup, TypeParen};
+use syn::visit::Visit;
+use syn::{GenericArgument, ImplItem, Item, PathArguments, PathSegment, ReturnType, TraitItem, Type, TypeGroup, TypeParen, visit};
 
 use crate::diagnostic::Diagnostic;
 use crate::file::place::Place;
@@ -39,6 +40,13 @@ fn walk(items: &[Item], path: &Path, diagnostics: &mut Vec<Diagnostic>) {
                 };
                 report_return(&method.sig.output, &method.sig.ident.to_string(), method.span(), path, diagnostics);
             }
+        } else if let Item::Trait(definition) = item {
+            for trait_item in &definition.items {
+                let TraitItem::Fn(method) = trait_item else {
+                    continue;
+                };
+                report_return(&method.sig.output, &method.sig.ident.to_string(), method.span(), path, diagnostics);
+            }
         } else if let Item::Mod(module) = item
             && let Some((_, nested)) = &module.content
         {
@@ -51,10 +59,9 @@ fn report_return(output: &ReturnType, name: &str, span: proc_macro2::Span, path:
     let ReturnType::Type(_, ty) = output else {
         return;
     };
-    let Some(result) = result_segment(ty) else {
-        return;
-    };
-    if returns_exception(result) {
+    let mut results = Results { all_return_exception: true };
+    results.visit_type(ty);
+    if results.all_return_exception {
         return;
     }
     let (line, column) = position(span);
@@ -68,11 +75,18 @@ fn report_return(output: &ReturnType, name: &str, span: proc_macro2::Span, path:
     ));
 }
 
-fn result_segment(ty: &Type) -> Option<&PathSegment> {
-    let Type::Path(path) = bare(ty) else {
-        return None;
-    };
-    path.path.segments.last().filter(|segment| segment.ident == "Result")
+/// Each `Result` at each depth of a type, such as the `Result` in `impl Future<Output = Result<T, E>>`.
+struct Results {
+    all_return_exception: bool,
+}
+
+impl Visit<'_> for Results {
+    fn visit_path_segment(&mut self, segment: &PathSegment) {
+        if segment.ident == "Result" && !returns_exception(segment) {
+            self.all_return_exception = false;
+        }
+        visit::visit_path_segment(self, segment);
+    }
 }
 
 fn returns_exception(result: &PathSegment) -> bool {
@@ -167,6 +181,30 @@ impl Tube {
         assert_eq!(found[1].line, 8);
         assert_eq!(found[1].problem, "`load` does not return `Result<T, Exception>`.");
         assert!(found.iter().all(|item| item.fix.as_deref().unwrap_or_default() == found[0].fix.as_deref().unwrap_or_default()));
+    }
+
+    #[test]
+    fn a_result_in_a_trait_method_and_in_a_type_is_checked() {
+        let source = "\
+trait Field {
+    fn from_value(value: Option<String>) -> Result<Self, Exception>;
+    fn parse(value: &str) -> Result<Self, String>;
+}
+
+fn load() -> impl Future<Output = Result<u8, Exception>> + Send {
+    async { Ok(1) }
+}
+
+fn stream() -> Pin<Box<dyn Stream<Item = Result<Bytes, io::Error>> + Send>> {
+    todo()
+}
+
+fn first() -> Option<Result<u8, &'static str>> {
+    None
+}
+";
+        let lines: Vec<_> = with_source(Path::new("api/src/tube.rs"), source, &[], diagnose).into_iter().map(|item| item.line).collect();
+        assert_eq!(lines, [3, 10, 14]);
     }
 
     #[test]

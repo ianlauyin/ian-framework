@@ -1,7 +1,7 @@
 import {type Params, useInRouter, useParams} from "@solidjs/router";
 import {type Accessor, type Context, createContext, createEffect, createSignal, createStore, type Setter, type Store, type StoreSetter, useContext} from "solid-js";
 import {Logger} from "../logger/logger";
-import {type ModuleActions, moduleMap} from "./Module";
+import {type ModuleActions, moduleMap} from "./module";
 import type {JSX} from "@solidjs/web";
 
 type Fn = (...args: any[]) => any;
@@ -97,7 +97,6 @@ export abstract class PageContext<State extends object> {
     }
 }
 
-// Reads a store field first, then a getter of the page.
 function pageState<P extends PageContext<any>>(page: P): PageState<P> {
     return new Proxy(page, {
         get(target, key) {

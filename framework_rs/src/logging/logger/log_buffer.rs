@@ -69,10 +69,12 @@ impl Default for LogBuffer {
 }
 
 #[cfg(test)]
-mod tests {
+mod test {
     use super::*;
-    use crate::logging::tests::{assert_uuid_v7, default_shipper};
-    use crate::logging::{LogLevel, Logger};
+    use crate::logging::LogLevel;
+    use crate::logging::Logger;
+    use crate::logging::test::assert_uuid_v7;
+    use crate::logging::test::default_shipper;
 
     const LIMIT: usize = CAPACITY / 5 * 4;
 

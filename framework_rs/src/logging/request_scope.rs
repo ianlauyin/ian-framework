@@ -1,11 +1,15 @@
 #![cfg_attr(not(any(feature = "db", feature = "redis")), expect(dead_code))]
 
 use std::collections::BTreeMap;
-use std::sync::{Arc, Mutex, PoisonError};
+use std::sync::Arc;
+use std::sync::Mutex;
+use std::sync::PoisonError;
 use std::time::Duration;
 
 use crate::exception::Exception;
-use crate::logging::{LogEvent, LogValue, record};
+use crate::logging::LogEvent;
+use crate::logging::LogValue;
+use crate::logging::record;
 
 tokio::task_local! {
     static SCOPE: RequestScope;
@@ -38,8 +42,8 @@ impl RequestScope {
     }
 
     pub(crate) fn write_totals(&self, extra: &mut BTreeMap<String, LogValue>) {
-        let totals = *self.totals.lock().unwrap_or_else(PoisonError::into_inner);
-        for (kind, (count, elapsed)) in [("db", totals[0]), ("redis", totals[1])] {
+        let [db, redis] = *self.totals.lock().unwrap_or_else(PoisonError::into_inner);
+        for (kind, (count, elapsed)) in [("db", db), ("redis", redis)] {
             if count > 0 {
                 extra.insert(format!("{kind}_count"), count.into());
                 extra.insert(format!("{kind}_ms"), millis(elapsed).into());
@@ -49,7 +53,11 @@ impl RequestScope {
 
     fn add(&self, kind: OpKind, elapsed: Duration) {
         let mut totals = self.totals.lock().unwrap_or_else(PoisonError::into_inner);
-        let total = &mut totals[kind as usize];
+        let [db, redis] = &mut *totals;
+        let total = match kind {
+            OpKind::Db => db,
+            OpKind::Redis => redis,
+        };
         total.0 += 1;
         total.1 += elapsed;
     }

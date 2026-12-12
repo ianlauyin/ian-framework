@@ -1,6 +1,6 @@
 # Ajax tree and API router
 
-Only the `project` ruleset runs these rules. The ajax tree is `util/ajax/api` directly in a src folder. The API router is `router/api` directly in a src folder.
+The ajax tree is `util/ajax/api` directly in a src folder. The API router is `router/api` directly in a src folder.
 
 - `ajax-tree` is a rule for the two sides. Each `.ts` file in the ajax tree has a handler file in a router tree.
 - The handler file is a `.rs` file with the same path as the `.ts` file, or with the path of a folder that the `.ts` file is in. So one handler file can hold all the handlers of a feature.

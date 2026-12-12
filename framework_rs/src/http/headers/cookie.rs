@@ -1,5 +1,6 @@
 use axum::http::HeaderMap;
-use axum::http::header::{COOKIE, SET_COOKIE};
+use axum::http::header::COOKIE;
+use axum::http::header::SET_COOKIE;
 
 pub fn read_cookie<'a>(headers: &'a HeaderMap, name: &str) -> Option<&'a str> {
     headers
@@ -24,7 +25,7 @@ pub fn sets_cookie(headers: &HeaderMap, name: &str) -> bool {
 }
 
 #[cfg(test)]
-mod tests {
+mod test {
     use super::*;
     use axum::http::HeaderValue;
 

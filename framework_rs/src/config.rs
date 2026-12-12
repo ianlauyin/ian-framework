@@ -6,7 +6,8 @@ use crate::exception;
 use crate::exception::Exception;
 #[cfg(feature = "gcp")]
 use crate::gcp::SecretManager;
-use crate::logging::{LogEvent, Logger};
+use crate::logging::LogEvent;
+use crate::logging::Logger;
 
 pub trait Config: Sized {
     fn load(errors: &mut Vec<Exception>) -> impl Future<Output = Option<Self>> + Send;

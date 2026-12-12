@@ -1,5 +1,6 @@
 use std::error::Error;
-use std::{fmt, iter};
+use std::fmt;
+use std::iter;
 
 #[macro_export]
 macro_rules! exception {
@@ -157,7 +158,7 @@ struct Location {
 }
 
 #[cfg(test)]
-mod tests {
+mod test {
     use super::*;
     use std::io;
 

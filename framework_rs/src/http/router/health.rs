@@ -1,5 +1,6 @@
+use axum::Json;
+use axum::Router;
 use axum::routing::get;
-use axum::{Json, Router};
 use serde::Serialize;
 
 pub fn health_router() -> Router {
@@ -11,15 +12,18 @@ async fn get_health() -> Json<HealthView> {
 }
 
 #[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
 struct HealthView {
     ok: bool,
 }
 
 #[cfg(test)]
-mod tests {
+mod test {
     use super::*;
-    use axum::body::{Body, to_bytes};
-    use axum::http::{Request, StatusCode};
+    use axum::body::Body;
+    use axum::body::to_bytes;
+    use axum::http::Request;
+    use axum::http::StatusCode;
     use tower::ServiceExt as _;
 
     #[tokio::test]

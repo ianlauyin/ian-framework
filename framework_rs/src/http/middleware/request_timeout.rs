@@ -1,8 +1,10 @@
 use std::time::Duration;
 
-use axum::extract::{Request, State};
+use axum::extract::Request;
+use axum::extract::State;
 use axum::middleware::Next;
-use axum::response::{IntoResponse as _, Response};
+use axum::response::IntoResponse as _;
+use axum::response::Response;
 use tokio::time::timeout;
 
 use crate::exception;
@@ -25,10 +27,11 @@ pub async fn request_timeout(
 }
 
 #[cfg(test)]
-mod tests {
+mod test {
     use super::*;
     use axum::Router;
-    use axum::body::{Body, to_bytes};
+    use axum::body::Body;
+    use axum::body::to_bytes;
     use axum::http::StatusCode;
     use axum::middleware::from_fn_with_state;
     use axum::routing::get;

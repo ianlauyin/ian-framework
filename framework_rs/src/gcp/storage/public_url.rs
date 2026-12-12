@@ -8,7 +8,7 @@ pub fn public_url(bucket: &str, object: &str) -> String {
 }
 
 #[cfg(test)]
-mod tests {
+mod test {
     use super::*;
 
     #[test]

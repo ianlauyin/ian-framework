@@ -1,11 +1,14 @@
+pub mod comment;
 pub mod head;
 pub mod selector;
 
 use std::iter;
 
+use crate::file::css::comment::Comment;
 use crate::file::css::selector::{Selector, split_selector_list};
 
 pub struct CssFile {
+    pub comments: Vec<Comment>,
     /// The selectors of all style rules at all nesting levels, in the order of the source. `.a, .b` gives two.
     pub selectors: Vec<Selector>,
 }
@@ -23,6 +26,7 @@ impl CssFile {
     pub fn parse(source: &str) -> Result<Self, String> {
         let bytes = source.as_bytes();
         let line_starts: Vec<usize> = iter::once(0).chain(source.match_indices('\n').map(|(index, _)| index + 1)).collect();
+        let mut comments = Vec::new();
         let mut selectors = Vec::new();
         let mut open_blocks = Vec::new();
         // In an at-rule that has no style rules, such as `@keyframes` or `@font-face`.
@@ -33,6 +37,9 @@ impl CssFile {
             match byte {
                 b'/' if bytes.get(index + 1) == Some(&b'*') => {
                     let end = source.get(index + 2..).and_then(|rest| rest.find("*/")).ok_or("a comment is not closed")?;
+                    let (line, column) = position(source, &line_starts, index);
+                    let text = source.get(index + 2..index + 2 + end).unwrap_or_default().to_owned();
+                    comments.push(Comment { text, line, column });
                     index += 2 + end + 2;
                     continue;
                 }
@@ -85,7 +92,7 @@ impl CssFile {
         if !open_blocks.is_empty() || skip_depth > 0 {
             return Err("a `{` is not closed".to_owned());
         }
-        Ok(Self { selectors })
+        Ok(Self { comments, selectors })
     }
 }
 

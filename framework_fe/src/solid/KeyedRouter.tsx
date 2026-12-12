@@ -1,6 +1,6 @@
 import {createRouter, type RouteDefinition, type RouteSectionProps, useLocation, useNavigate} from "@solidjs/router";
 import {createEffect, createMemo, Show} from "solid-js";
-import {AsyncContent} from "./async";
+import {AsyncContent} from "./AsyncContent";
 import type {JSX} from "@solidjs/web";
 
 export interface KeyedRoutes<Key extends string> {

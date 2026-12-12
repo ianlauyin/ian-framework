@@ -52,7 +52,6 @@ export const Logger = {
         context = Object.fromEntries(Object.entries(context).filter(([key]) => !keys.includes(key)));
     },
 
-    // JSON text of the values for an `extra` field. A nested key that matches a mask pattern has a masked value.
     stringify(values: unknown[]): string {
         return mask.json(values);
     },

@@ -50,7 +50,7 @@ pub fn validate_bucket(bucket_name: &str) -> Result<(), Exception> {
 }
 
 #[cfg(test)]
-mod tests {
+mod test {
     use super::*;
 
     #[test]

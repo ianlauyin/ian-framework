@@ -70,7 +70,7 @@ fn is_cookie_name(name: &str) -> bool {
 }
 
 #[cfg(test)]
-mod tests {
+mod test {
     use super::*;
 
     fn config_with(change: impl FnOnce(&mut SessionConfig)) -> SessionConfig {

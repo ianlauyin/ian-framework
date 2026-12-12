@@ -1,14 +1,21 @@
 use std::collections::BTreeMap;
 
 use axum::http::HeaderMap;
-use chrono::{DateTime, Duration, FixedOffset};
-use serde::{Deserialize, Serialize};
+use chrono::DateTime;
+use chrono::Duration;
+use chrono::FixedOffset;
+use serde::Deserialize;
+use serde::Serialize;
 
 use crate::exception;
 use crate::exception::Exception;
 use crate::http::error_code;
-use crate::http::headers::{client_ip, user_agent};
-use crate::logging::{LogEvent, LogLevel, LogValue, SHIP_CHUNK};
+use crate::http::headers::client_ip;
+use crate::http::headers::user_agent;
+use crate::logging::LogEvent;
+use crate::logging::LogLevel;
+use crate::logging::LogValue;
+use crate::logging::SHIP_CHUNK;
 use crate::time::hkt_now;
 
 const CLIENT_ACTION_MAX_CHARS: usize = 128;
@@ -71,6 +78,7 @@ pub fn snake_case(key: &str) -> String {
     let mut result = String::with_capacity(key.len() + 4);
     for (index, &ch) in chars.iter().enumerate() {
         if ch.is_ascii_uppercase() && index > 0 {
+            // ian-lint-ignore no-panic: `index` is more than 0 and less than the length
             let previous = chars[index - 1];
             let next_is_lower = chars.get(index + 1).is_some_and(char::is_ascii_lowercase);
             if previous.is_ascii_lowercase()
@@ -190,9 +198,10 @@ fn extra_value_ok(value: &LogValue) -> bool {
 }
 
 #[cfg(test)]
-mod tests {
+mod test {
     use super::*;
-    use crate::logging::tests::{assert_uuid_v7, client_log_event};
+    use crate::logging::test::assert_uuid_v7;
+    use crate::logging::test::client_log_event;
     use std::iter;
 
     #[test]

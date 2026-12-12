@@ -23,7 +23,7 @@ pub fn is_token(value: &str) -> bool {
 }
 
 #[cfg(test)]
-mod tests {
+mod test {
     use super::*;
 
     #[test]

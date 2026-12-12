@@ -1,8 +1,12 @@
 use sqlx::PgPool;
 use sqlx::migrate::Migrator;
-use sqlx::postgres::{PgConnectOptions, PgPoolOptions};
+use sqlx::postgres::PgConnectOptions;
+use sqlx::postgres::PgPoolOptions;
 
-use super::error::{DB_CONNECT_FAILED, DB_MIGRATION_FAILED, DB_URL_INVALID, to_exception};
+use super::error::DB_CONNECT_FAILED;
+use super::error::DB_MIGRATION_FAILED;
+use super::error::DB_URL_INVALID;
+use super::error::to_exception;
 use super::ops::with_db_log;
 use super::tx::Tx;
 use crate::exception;
@@ -106,7 +110,7 @@ pub fn parse_url(url: &str) -> Result<PgConnectOptions, Exception> {
 }
 
 #[cfg(test)]
-mod tests {
+mod test {
     use super::*;
 
     #[test]

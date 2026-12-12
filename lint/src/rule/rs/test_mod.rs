@@ -79,6 +79,11 @@ mod tests {
     }
 
     #[test]
+    fn a_line_that_declares_the_test_folder_is_not_checked() {
+        assert!(problems("api/src/main.rs", "#[cfg(test)]\nmod tests;\n\nfn main() {}\n").is_empty());
+    }
+
+    #[test]
     fn a_test_file_is_not_checked() {
         let source = "#[cfg(test)]\nmod tests {}\n\nfn run() {}\n";
         assert!(problems("api/tests/app.rs", source).is_empty());

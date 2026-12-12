@@ -2,7 +2,8 @@ import {createRouter, type RouteSectionProps, useNavigate} from "@solidjs/router
 import {type JSX, render} from "@solidjs/web";
 import {flush} from "solid-js";
 import {describe, expect, it, onTestFinished} from "vitest";
-import {AsyncContent, async} from "../../src/solid/async";
+import {AsyncContent} from "../../src/solid/AsyncContent";
+import {async} from "../../src/solid/async";
 
 let dispose: (() => void) | undefined;
 let navigate: ((path: string) => void) | undefined;

@@ -63,7 +63,7 @@ fn error_response(code: StatusCode, message: impl Into<String>) -> Response {
 }
 
 #[cfg(test)]
-mod tests {
+mod test {
     use super::*;
     use crate::exception;
     use axum::body::to_bytes;

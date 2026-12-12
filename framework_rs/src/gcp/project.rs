@@ -62,7 +62,7 @@ async fn fetch_metadata_project() -> Option<String> {
 }
 
 #[cfg(test)]
-mod tests {
+mod test {
     use super::*;
 
     #[test]

@@ -1,6 +1,6 @@
 # Source layout
 
-- Each rule group (`css`, `ts`, `rs`, `folder`) has one module file that holds the module declarations, the `Diagnose` function type, and the rule lists of each ruleset. There is no rule struct and no file that lists all the rules.
+- Each rule group (`css`, `ts`, `rs`, `folder`) has one module file that holds the module declarations, the `Diagnose` function type, and the rule lists (`configuration-and-rulesets.md`). There is no rule struct and no file that lists all the rules.
 - Each rule file has a `diagnose` function. A file rule gets the path, the file data, and the src folders of its side. A folder rule gets the file tree and the src folders.
 - A rule examines the path first: a rule that does not check a test file returns for a path in `tests`.
 - A rule builds each diagnostic with `Diagnostic::ian_lint` and the line and the column. There is no report helper.
@@ -16,7 +16,7 @@
 - The TypeScript file data has no tree helper: a rule that needs the children or the ancestors of a node has its own private function. This duplication is accepted. `TsFile::kind` gives the kind of a node index.
 - The rule code does not index a slice and does not use a `_` arm for an enum, because the clippy list of the crate does not permit them.
 - A CSS file gives a flat list of its selectors. Each selector has its line and its column.
-- A Rust file gives the syntax tree. `file/rs.rs` gives the line and the column of a span.
+- A Rust file gives the syntax tree and a flat list of its comments. `file/rs.rs` gives the line and the column of a span.
 - The unit tests of a source file are in `#[cfg(test)] mod tests` at the end of that file. The helpers of the tests of a rule group are in the `tests` module of the module file of the group.
 - A test that needs the file system is in `tests/framework`. Its helpers are in `support.rs`.
 - `folder/ajax_pair.rs` is not a rule. It gives each service file with its handler file to the rules `ajax-handler`, `ajax-path`, and `ajax-type`.

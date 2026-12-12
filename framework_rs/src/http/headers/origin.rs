@@ -1,5 +1,6 @@
 use axum::http::HeaderMap;
-use axum::http::header::{HOST, ORIGIN};
+use axum::http::header::HOST;
+use axum::http::header::ORIGIN;
 
 pub fn is_same_origin(headers: &HeaderMap) -> bool {
     if let Some(site) = headers.get("sec-fetch-site") {
@@ -17,7 +18,7 @@ pub fn is_same_origin(headers: &HeaderMap) -> bool {
 }
 
 #[cfg(test)]
-mod tests {
+mod test {
     use super::*;
     use axum::http::HeaderValue;
 

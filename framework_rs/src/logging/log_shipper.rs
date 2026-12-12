@@ -5,10 +5,11 @@ use crate::logging::LogEvent;
 
 mod http_log_shipper;
 
-pub use http_log_shipper::{
-    API_KEY_HEADER_INVALID, HTTP_CLIENT_BUILD_FAILED, HttpLogShipper, LOG_ENCODE_FAILED,
-    LOG_SHIP_FAILED,
-};
+pub use http_log_shipper::API_KEY_HEADER_INVALID;
+pub use http_log_shipper::HTTP_CLIENT_BUILD_FAILED;
+pub use http_log_shipper::HttpLogShipper;
+pub use http_log_shipper::LOG_ENCODE_FAILED;
+pub use http_log_shipper::LOG_SHIP_FAILED;
 
 pub trait LogShipper: Send + Sync {
     fn ship<'a>(

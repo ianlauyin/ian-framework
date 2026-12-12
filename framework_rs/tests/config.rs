@@ -1,6 +1,7 @@
 use std::env;
 use std::ffi::OsStr;
-use std::sync::{Mutex, PoisonError};
+use std::sync::Mutex;
+use std::sync::PoisonError;
 
 use tokio::runtime::Builder;
 

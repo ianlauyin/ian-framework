@@ -1,8 +1,11 @@
-use super::{push_returning, with_db_op};
+use super::push_returning;
+use super::with_db_op;
 use crate::db::builder::PgQueryBuilder;
-use crate::db::error::{DB_INVALID_QUERY, to_exception};
+use crate::db::error::DB_INVALID_QUERY;
+use crate::db::error::to_exception;
 use crate::db::executor::Executor;
-use crate::db::expr::{push_columns, push_ident};
+use crate::db::expr::push_columns;
+use crate::db::expr::push_ident;
 use crate::db::model::Model;
 use crate::db::returning::Returning;
 use crate::exception;

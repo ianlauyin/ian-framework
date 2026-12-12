@@ -1,6 +1,14 @@
-use sqlx::postgres::{PgArguments, PgRow};
-use sqlx::query::{Query, QueryAs, QueryScalar};
-use sqlx::{Arguments as _, AssertSqlSafe, Encode, FromRow, Postgres, Type};
+use sqlx::Arguments as _;
+use sqlx::AssertSqlSafe;
+use sqlx::Encode;
+use sqlx::FromRow;
+use sqlx::Postgres;
+use sqlx::Type;
+use sqlx::postgres::PgArguments;
+use sqlx::postgres::PgRow;
+use sqlx::query::Query;
+use sqlx::query::QueryAs;
+use sqlx::query::QueryScalar;
 
 use super::error::DB_INVALID_QUERY;
 use crate::exception;

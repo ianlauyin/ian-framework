@@ -1,4 +1,5 @@
-use redis::{FromRedisValue, ToRedisArgs};
+use redis::FromRedisValue;
+use redis::ToRedisArgs;
 
 use super::client::Redis;
 use super::error::to_exception;

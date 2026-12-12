@@ -1,7 +1,8 @@
 use std::sync::OnceLock;
 
+use axum::Json;
+use axum::Router;
 use axum::routing::get;
-use axum::{Json, Router};
 use serde::Serialize;
 
 use crate::exception;
@@ -33,15 +34,18 @@ async fn get_version() -> Result<Json<VersionView>, Exception> {
 }
 
 #[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
 struct VersionView {
     version: String,
 }
 
 #[cfg(test)]
-mod tests {
+mod test {
     use super::*;
-    use axum::body::{Body, to_bytes};
-    use axum::http::{Request, StatusCode};
+    use axum::body::Body;
+    use axum::body::to_bytes;
+    use axum::http::Request;
+    use axum::http::StatusCode;
     use tower::ServiceExt as _;
 
     async fn read_version(router: Router) -> String {

@@ -1,4 +1,7 @@
-use chrono::{DateTime, FixedOffset, NaiveDate, Utc};
+use chrono::DateTime;
+use chrono::FixedOffset;
+use chrono::NaiveDate;
+use chrono::Utc;
 
 const HKT_OFFSET_SECS: i32 = 8 * 3600;
 
@@ -16,7 +19,7 @@ pub fn hkt_today() -> NaiveDate {
 }
 
 #[cfg(test)]
-mod tests {
+mod test {
     use super::*;
 
     #[test]

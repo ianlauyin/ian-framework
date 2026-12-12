@@ -1,6 +1,7 @@
 use axum::http::HeaderMap;
 use axum::http::header::AUTHORIZATION;
-use sha2::{Digest as _, Sha256};
+use sha2::Digest as _;
+use sha2::Sha256;
 use subtle::ConstantTimeEq as _;
 
 use crate::validation::token::is_token68;
@@ -24,7 +25,7 @@ pub fn key_matches(token: &str, key: &str) -> bool {
 }
 
 #[cfg(test)]
-mod tests {
+mod test {
     use super::*;
     use axum::http::HeaderValue;
 

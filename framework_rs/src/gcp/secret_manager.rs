@@ -5,9 +5,12 @@ use tokio::sync::OnceCell;
 
 use crate::exception;
 use crate::exception::Exception;
-use crate::gcp::error::{CLIENT_BUILD_FAILED, RESOURCE_NOT_FOUND};
-use crate::gcp::error::{error_code, to_exception};
-use crate::gcp::project::{is_safe_name, resolve_project};
+use crate::gcp::error::CLIENT_BUILD_FAILED;
+use crate::gcp::error::RESOURCE_NOT_FOUND;
+use crate::gcp::error::error_code;
+use crate::gcp::error::to_exception;
+use crate::gcp::project::is_safe_name;
+use crate::gcp::project::resolve_project;
 
 static SECRET_MANAGER: OnceCell<Option<SecretManager>> = OnceCell::const_new();
 
@@ -81,7 +84,7 @@ pub fn parse_secret_value(data: &[u8]) -> Result<String, Exception> {
 }
 
 #[cfg(test)]
-mod tests {
+mod test {
     use super::*;
 
     #[test]

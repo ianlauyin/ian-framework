@@ -1,14 +1,17 @@
-use std::time::{Duration, Instant};
+use std::time::Duration;
+use std::time::Instant;
 
 use redis::FromRedisValue;
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 
 use super::client::Redis;
-use super::error::{REDIS_VALUE_INVALID, to_exception};
+use super::error::REDIS_VALUE_INVALID;
+use super::error::to_exception;
 use crate::exception;
 use crate::exception::Exception;
-use crate::logging::request_scope::{OpKind, record_op};
+use crate::logging::request_scope::OpKind;
+use crate::logging::request_scope::record_op;
 
 const REDIS_SLOW: Duration = Duration::from_millis(100);
 

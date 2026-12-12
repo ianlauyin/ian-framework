@@ -1,27 +1,37 @@
 use std::collections::BTreeMap;
 use std::fmt;
-use std::time::{Duration, Instant};
+use std::time::Duration;
+use std::time::Instant;
 
 use bytes::Bytes;
 use chrono::Utc;
 use google_cloud_auth::signer::Signer;
-use google_cloud_storage::client::{Storage, StorageControl};
+use google_cloud_storage::client::Storage;
+use google_cloud_storage::client::StorageControl;
 use google_cloud_storage::model::Object;
 use google_cloud_wkt::FieldMask;
 
 use crate::exception;
 use crate::exception::Exception;
-use crate::gcp::error::{
-    CLIENT_BUILD_FAILED, PRECONDITION_FAILED, RESOURCE_NOT_FOUND, to_exception,
-};
-use crate::gcp::storage::list::{ListPage, ListQuery};
-use crate::gcp::storage::object::{ObjectMeta, ObjectReader};
+use crate::gcp::error::CLIENT_BUILD_FAILED;
+use crate::gcp::error::PRECONDITION_FAILED;
+use crate::gcp::error::RESOURCE_NOT_FOUND;
+use crate::gcp::error::to_exception;
+use crate::gcp::storage::list::ListPage;
+use crate::gcp::storage::list::ListQuery;
+use crate::gcp::storage::object::ObjectMeta;
+use crate::gcp::storage::object::ObjectReader;
 use crate::gcp::storage::public_url::public_url;
-use crate::gcp::storage::put_request::{PutBody, PutRequest, open_upload_file};
-use crate::gcp::storage::signed_url::{
-    build_signer, content_disposition_value, signed_get, validate_lifetime,
-};
-use crate::gcp::storage::validate::{validate_bucket, validate_metadata, validate_object_name};
+use crate::gcp::storage::put_request::PutBody;
+use crate::gcp::storage::put_request::PutRequest;
+use crate::gcp::storage::put_request::open_upload_file;
+use crate::gcp::storage::signed_url::build_signer;
+use crate::gcp::storage::signed_url::content_disposition_value;
+use crate::gcp::storage::signed_url::signed_get;
+use crate::gcp::storage::signed_url::validate_lifetime;
+use crate::gcp::storage::validate::validate_bucket;
+use crate::gcp::storage::validate::validate_metadata;
+use crate::gcp::storage::validate::validate_object_name;
 use crate::logging::LogEvent;
 use crate::logging::record;
 
@@ -417,7 +427,7 @@ pub fn none_if_not_found<T>(result: Result<T, Exception>) -> Result<Option<T>, E
 }
 
 #[cfg(test)]
-mod tests {
+mod test {
     use super::*;
     use crate::logging::LogLevel;
 

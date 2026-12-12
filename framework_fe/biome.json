@@ -490,7 +490,7 @@
             }
         },
         {
-            "includes": ["src/solid/Module.ts"],
+            "includes": ["src/solid/module.ts"],
             "linter": {
                 "rules": {
                     "suspicious": {
@@ -500,7 +500,7 @@
             }
         },
         {
-            "includes": ["src/solid/Module.ts", "src/solid/PageContext.tsx"],
+            "includes": ["src/solid/module.ts", "src/solid/PageContext.tsx"],
             "linter": {
                 "rules": {
                     "complexity": {

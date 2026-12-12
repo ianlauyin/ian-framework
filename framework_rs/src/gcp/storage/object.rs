@@ -3,7 +3,8 @@ use std::fmt;
 use std::pin::Pin;
 
 use bytes::Bytes;
-use chrono::{DateTime, Utc};
+use chrono::DateTime;
+use chrono::Utc;
 use futures_util::Stream;
 use futures_util::stream;
 use google_cloud_storage::model::Object;
@@ -91,7 +92,7 @@ fn too_large_exception() -> Exception {
 }
 
 #[cfg(test)]
-mod tests {
+mod test {
     use super::*;
 
     #[test]

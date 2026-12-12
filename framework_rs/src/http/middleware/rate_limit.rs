@@ -1,12 +1,19 @@
 use std::collections::HashMap;
-use std::net::{IpAddr, Ipv6Addr};
-use std::sync::{Arc, Mutex, PoisonError};
-use std::time::{Duration, Instant};
+use std::net::IpAddr;
+use std::net::Ipv6Addr;
+use std::sync::Arc;
+use std::sync::Mutex;
+use std::sync::PoisonError;
+use std::time::Duration;
+use std::time::Instant;
 
-use axum::extract::{Request, State};
-use axum::http::{HeaderValue, header};
+use axum::extract::Request;
+use axum::extract::State;
+use axum::http::HeaderValue;
+use axum::http::header;
 use axum::middleware::Next;
-use axum::response::{IntoResponse as _, Response};
+use axum::response::IntoResponse as _;
+use axum::response::Response;
 
 use crate::exception;
 use crate::exception::Exception;
@@ -145,6 +152,7 @@ pub fn limit_key(ip: &str) -> Option<IpAddr> {
     match ip.parse::<IpAddr>().ok()? {
         IpAddr::V6(v6) => {
             let mut octets = v6.octets();
+            // ian-lint-ignore no-panic: `octets` has 16 bytes
             octets[8..].fill(0);
             Some(IpAddr::V6(Ipv6Addr::from(octets)))
         }
@@ -153,10 +161,11 @@ pub fn limit_key(ip: &str) -> Option<IpAddr> {
 }
 
 #[cfg(test)]
-mod tests {
+mod test {
     use super::*;
     use axum::Router;
-    use axum::body::{Body, to_bytes};
+    use axum::body::Body;
+    use axum::body::to_bytes;
     use axum::http::StatusCode;
     use axum::middleware::from_fn_with_state;
     use axum::routing::get;

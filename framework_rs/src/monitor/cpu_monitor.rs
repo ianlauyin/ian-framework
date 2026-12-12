@@ -2,7 +2,8 @@ use std::fs;
 use std::time::Duration;
 
 use tokio::task::JoinHandle;
-use tokio::time::{MissedTickBehavior, interval};
+use tokio::time::MissedTickBehavior;
+use tokio::time::interval;
 
 use crate::exception;
 use crate::exception::Exception;
@@ -155,10 +156,12 @@ fn cannot_read_stat() -> LogEvent {
 }
 
 #[cfg(test)]
-mod tests {
+mod test {
     use super::*;
-    use std::sync::{Arc, Mutex};
-    use tokio::time::{sleep, timeout};
+    use std::sync::Arc;
+    use std::sync::Mutex;
+    use tokio::time::sleep;
+    use tokio::time::timeout;
 
     const INTERVAL: Duration = Duration::from_secs(30);
 

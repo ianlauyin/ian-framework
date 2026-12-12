@@ -1,8 +1,12 @@
-use super::{push_where, with_db_op};
+use super::push_where;
+use super::with_db_op;
 use crate::db::builder::PgQueryBuilder;
 use crate::db::error::to_exception;
 use crate::db::executor::Executor;
-use crate::db::expr::{Condition, IntoConditions, Order, push_ident};
+use crate::db::expr::Condition;
+use crate::db::expr::IntoConditions;
+use crate::db::expr::Order;
+use crate::db::expr::push_ident;
 use crate::db::model::Model;
 use crate::db::returning::Returning;
 use crate::db::tx::Tx;

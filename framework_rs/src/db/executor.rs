@@ -1,4 +1,6 @@
-use sqlx::{PgConnection, PgExecutor, PgPool};
+use sqlx::PgConnection;
+use sqlx::PgExecutor;
+use sqlx::PgPool;
 
 use super::pool::Db;
 use super::tx::Tx;

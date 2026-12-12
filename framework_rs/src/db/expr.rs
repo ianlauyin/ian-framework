@@ -1,10 +1,14 @@
 use std::marker::PhantomData;
 
-use chrono::{DateTime, FixedOffset, Utc};
+use chrono::DateTime;
+use chrono::FixedOffset;
+use chrono::Utc;
 use serde::Serialize;
+use sqlx::Encode;
+use sqlx::Postgres;
+use sqlx::Type;
 use sqlx::postgres::PgHasArrayType;
 use sqlx::types::Json;
-use sqlx::{Encode, Postgres, Type};
 
 use super::builder::PgQueryBuilder;
 

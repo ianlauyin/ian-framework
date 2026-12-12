@@ -13,30 +13,26 @@ pub const IGNORE_MARKER: &str = "ian-lint-ignore";
 
 /// `srcs` has the src folders of the side of the file.
 pub fn check_file(path: &Path, file: &File, srcs: &[PathBuf], ruleset: Ruleset) -> Vec<Diagnostic> {
-    let (mut diagnostics, source): (Vec<Diagnostic>, &str) = match file {
-        File::Css { source, css } => {
-            let rules = match ruleset {
-                Ruleset::Framework => &css::FRAMEWORK_RULES[..],
-                Ruleset::Project => &css::PROJECT_RULES[..],
-            };
-            (rules.iter().flat_map(|diagnose| diagnose(path, css, srcs)).collect(), source)
-        }
+    let (mut diagnostics, source, comments): (Vec<Diagnostic>, &str, Vec<Diagnostic>) = match file {
+        File::Css { source, css } => (css::RULES.iter().flat_map(|diagnose| diagnose(path, css, srcs)).collect(), source, css::no_comment::diagnose(path, css)),
         File::Rs { source, rs } => {
             let rules = match ruleset {
                 Ruleset::Framework => &rs::FRAMEWORK_RULES[..],
                 Ruleset::Project => &rs::PROJECT_RULES[..],
             };
-            (rules.iter().flat_map(|diagnose| diagnose(path, rs, srcs)).collect(), source)
+            (rules.iter().flat_map(|diagnose| diagnose(path, rs, srcs)).collect(), source, rs::no_comment::diagnose(path, rs))
         }
         File::Ts { source, ts } => {
             let rules = match ruleset {
                 Ruleset::Framework => &ts::FRAMEWORK_RULES[..],
                 Ruleset::Project => &ts::PROJECT_RULES[..],
             };
-            (rules.iter().flat_map(|diagnose| diagnose(path, ts, srcs)).collect(), source)
+            (rules.iter().flat_map(|diagnose| diagnose(path, ts, srcs)).collect(), source, ts::no_comment::diagnose(path, ts))
         }
     };
     suppress(&mut diagnostics, source);
+    // An ignore comment cannot stop `no-comment`: its reason is free text.
+    diagnostics.extend(comments);
     diagnostics
 }
 

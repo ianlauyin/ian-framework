@@ -28,7 +28,7 @@ impl ListPage {
 }
 
 #[cfg(test)]
-mod tests {
+mod test {
     use super::*;
     use google_cloud_storage::model::Object;
 

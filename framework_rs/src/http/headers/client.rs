@@ -16,7 +16,7 @@ pub fn header_text<'a>(headers: &'a HeaderMap, name: &str) -> Option<&'a str> {
 }
 
 #[cfg(test)]
-mod tests {
+mod test {
     use super::*;
     use axum::body::Body;
     use axum::extract::Request;

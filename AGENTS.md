@@ -33,11 +33,11 @@ When you fix a bug or find the cause of an error, give evidence for each claim.
 - Do not put a secret, a token, a query string, or an env value in a log message or an error message.
 - After a refactor:
   1. Go to `framework_rs/`.
-  2. Run `cargo fmt`, `cargo clippy`, and `cargo test`. Correct all the errors that they show.
+  2. Run `cargo fmt`, `cargo clippy -- -D warnings`, and `cargo test`. Correct all the errors that they show.
   3. Run `cargo run --manifest-path ../lint/Cargo.toml --quiet -- be ..`. Correct all the errors that it shows.
 
 ### lint
 
 - After a refactor:
   1. Go to `lint/`.
-  2. Run `cargo fmt`, `cargo clippy`, and `cargo test`. Correct all the errors that they show.
+  2. Run `cargo fmt`, `cargo clippy -- -D warnings`, and `cargo test`. Correct all the errors that they show.

@@ -2,13 +2,16 @@ use std::fmt;
 use std::pin::Pin;
 use std::sync::Arc;
 
-use axum::extract::{Request, State};
+use axum::extract::Request;
+use axum::extract::State;
 use axum::middleware::Next;
-use axum::response::{IntoResponse as _, Response};
+use axum::response::IntoResponse as _;
+use axum::response::Response;
 
 use crate::exception;
 use crate::http::error_code;
-use crate::http::headers::bearer::{bearer_token, key_matches};
+use crate::http::headers::bearer::bearer_token;
+use crate::http::headers::bearer::key_matches;
 
 #[derive(Clone)]
 pub struct ApiKey {
@@ -56,14 +59,17 @@ pub async fn require_api_key(State(key): State<ApiKey>, request: Request, next: 
 type OnReject = Arc<dyn Fn(Request) -> Pin<Box<dyn Future<Output = ()> + Send>> + Send + Sync>;
 
 #[cfg(test)]
-mod tests {
+mod test {
     use super::*;
     use axum::Router;
-    use axum::body::{Body, to_bytes};
+    use axum::body::Body;
+    use axum::body::to_bytes;
     use axum::http::StatusCode;
     use axum::middleware::from_fn_with_state;
     use axum::routing::any;
-    use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+    use std::sync::atomic::AtomicBool;
+    use std::sync::atomic::AtomicUsize;
+    use std::sync::atomic::Ordering;
     use tokio::task;
     use tower::ServiceExt as _;
 

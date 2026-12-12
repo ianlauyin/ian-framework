@@ -1,7 +1,8 @@
 use std::collections::BTreeMap;
 use std::time::Duration;
 
-use chrono::{DateTime, Utc};
+use chrono::DateTime;
+use chrono::Utc;
 use google_cloud_auth::credentials;
 use google_cloud_auth::signer::Signer;
 use sha2::Digest as _;
@@ -149,7 +150,9 @@ fn encode(segment: &str, keep_slash: bool) -> String {
             b'/' if keep_slash => out.push('/'),
             _ => {
                 out.push('%');
+                // ian-lint-ignore no-panic: a value of 4 bits is an index of the 16 bytes of `HEX`
                 out.push(HEX[(byte >> 4) as usize] as char);
+                // ian-lint-ignore no-panic: a value of 4 bits is an index of the 16 bytes of `HEX`
                 out.push(HEX[(byte & 0x0f) as usize] as char);
             }
         }
@@ -158,7 +161,7 @@ fn encode(segment: &str, keep_slash: bool) -> String {
 }
 
 #[cfg(test)]
-mod tests {
+mod test {
     use super::*;
 
     #[test]

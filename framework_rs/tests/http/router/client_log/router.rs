@@ -9,9 +9,12 @@ use ian_framework_rs::http::middleware::access_log;
 use ian_framework_rs::http::router::client_log::router::*;
 use ian_framework_rs::logging::LogLevel;
 
-use crate::logging::{
-    REFUSED_ACTION, assert_uuid_v7, buffered_events, global_logger, shipped_batches, wait_for,
-};
+use crate::logging::REFUSED_ACTION;
+use crate::logging::assert_uuid_v7;
+use crate::logging::buffered_events;
+use crate::logging::global_logger;
+use crate::logging::shipped_batches;
+use crate::logging::wait_for;
 
 fn client_event(action: &str) -> serde_json::Value {
     serde_json::json!({

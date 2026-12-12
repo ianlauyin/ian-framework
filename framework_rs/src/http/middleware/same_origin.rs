@@ -1,6 +1,7 @@
 use axum::extract::Request;
 use axum::middleware::Next;
-use axum::response::{IntoResponse as _, Response};
+use axum::response::IntoResponse as _;
+use axum::response::Response;
 
 use crate::exception;
 use crate::http::error_code;
@@ -14,10 +15,11 @@ pub async fn require_same_origin(request: Request, next: Next) -> Response {
 }
 
 #[cfg(test)]
-mod tests {
+mod test {
     use super::*;
     use axum::Router;
-    use axum::body::{Body, to_bytes};
+    use axum::body::Body;
+    use axum::body::to_bytes;
     use axum::http::StatusCode;
     use axum::middleware::from_fn;
     use axum::routing::post;

@@ -1,20 +1,27 @@
 use std::collections::BTreeMap;
 use std::convert::Infallible;
 use std::mem;
-use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::sync::Arc;
+use std::sync::Mutex;
+use std::sync::MutexGuard;
+use std::sync::PoisonError;
 use std::time::Instant;
 
-use axum::extract::{FromRequestParts, MatchedPath, Request};
+use axum::extract::FromRequestParts;
+use axum::extract::MatchedPath;
+use axum::extract::Request;
 use axum::http::request::Parts;
 use axum::middleware::Next;
 use axum::response::Response;
 
 use crate::exception::Exception;
-use crate::http::headers::client::{client_ip, user_agent};
+use crate::http::headers::client::client_ip;
+use crate::http::headers::client::user_agent;
+use crate::logging::LogEvent;
+use crate::logging::LogValue;
 use crate::logging::new_id;
 use crate::logging::record;
 use crate::logging::request_scope::RequestScope;
-use crate::logging::{LogEvent, LogValue};
 
 pub const CANCELLED: &str = "request was cancelled";
 

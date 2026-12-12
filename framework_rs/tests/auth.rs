@@ -3,7 +3,8 @@ mod session;
 use std::fmt::Display;
 use std::str::FromStr;
 
-use ian_framework_rs::auth::{SessionConfig, SessionStore};
+use ian_framework_rs::auth::SessionConfig;
+use ian_framework_rs::auth::SessionStore;
 
 use crate::redis::connection;
 

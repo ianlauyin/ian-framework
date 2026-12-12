@@ -1,4 +1,5 @@
-use redis::{ErrorKind, RedisError};
+use redis::ErrorKind;
+use redis::RedisError;
 
 use crate::exception;
 use crate::exception::Exception;

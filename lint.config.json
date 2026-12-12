@@ -4,6 +4,6 @@
     "paths": ["framework_fe"]
   },
   "be": {
-    "paths": ["framework_rs"]
+    "paths": ["framework_rs", "framework_rs/macros"]
   }
 }

@@ -1,6 +1,7 @@
 use std::fmt;
 
-use chrono::{Datelike as _, NaiveDate};
+use chrono::Datelike as _;
+use chrono::NaiveDate;
 
 use crate::exception;
 use crate::exception::Exception;
@@ -56,7 +57,7 @@ impl fmt::Display for Quarter {
 }
 
 #[cfg(test)]
-mod tests {
+mod test {
     use super::*;
 
     fn quarter(year: i32, number: u32) -> Quarter {

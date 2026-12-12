@@ -1,6 +1,7 @@
 use argon2::Argon2;
+use argon2::password_hash::PasswordHasher as _;
+use argon2::password_hash::PasswordVerifier as _;
 use argon2::password_hash::phc::PasswordHash;
-use argon2::password_hash::{PasswordHasher as _, PasswordVerifier as _};
 use tokio::task;
 
 use crate::exception;
@@ -97,7 +98,7 @@ async fn run_blocking<T: Send + 'static>(
 }
 
 #[cfg(test)]
-mod tests {
+mod test {
     use super::*;
 
     #[tokio::test]

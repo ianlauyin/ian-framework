@@ -1,5 +1,6 @@
 use std::collections::BTreeMap;
-use std::path::{Path, PathBuf};
+use std::path::Path;
+use std::path::PathBuf;
 
 use tokio::fs::File;
 
@@ -71,9 +72,11 @@ pub async fn open_upload_file(path: &Path) -> Result<File, Exception> {
 }
 
 #[cfg(test)]
-mod tests {
+mod test {
     use super::*;
-    use std::{env, fs, process};
+    use std::env;
+    use std::fs;
+    use std::process;
 
     fn options(content_type: Option<&str>) -> PutOptions {
         PutOptions {

@@ -1,13 +1,16 @@
 use std::env;
 use std::time::Duration;
 
-use serde::{Deserialize, Serialize};
+use serde::Deserialize;
+use serde::Serialize;
 use tokio::time::sleep;
 
 use ian_framework_rs::redis;
-use ian_framework_rs::redis::{
-    ConnectionManagerConfig, REDIS_COMMAND_FAILED, REDIS_VALUE_INVALID, Redis, script,
-};
+use ian_framework_rs::redis::ConnectionManagerConfig;
+use ian_framework_rs::redis::REDIS_COMMAND_FAILED;
+use ian_framework_rs::redis::REDIS_VALUE_INVALID;
+use ian_framework_rs::redis::Redis;
+use ian_framework_rs::redis::script;
 
 #[expect(clippy::print_stderr, reason = "a skipped test tells why")]
 pub(crate) async fn connection() -> Option<Redis> {

@@ -19,7 +19,17 @@ pub const RULE: Rule = Rule {
 };
 
 pub fn diagnose(path: &Path, file: &RsFile, srcs: &[PathBuf]) -> Vec<Diagnostic> {
-    if Place::new(path, srcs).in_folder("tests") {
+    diagnose_file(path, file, srcs, false)
+}
+
+/// `env.rs` of the framework has the env helpers, so it reads `std::env`.
+pub fn diagnose_framework(path: &Path, file: &RsFile, srcs: &[PathBuf]) -> Vec<Diagnostic> {
+    diagnose_file(path, file, srcs, true)
+}
+
+fn diagnose_file(path: &Path, file: &RsFile, srcs: &[PathBuf], allow_env_rs: bool) -> Vec<Diagnostic> {
+    let place = Place::new(path, srcs);
+    if place.in_folder("tests") || (allow_env_rs && place.is_file("env.rs")) {
         return Vec::new();
     }
     let mut pass = Pass { path, diagnostics: Vec::new() };
@@ -123,6 +133,14 @@ fn load() {
     let _: std::env::VarError = error();
 }
 ";
+
+    #[test]
+    fn the_framework_form_permits_only_env_rs() {
+        assert!(with_source(Path::new("api/src/env.rs"), SOURCE, &srcs(), diagnose_framework).is_empty());
+        for path in ["api/src/config.rs", "api/src/gcp/env.rs"] {
+            assert_eq!(with_source(Path::new(path), SOURCE, &srcs(), diagnose_framework).len(), 10, "{path}");
+        }
+    }
 
     #[test]
     fn std_env_in_a_project_file_fails() {

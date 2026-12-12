@@ -1,14 +1,18 @@
 use std::convert::Infallible;
 use std::time::Duration;
 
-use axum::response::sse::{Event, KeepAlive, Sse};
-use futures_util::stream::{Stream, unfold};
+use axum::response::sse::Event;
+use axum::response::sse::KeepAlive;
+use axum::response::sse::Sse;
+use futures_util::stream::Stream;
+use futures_util::stream::unfold;
 use serde::Serialize;
 use tokio::sync::broadcast;
 use tokio::sync::broadcast::error::RecvError;
 
 use crate::shutdown::ShutdownReceiver;
 
+// ian-lint-ignore result-type: the `Sse` of axum takes a stream of `Result`
 pub fn broadcast_sse<T>(
     receiver: broadcast::Receiver<T>,
     shutdown: ShutdownReceiver,
@@ -51,7 +55,7 @@ async fn next_event<T: Clone + Serialize>(
 }
 
 #[cfg(test)]
-mod tests {
+mod test {
     use super::*;
     use axum::body::to_bytes;
     use axum::response::IntoResponse as _;

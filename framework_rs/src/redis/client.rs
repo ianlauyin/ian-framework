@@ -1,6 +1,7 @@
 use redis::ConnectionInfo;
 use redis::IntoConnectionInfo as _;
-use redis::aio::{ConnectionManager, ConnectionManagerConfig};
+use redis::aio::ConnectionManager;
+use redis::aio::ConnectionManagerConfig;
 
 use super::error::to_exception;
 use super::ops::with_redis_log;
@@ -46,7 +47,7 @@ pub fn parse_url(url: &str) -> Result<ConnectionInfo, Exception> {
 }
 
 #[cfg(test)]
-mod tests {
+mod test {
     use super::*;
     use crate::redis::REDIS_URL_INVALID;
 

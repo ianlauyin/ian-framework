@@ -7,4 +7,5 @@
 - The style rules in each other at-rule, such as `@keyframes` or `@font-face`, are not read.
 - A comma in parentheses or in brackets does not divide a selector list.
 - A comment or a string that is not closed, a `}` with no `{`, and a `{` that is not closed are parse errors.
-- The file data does not have the comments, the declarations, or the empty lines. Stylelint checks these.
+- A CSS file also gives a flat list of its comments. Each comment has its text, its line, and its column.
+- The file data does not have the declarations or the empty lines. Stylelint checks these.

@@ -1,6 +1,13 @@
+use sqlx::Arguments as _;
+use sqlx::AssertSqlSafe;
+use sqlx::Decode;
+use sqlx::Encode;
+use sqlx::FromRow;
+use sqlx::Postgres;
+use sqlx::Type;
 use sqlx::error::BoxDynError;
-use sqlx::postgres::{PgArguments, PgRow};
-use sqlx::{Arguments as _, AssertSqlSafe, Decode, Encode, FromRow, Postgres, Type};
+use sqlx::postgres::PgArguments;
+use sqlx::postgres::PgRow;
 
 use super::error::to_exception;
 use super::executor::Executor;

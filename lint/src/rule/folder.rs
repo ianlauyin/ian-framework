@@ -21,13 +21,13 @@ use crate::file_tree::FileTree;
 /// the files that it needs.
 pub type Diagnose = fn(&FileTree, &[PathBuf]) -> Vec<Diagnostic>;
 
-/// The `framework` ruleset has no folder rule.
-pub const PROJECT_FE_RULES: [Diagnose; 4] = [fe_component_folder::diagnose, fe_module_folder::diagnose, fe_page_import::diagnose, fe_css_import::diagnose];
+/// The two rulesets run the same folder rules.
+pub const FE_RULES: [Diagnose; 4] = [fe_component_folder::diagnose, fe_module_folder::diagnose, fe_page_import::diagnose, fe_css_import::diagnose];
 
-pub const PROJECT_BE_RULES: [Diagnose; 2] = [rs_router_folder::diagnose, rs_json_camel_case::diagnose];
+pub const BE_RULES: [Diagnose; 2] = [rs_router_folder::diagnose, rs_json_camel_case::diagnose];
 
 /// A rule for the two sides gets the src folders of the two sides.
-pub const PROJECT_ALL_RULES: [Diagnose; 6] = [
+pub const ALL_RULES: [Diagnose; 6] = [
     fe_ajax_tree::diagnose,
     ajax_handler::diagnose,
     ajax_path::diagnose,

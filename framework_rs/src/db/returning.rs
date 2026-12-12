@@ -4,7 +4,9 @@ use sqlx::FromRow;
 use sqlx::postgres::PgRow;
 
 use super::builder::PgQueryBuilder;
-use super::expr::{Column, push_columns, push_ident};
+use super::expr::Column;
+use super::expr::push_columns;
+use super::expr::push_ident;
 use super::model::Model;
 
 pub trait Returning<M> {

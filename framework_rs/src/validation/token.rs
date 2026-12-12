@@ -7,7 +7,7 @@ pub fn is_token68(token: &str) -> bool {
 }
 
 #[cfg(test)]
-mod tests {
+mod test {
     use super::*;
 
     #[test]

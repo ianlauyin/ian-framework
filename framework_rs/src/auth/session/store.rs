@@ -1,16 +1,21 @@
 use serde::Deserialize;
-use sha2::{Digest as _, Sha256};
+use sha2::Digest as _;
+use sha2::Sha256;
 use std::fmt;
 use std::marker::PhantomData;
 use std::str::FromStr;
 use std::sync::Arc;
 
+use crate::auth::session::Session;
 use crate::auth::session::config::SessionConfig;
 use crate::auth::session::cookie::SessionCookie;
-use crate::auth::session::{Session, token};
+use crate::auth::session::token;
 use crate::exception;
 use crate::exception::Exception;
-use crate::redis::{ConnectionManager, Redis, script, with_redis_log};
+use crate::redis::ConnectionManager;
+use crate::redis::Redis;
+use crate::redis::script;
+use crate::redis::with_redis_log;
 use crate::time::hkt_now;
 
 pub const SESSION_STORE_COMMAND_FAILED: &str = "SESSION_STORE_COMMAND_FAILED";

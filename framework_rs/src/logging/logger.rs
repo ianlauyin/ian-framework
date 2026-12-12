@@ -1,9 +1,12 @@
 use std::sync;
 use std::time::Duration;
 
-use tokio::sync::{Mutex, Notify};
+use tokio::sync::Mutex;
+use tokio::sync::Notify;
 use tokio::task::JoinHandle;
-use tokio::time::{MissedTickBehavior, interval, sleep};
+use tokio::time::MissedTickBehavior;
+use tokio::time::interval;
+use tokio::time::sleep;
 
 use crate::exception::Exception;
 use crate::logging::LogEvent;
@@ -16,7 +19,9 @@ mod log_buffer;
 pub(crate) mod trace_event;
 
 pub use installed::LOGGER_ALREADY_SET;
-pub use log_buffer::{CAPACITY, CAPACITY_WARN_NOTE, SHIP_CHUNK};
+pub use log_buffer::CAPACITY;
+pub use log_buffer::CAPACITY_WARN_NOTE;
+pub use log_buffer::SHIP_CHUNK;
 
 const SHIP_EVERY: Duration = Duration::from_secs(60);
 const FLUSH_RETRY_EVERY: Duration = Duration::from_secs(1);
@@ -161,9 +166,11 @@ struct Inner {
 }
 
 #[cfg(test)]
-mod tests {
+mod test {
     use super::*;
-    use crate::logging::tests::{default_mask_patterns, http_shipper, logger};
+    use crate::logging::test::default_mask_patterns;
+    use crate::logging::test::http_shipper;
+    use crate::logging::test::logger;
     use std::pin::Pin;
 
     struct MemoryShipper {

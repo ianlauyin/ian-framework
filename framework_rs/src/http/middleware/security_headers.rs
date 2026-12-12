@@ -1,5 +1,7 @@
 use axum::extract::Request;
-use axum::http::{HeaderName, HeaderValue, header};
+use axum::http::HeaderName;
+use axum::http::HeaderValue;
+use axum::http::header;
 use axum::middleware::Next;
 use axum::response::Response;
 
@@ -33,7 +35,7 @@ pub async fn security_headers(request: Request, next: Next) -> Response {
 }
 
 #[cfg(test)]
-mod tests {
+mod test {
     use super::*;
     use axum::Router;
     use axum::body::Body;

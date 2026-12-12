@@ -2,7 +2,7 @@ use std::panic;
 use std::path::{Path, PathBuf};
 use std::thread;
 
-use crate::config::{Config, Ruleset, Side};
+use crate::config::{Config, Side};
 use crate::diagnostic::Diagnostic;
 use crate::file::File;
 use crate::file::place::src_folders;
@@ -44,17 +44,15 @@ pub fn check_code_style(files: &FileTree, config: &Config, side: Side) -> Vec<Di
     let fe = src_folders(&config.fe);
     let be = src_folders(&config.be);
     let mut diagnostics = Vec::new();
-    if config.ruleset == Ruleset::Project {
-        let all: Vec<PathBuf> = fe.iter().chain(&be).cloned().collect();
-        let folder_rules = [
-            (side.checks_fe(), &folder::PROJECT_FE_RULES[..], &fe),
-            (side.checks_be(), &folder::PROJECT_BE_RULES[..], &be),
-            (true, &folder::PROJECT_ALL_RULES[..], &all),
-        ];
-        for (checked, rules, srcs) in folder_rules {
-            if checked {
-                diagnostics.extend(rules.iter().flat_map(|diagnose| diagnose(files, srcs)));
-            }
+    let all: Vec<PathBuf> = fe.iter().chain(&be).cloned().collect();
+    let folder_rules = [
+        (side.checks_fe(), &folder::FE_RULES[..], &fe),
+        (side.checks_be(), &folder::BE_RULES[..], &be),
+        (true, &folder::ALL_RULES[..], &all),
+    ];
+    for (checked, rules, srcs) in folder_rules {
+        if checked {
+            diagnostics.extend(rules.iter().flat_map(|diagnose| diagnose(files, srcs)));
         }
     }
     for (path, file) in files.files() {

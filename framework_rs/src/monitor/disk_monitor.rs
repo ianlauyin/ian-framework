@@ -2,7 +2,8 @@ use std::time::Duration;
 
 use rustix::fs::statvfs;
 use tokio::task::JoinHandle;
-use tokio::time::{MissedTickBehavior, interval};
+use tokio::time::MissedTickBehavior;
+use tokio::time::interval;
 
 use crate::logging::LogEvent;
 use crate::logging::record;
@@ -81,7 +82,7 @@ pub fn read_usage() -> Option<f64> {
 }
 
 #[cfg(test)]
-mod tests {
+mod test {
     use super::*;
     use tokio::time::timeout;
 

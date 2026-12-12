@@ -2,12 +2,16 @@ use std::future;
 use std::net::SocketAddr;
 use std::time::Duration;
 
-use axum::body::{Body, to_bytes};
-use axum::extract::{ConnectInfo, Path, Request};
+use axum::body::Body;
+use axum::body::to_bytes;
+use axum::extract::ConnectInfo;
+use axum::extract::Path;
+use axum::extract::Request;
 use axum::http::StatusCode;
 use axum::middleware::from_fn;
 use axum::response::Response;
-use axum::routing::{get, post};
+use axum::routing::get;
+use axum::routing::post;
 use tokio::time::timeout;
 use tower::ServiceExt as _;
 
@@ -15,9 +19,12 @@ use ian_framework_rs::exception;
 use ian_framework_rs::exception::Exception;
 use ian_framework_rs::http::error_code;
 use ian_framework_rs::http::middleware::access_log::*;
-use ian_framework_rs::logging::{LogEvent, LogLevel};
+use ian_framework_rs::logging::LogEvent;
+use ian_framework_rs::logging::LogLevel;
 
-use crate::logging::{assert_uuid_v7, buffered_events, global_logger};
+use crate::logging::assert_uuid_v7;
+use crate::logging::buffered_events;
+use crate::logging::global_logger;
 
 async fn status_from_path(Path(code): Path<u16>) -> StatusCode {
     StatusCode::from_u16(code).unwrap_or(StatusCode::BAD_REQUEST)
@@ -301,7 +308,11 @@ async fn a_cancelled_request_is_recorded_as_a_warning() {
 #[tokio::test]
 async fn each_db_op_in_a_request_writes_a_linked_event_and_adds_to_the_totals() {
     use ian_framework_rs::db;
-    use ian_framework_rs::db::{Condition, DB_INVALID_QUERY, Db, Model, PgPoolOptions};
+    use ian_framework_rs::db::Condition;
+    use ian_framework_rs::db::DB_INVALID_QUERY;
+    use ian_framework_rs::db::Db;
+    use ian_framework_rs::db::Model;
+    use ian_framework_rs::db::PgPoolOptions;
     use ian_framework_rs::logging::LogValue;
 
     #[derive(Model)]

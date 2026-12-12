@@ -5,7 +5,9 @@ use tokio::net::TcpListener;
 use tokio::task::JoinSet;
 
 use crate::exception;
-use crate::logging::{LogEvent, Logger, record};
+use crate::logging::LogEvent;
+use crate::logging::Logger;
+use crate::logging::record;
 use crate::shutdown::ShutdownReceiver;
 
 pub const STARTUP_FAILED: &str = "STARTUP/failed";
@@ -51,7 +53,7 @@ pub async fn run(servers: Vec<(TcpListener, Router)>, shutdown: ShutdownReceiver
 }
 
 #[cfg(test)]
-mod tests {
+mod test {
     use super::*;
     use std::time::Duration;
     use tokio::time::timeout;

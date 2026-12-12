@@ -22,11 +22,13 @@ pub fn required(name: &str) -> Result<String, Exception> {
 }
 
 #[cfg(test)]
-mod tests {
+mod test {
     use super::*;
     use std::ffi::OsStr;
     use std::os::unix::ffi::OsStrExt as _;
-    use std::sync::{Mutex, MutexGuard, PoisonError};
+    use std::sync::Mutex;
+    use std::sync::MutexGuard;
+    use std::sync::PoisonError;
 
     const OPTIONAL_NAME: &str = "MY_APP_OPTIONAL";
 

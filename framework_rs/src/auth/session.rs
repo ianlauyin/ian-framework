@@ -1,6 +1,7 @@
 use std::fmt;
 
-use axum::extract::{FromRequestParts, OptionalFromRequestParts};
+use axum::extract::FromRequestParts;
+use axum::extract::OptionalFromRequestParts;
 use axum::http::request::Parts;
 
 use crate::exception;
@@ -12,9 +13,11 @@ pub mod cookie;
 pub mod store;
 pub mod token;
 
-pub use config::{SESSION_CONFIG_INVALID, SessionConfig};
+pub use config::SESSION_CONFIG_INVALID;
+pub use config::SessionConfig;
 pub use cookie::SessionCookie;
-pub use store::{SESSION_STORE_COMMAND_FAILED, SessionStore};
+pub use store::SESSION_STORE_COMMAND_FAILED;
+pub use store::SessionStore;
 pub use token::RANDOM_SOURCE_FAILED;
 
 #[derive(Clone, PartialEq, Eq)]
@@ -50,7 +53,7 @@ impl<S: Send + Sync, T: Clone + Send + Sync + 'static> OptionalFromRequestParts<
 }
 
 #[cfg(test)]
-mod tests {
+mod test {
     use super::*;
     use axum::http::Request;
 

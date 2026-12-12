@@ -1,26 +1,47 @@
+use std::fmt;
 use std::net::TcpListener as StdTcpListener;
-use std::sync::atomic::{AtomicU8, Ordering};
-use std::sync::{Arc, Mutex};
+use std::ptr;
+use std::sync::Arc;
+use std::sync::Mutex;
+use std::sync::atomic::AtomicU8;
+use std::sync::atomic::Ordering;
 use std::time::Duration;
-use std::{fmt, ptr};
 
-use axum::extract::{Path, State};
-use axum::http::header::{AUTHORIZATION, CONTENT_TYPE};
-use axum::http::{HeaderMap, StatusCode, Uri};
+use axum::extract::Path;
+use axum::extract::State;
+use axum::http::HeaderMap;
+use axum::http::StatusCode;
+use axum::http::Uri;
+use axum::http::header::AUTHORIZATION;
+use axum::http::header::CONTENT_TYPE;
 use axum::routing::post;
 use tokio::net::TcpListener;
 use tokio::sync::mpsc;
-use tokio::sync::mpsc::{UnboundedReceiver, UnboundedSender};
-use tokio::time::{sleep, timeout};
-use tracing::field::{Field, Visit};
-use tracing::span::{Attributes, Id, Record};
+use tokio::sync::mpsc::UnboundedReceiver;
+use tokio::sync::mpsc::UnboundedSender;
+use tokio::time::sleep;
+use tokio::time::timeout;
+use tracing::field::Field;
+use tracing::field::Visit;
+use tracing::span::Attributes;
+use tracing::span::Id;
+use tracing::span::Record;
 use tracing::subscriber;
 
-use ian_framework_rs::logging::{CAPACITY, CAPACITY_WARN_NOTE, SHIP_CHUNK};
-use ian_framework_rs::logging::{HttpLogShipper, LogEvent, LogRequest, Logger};
+use ian_framework_rs::logging::CAPACITY;
+use ian_framework_rs::logging::CAPACITY_WARN_NOTE;
+use ian_framework_rs::logging::HttpLogShipper;
+use ian_framework_rs::logging::LogEvent;
+use ian_framework_rs::logging::LogRequest;
+use ian_framework_rs::logging::Logger;
+use ian_framework_rs::logging::SHIP_CHUNK;
 use ian_framework_rs::shutdown::ShutdownReceiver;
 
-use crate::logging::{buffered_events, default_shipper, global_logger, http_shipper, logger};
+use crate::logging::buffered_events;
+use crate::logging::default_shipper;
+use crate::logging::global_logger;
+use crate::logging::http_shipper;
+use crate::logging::logger;
 
 const LIMIT: usize = CAPACITY / 5 * 4;
 

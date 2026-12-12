@@ -1,5 +1,6 @@
 pub mod global_prefix;
 pub mod nested_selector;
+pub mod no_comment;
 pub mod page_css;
 pub mod single_root_selector;
 
@@ -11,9 +12,9 @@ use crate::file::css::CssFile;
 /// A rule gets each `.css` file of the frontend, with the src folders of the frontend.
 pub type Diagnose = fn(&Path, &CssFile, &[PathBuf]) -> Vec<Diagnostic>;
 
-pub const FRAMEWORK_RULES: [Diagnose; 1] = [nested_selector::diagnose];
-
-pub const PROJECT_RULES: [Diagnose; 4] = [single_root_selector::diagnose, global_prefix::diagnose, nested_selector::diagnose, page_css::diagnose];
+/// The two rulesets run the same rules. `no_comment` is not in the list: an ignore comment cannot stop it, so
+/// `rule::check` runs it.
+pub const RULES: [Diagnose; 4] = [single_root_selector::diagnose, global_prefix::diagnose, nested_selector::diagnose, page_css::diagnose];
 
 #[cfg(test)]
 pub(crate) mod tests {

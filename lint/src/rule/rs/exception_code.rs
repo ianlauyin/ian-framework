@@ -1,4 +1,5 @@
 // The error code in `exception!` is a string literal.
+// The error code in `with_code` is a string literal.
 // Pass a constant for the error code.
 // Why a lint rule: The error code is a constant.
 
@@ -8,7 +9,7 @@ use std::collections::BTreeSet;
 
 use proc_macro2::{Span, TokenStream, TokenTree};
 use syn::visit::Visit;
-use syn::{Expr, ExprLit, Lit, Macro, visit};
+use syn::{Expr, ExprLit, ExprMethodCall, Lit, Macro, visit};
 
 use crate::diagnostic::Diagnostic;
 use crate::file::place::Place;
@@ -41,6 +42,15 @@ struct Pass<'a> {
 }
 
 impl Visit<'_> for Pass<'_> {
+    fn visit_expr_method_call(&mut self, call: &ExprMethodCall) {
+        if call.method == "with_code"
+            && let Some(Expr::Lit(ExprLit { lit: Lit::Str(value), .. })) = call.args.first()
+        {
+            self.report(value.span(), "with_code");
+        }
+        visit::visit_expr_method_call(self, call);
+    }
+
     fn visit_macro(&mut self, mac: &Macro) {
         if is_exception(&mac.path) {
             self.scan(mac.tokens.clone());
@@ -68,7 +78,7 @@ impl Pass<'_> {
                 && is_punct(list.get(index + 1), '=')
                 && let Some(span) = string_expr(list.get(index + 2..).unwrap_or_default())
             {
-                self.report(span);
+                self.report(span, "exception!");
             }
             if let Some(TokenTree::Group(group)) = list.get(index) {
                 self.scan(group.stream());
@@ -77,7 +87,7 @@ impl Pass<'_> {
         }
     }
 
-    fn report(&mut self, span: Span) {
+    fn report(&mut self, span: Span, place: &str) {
         let offset = span.byte_range().start as u32;
         if !self.reported.insert(offset) {
             return;
@@ -88,7 +98,7 @@ impl Pass<'_> {
             line,
             column,
             RULE,
-            "The error code in `exception!` is a string literal.",
+            format!("The error code in `{place}` is a string literal."),
             "Pass a constant for the error code.",
         ));
     }
@@ -176,6 +186,19 @@ fn build() {
         assert_eq!(found[2].line, 8);
         assert!(found.iter().all(|item| item.problem == found[0].problem));
         assert!(found.iter().all(|item| item.fix.as_deref().unwrap_or_default() == found[0].fix.as_deref().unwrap_or_default()));
+    }
+
+    #[test]
+    fn a_string_literal_in_with_code_fails() {
+        let source = "\
+fn build(error: Exception) -> Exception {
+    let error = error.with_code(CODE);
+    error.with_code(\"CODE\")
+}
+";
+        let found = with_source(Path::new("api/src/app.rs"), source, &[], diagnose);
+        let problems: Vec<_> = found.iter().map(|item| (item.line, item.problem.as_str())).collect();
+        assert_eq!(problems, [(3, "The error code in `with_code` is a string literal.")]);
     }
 
     #[test]

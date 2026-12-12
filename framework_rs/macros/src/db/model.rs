@@ -1,6 +1,14 @@
 use proc_macro2::TokenStream;
 use quote::quote;
-use syn::{Data, DeriveInput, Error, Field, Fields, Ident, LitStr, Result, Type};
+use syn::Data;
+use syn::DeriveInput;
+use syn::Error;
+use syn::Field;
+use syn::Fields;
+use syn::Ident;
+use syn::LitStr;
+use syn::Result;
+use syn::Type;
 
 struct ModelField<'a> {
     ident: &'a Ident,
@@ -10,6 +18,7 @@ struct ModelField<'a> {
     json: bool,
 }
 
+// ian-lint-ignore result-type: a derive macro gives a `syn::Error` to the compiler
 pub(crate) fn expand_model(input: &DeriveInput) -> Result<TokenStream> {
     let struct_ident = &input.ident;
     let vis = &input.vis;
@@ -78,6 +87,7 @@ pub(crate) fn expand_model(input: &DeriveInput) -> Result<TokenStream> {
     })
 }
 
+// ian-lint-ignore result-type: a derive macro gives a `syn::Error` to the compiler
 fn parse_fields(input: &DeriveInput) -> Result<Vec<ModelField<'_>>> {
     let struct_ident = &input.ident;
     let Data::Struct(data_struct) = &input.data else {
@@ -141,6 +151,7 @@ fn build_from_row_impl(struct_ident: &Ident, fields: &[ModelField<'_>]) -> Token
     }
 }
 
+// ian-lint-ignore result-type: a derive macro gives a `syn::Error` to the compiler
 fn parse_table_name(input: &DeriveInput) -> Result<String> {
     let mut table: Option<String> = None;
     for attr in &input.attrs {
@@ -166,6 +177,7 @@ fn parse_table_name(input: &DeriveInput) -> Result<String> {
     Ok(table.unwrap_or_else(|| to_snake_case(&input.ident.to_string())))
 }
 
+// ian-lint-ignore result-type: a derive macro gives a `syn::Error` to the compiler
 fn parse_field<'a>(field: &'a Field, ident: &'a Ident) -> Result<ModelField<'a>> {
     let mut column: Option<String> = None;
     let mut generated = false;

@@ -1,8 +1,10 @@
 use tokio::signal::ctrl_c;
-use tokio::signal::unix::{SignalKind, signal};
+use tokio::signal::unix::SignalKind;
+use tokio::signal::unix::signal;
 use tokio::sync::watch;
 
-use crate::logging::{LogEvent, record};
+use crate::logging::LogEvent;
+use crate::logging::record;
 
 #[derive(Clone, Debug)]
 pub struct ShutdownReceiver {
@@ -59,7 +61,7 @@ impl Default for ShutdownReceiver {
 }
 
 #[cfg(test)]
-mod tests {
+mod test {
     use super::*;
     use std::time::Duration;
     use tokio::time::timeout;

@@ -4,20 +4,24 @@ mod record;
 mod with_log;
 
 use std::net::TcpListener as StdTcpListener;
-use std::sync::{Mutex, Once};
+use std::sync::Mutex;
+use std::sync::Once;
 use std::thread;
 use std::time::Duration;
 
 use axum::http::StatusCode;
-use axum::http::header::{CONNECTION, HeaderName};
+use axum::http::header::CONNECTION;
+use axum::http::header::HeaderName;
 use axum::routing::post;
 use tokio::net::TcpListener;
 use tokio::runtime::Builder;
 use tokio::time::sleep;
 
-use ian_framework_rs::logging::{
-    DEFAULT_MASK_PATTERNS, HttpLogShipper, LogEvent, LogRequest, Logger,
-};
+use ian_framework_rs::logging::DEFAULT_MASK_PATTERNS;
+use ian_framework_rs::logging::HttpLogShipper;
+use ian_framework_rs::logging::LogEvent;
+use ian_framework_rs::logging::LogRequest;
+use ian_framework_rs::logging::Logger;
 
 static GLOBAL_LOGGER: Once = Once::new();
 static SHIPPED: Mutex<Vec<Vec<LogEvent>>> = Mutex::new(Vec::new());

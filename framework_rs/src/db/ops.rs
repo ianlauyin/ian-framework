@@ -3,19 +3,30 @@ mod insert;
 mod select;
 mod update;
 
-use std::time::{Duration, Instant};
+use std::time::Duration;
+use std::time::Instant;
 
 use super::builder::PgQueryBuilder;
-use super::error::{DB_INVALID_QUERY, DB_NOT_FOUND};
+use super::error::DB_INVALID_QUERY;
+use super::error::DB_NOT_FOUND;
 use super::expr::Condition;
 use super::returning::Returning;
 use crate::exception::Exception;
-use crate::logging::request_scope::{OpKind, record_op};
+use crate::logging::request_scope::OpKind;
+use crate::logging::request_scope::record_op;
 
-pub use delete::{delete, delete_returning};
-pub use insert::{insert, insert_batch, insert_batch_returning, insert_or_ignore};
-pub use select::{select_all, select_all_for_update, select_one, select_one_for_update};
-pub use update::{update, update_returning};
+pub use delete::delete;
+pub use delete::delete_returning;
+pub use insert::insert;
+pub use insert::insert_batch;
+pub use insert::insert_batch_returning;
+pub use insert::insert_or_ignore;
+pub use select::select_all;
+pub use select::select_all_for_update;
+pub use select::select_one;
+pub use select::select_one_for_update;
+pub use update::update;
+pub use update::update_returning;
 
 const DB_SLOW: Duration = Duration::from_millis(500);
 

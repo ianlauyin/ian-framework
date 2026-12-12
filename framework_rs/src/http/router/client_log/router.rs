@@ -1,16 +1,22 @@
+use axum::Json;
+use axum::Router;
 use axum::extract::DefaultBodyLimit;
-use axum::http::{HeaderMap, StatusCode};
-use axum::middleware::{from_fn, from_fn_with_state};
+use axum::http::HeaderMap;
+use axum::http::StatusCode;
+use axum::middleware::from_fn;
+use axum::middleware::from_fn_with_state;
 use axum::routing::post;
-use axum::{Json, Router};
 
 use crate::exception;
 use crate::exception::Exception;
 use crate::http::error_code;
-use crate::http::middleware::{RateLimiter, rate_limit, require_same_origin};
+use crate::http::middleware::RateLimiter;
+use crate::http::middleware::rate_limit;
+use crate::http::middleware::require_same_origin;
 use crate::http::router::client_log::ClientLog;
+use crate::logging::LogEvent;
+use crate::logging::Logger;
 use crate::logging::record;
-use crate::logging::{LogEvent, Logger};
 
 const CLIENT_LOG_PATH: &str = "/log";
 pub const BODY_LIMIT: usize = 1024 * 1024;
@@ -48,7 +54,7 @@ async fn receive(headers: HeaderMap, Json(log): Json<ClientLog>) -> Result<Statu
 }
 
 #[cfg(test)]
-mod tests {
+mod test {
     use super::*;
     use axum::body::Body;
     use axum::extract::Request;

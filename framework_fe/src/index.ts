@@ -4,13 +4,14 @@ export {type ExceptionHandler, setupExceptionHandler} from "./http/exception-han
 export {ApiError, type ErrorBody, NetworkConnectionException} from "./http/network";
 export {upload} from "./http/upload";
 export {Logger} from "./logger/logger";
-export {AsyncContent, type AsyncContentProps, async} from "./solid/async";
+export {AsyncContent, type AsyncContentProps} from "./solid/AsyncContent";
+export {async} from "./solid/async";
 export {Loading} from "./solid/decorator/loading";
 export {Log} from "./solid/decorator/log";
 export {ErrorBoundary, type ErrorBoundaryProps} from "./solid/ErrorBoundary";
 export {KeyedRouter, type KeyedRouterProps, type KeyedRoutes} from "./solid/KeyedRouter";
 export {createLocale, type LocaleState, type Locales} from "./solid/locale";
-export {Module, type ModuleMap, type ModuleState, moduleState, registerModule} from "./solid/Module";
+export {Module, type ModuleMap, type ModuleState, moduleState, registerModule} from "./solid/module";
 export {type Page, type PageAction, PageContext, type PageState, registerPage} from "./solid/PageContext";
 export {createTheme, type ThemeState} from "./solid/theme";
 export {createStorage, type TypedStorage} from "./storage";
