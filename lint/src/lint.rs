@@ -8,7 +8,7 @@ use crate::file::File;
 use crate::file::place::src_folders;
 use crate::file_tree::FileTree;
 use crate::rule::check::check_file;
-use crate::rule::folder;
+use crate::rule::shared::folder;
 use crate::{Report, config, tool};
 
 pub fn lint(root: &Path, side: Side) -> Result<Report, String> {

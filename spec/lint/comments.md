@@ -9,6 +9,6 @@
 - A tool directive is permitted: a comment that starts with `biome-ignore`, `@vitest-environment`, `@ts-expect-error`, `ian-lint-ignore`, `stylelint-disable`, or `stylelint-enable`.
 - A Rust doc comment (`///`, `//!`, `/** */`, `/*! */`) is a comment, and it cannot be a `no-comment-ignore` comment. A comment in a test item of a source file is checked.
 - An `ian-lint-ignore` comment cannot stop the rule, because its reason is free text. `rule/check.rs` runs the rule after it applies the ignore comments.
-- `rule/no_comment.rs` has the check of the text of one comment. Each of `css`, `ts`, and `rs` has a `no_comment` rule file that gives its comments to that check.
+- `rule/shared/no_comment.rs` has the check of the text of one comment. Each of `css`, `ts`, and `rs` has a `no_comment` rule file that gives its comments to that check.
 - `syn` does not keep a comment, so `file/rs/comment.rs` reads the text of a Rust file. It skips each string, each raw string, and each character literal, and it reads a block comment in a block comment.
 - The `lint` crate is not a checked package, so its own comments are not checked.

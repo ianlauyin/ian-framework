@@ -1,6 +1,7 @@
 # Source layout
 
-- Each rule group (`css`, `ts`, `rs`, `folder`) has one module file that holds the module declarations, the `Diagnose` function type, and the rule lists (`configuration-and-rulesets.md`). There is no rule struct and no file that lists all the rules.
+- The rules are in `rule/shared` or `rule/project`, by the ruleset that runs them (`configuration-and-rulesets.md`). `rule/shared` has the rules that the two rulesets run, also the rules that have a framework form (`env-name`, `std-env`). `rule/project` has the rules that only the `project` ruleset runs. There is no `rule/framework` folder, because no rule is only for the `framework` ruleset: add it when such a rule is necessary.
+- Each rule group (`shared/css`, `shared/ts`, `shared/rs`, `shared/folder`, `project/ts`) has one module file that holds the module declarations, the `Diagnose` function type, and the rule lists (`configuration-and-rulesets.md`). `project/ts` uses the `Diagnose` type of `shared/ts`. There is no rule struct and no file that lists all the rules.
 - Each rule file has a `diagnose` function. A file rule gets the path, the file data, and the src folders of its side. A folder rule gets the file tree and the src folders.
 - A rule examines the path first: a rule that does not check a test file returns for a path in `tests`.
 - A rule builds each diagnostic with `Diagnostic::ian_lint` and the line and the column. There is no report helper.
@@ -19,5 +20,5 @@
 - A Rust file gives the syntax tree and a flat list of its comments. `file/rs.rs` gives the line and the column of a span.
 - The unit tests of a source file are in `#[cfg(test)] mod tests` at the end of that file. The helpers of the tests of a rule group are in the `tests` module of the module file of the group.
 - A test that needs the file system is in `tests/framework`. Its helpers are in `support.rs`.
-- `folder/ajax_pair.rs` is not a rule. It gives each service file with its handler file to the rules `ajax-handler`, `ajax-path`, and `ajax-type`.
+- `shared/folder/ajax_pair.rs` is not a rule. It gives each service file with its handler file to the rules `ajax-handler`, `ajax-path`, and `ajax-type`.
 - A rule id can have a file rule and a folder rule: `component-folder`, `module-shape`, and `json-camel-case`.

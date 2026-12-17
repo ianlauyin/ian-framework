@@ -1,9 +1,6 @@
 pub mod check;
-pub mod css;
-pub mod folder;
-pub mod no_comment;
-pub mod rs;
-pub mod ts;
+pub mod project;
+pub mod shared;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub struct Rule {

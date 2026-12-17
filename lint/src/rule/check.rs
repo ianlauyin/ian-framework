@@ -3,7 +3,8 @@ use std::path::{Path, PathBuf};
 use crate::config::Ruleset;
 use crate::diagnostic::Diagnostic;
 use crate::file::File;
-use crate::rule::{css, rs, ts};
+use crate::rule::project;
+use crate::rule::shared::{css, rs, ts};
 
 /// A comment with this text and a rule id stops that rule on one line.
 ///
@@ -23,11 +24,12 @@ pub fn check_file(path: &Path, file: &File, srcs: &[PathBuf], ruleset: Ruleset) 
             (rules.iter().flat_map(|diagnose| diagnose(path, rs, srcs)).collect(), source, rs::no_comment::diagnose(path, rs))
         }
         File::Ts { source, ts } => {
-            let rules = match ruleset {
-                Ruleset::Framework => &ts::FRAMEWORK_RULES[..],
-                Ruleset::Project => &ts::PROJECT_RULES[..],
+            let project_rules = match ruleset {
+                Ruleset::Framework => &[][..],
+                Ruleset::Project => &project::ts::RULES[..],
             };
-            (rules.iter().flat_map(|diagnose| diagnose(path, ts, srcs)).collect(), source, ts::no_comment::diagnose(path, ts))
+            let rules = ts::RULES.iter().chain(project_rules);
+            (rules.flat_map(|diagnose| diagnose(path, ts, srcs)).collect(), source, ts::no_comment::diagnose(path, ts))
         }
     };
     suppress(&mut diagnostics, source);
