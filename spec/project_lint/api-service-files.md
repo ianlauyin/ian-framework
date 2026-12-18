@@ -2,7 +2,7 @@
 
 A service file is a file below `api/services` in the src folder.
 
-- `api-service-function-name` checks only a file below `api/services`. A file in `api/views` and `util/requestApiJson/shared-type.ts` are not checked.
+- `api-service-function-name` checks only files below `api/services`. It does not check files in `api/views` or other folders.
 - `api-service-function-name`: A file below `api/services` is a service file. It has the request functions of one handler file, and the request and response types of these functions.
 - `api-service-function-name`: The name comes from the path after `api/services`. An access tier folder is a part of the name. A `/`, a `-`, and a `_` each start a new word.
 - `api-service-function-name`: Each exported function declaration has the name `{name}{handler}Request`. The handler part starts a new word, and it can be empty. A file with no exported function declaration is an error.
