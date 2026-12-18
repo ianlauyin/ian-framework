@@ -8,11 +8,11 @@ publish = false
 # the version of `oxc_parser`. oxc is here for its typed AST and its node list with parents, not for its speed.
 [dependencies]
 ignore = "0.4.34"
-oxc_allocator = "=0.162.0"
-oxc_ast = "=0.162.0"
-oxc_parser = "=0.162.0"
-oxc_semantic = "=0.162.0"
-oxc_span = "=0.162.0"
+oxc_allocator = "=0.163.0"
+oxc_ast = "=0.163.0"
+oxc_parser = "=0.163.0"
+oxc_semantic = "=0.163.0"
+oxc_span = "=0.163.0"
 proc-macro2 = { version = "1.0.107", features = ["span-locations"] }
 serde = { version = "1.0.229", features = ["derive"] }
 serde_json = "1.0.154"
