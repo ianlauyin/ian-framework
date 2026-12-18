@@ -1,0 +1,24 @@
+# API service and router tree match
+
+The service tree is `api/services` directly in a src folder. The API router is `router/api` directly in a src folder.
+
+- `api-service-router-tree-match` is a rule for the two sides. Each `.ts` file in the service tree has a handler file in a router tree.
+- The handler file is a `.rs` file with the same path as the `.ts` file, or with the path of a folder that the `.ts` file is in. So one handler file can hold all the handlers of a feature.
+- A file that has a folder with the same name adjacent to it is a module file and not a handler file.
+- A handler file does not need a service file. A file below `api` that is not in the service tree is not checked. When no src folder has a router tree, the rule does not check.
+- `api-router-feature-layout`: A feature is one folder with its module file, or one file that holds all its handlers, so a file directly in the API router is not an error.
+- `api-router-feature-layout`: A folder with the name `public` or `protected` at any depth below the API router is an error. A feature folder can contain folders. The files in a feature folder are not checked. A `router` folder at a different place is not checked.
+- `json-camel-case`: A router folder is a folder with the name `router` at any depth in the src folder. Each `async fn` at the top level of a file in a router folder is checked.
+- `json-camel-case`: A type in `Json<...>` in a parameter is a request and needs `rename_all` `camelCase` for deserialize. A type in `Json<...>` in the return type is a response and needs it for serialize. `rename_all = "camelCase"` and `rename_all(serialize = ..., deserialize = ...)` are both read.
+- `json-camel-case`: Generic arguments inside `Json` are checked, such as `Vec<Item>`. Only a struct or an enum in the same file is checked. An imported type and the fields of a type are not checked. A test file is not checked.
+- The rules `api-service-handler-match`, `api-route-path-and-method-match`, and `api-request-response-type-match` are rules for the two sides. Each rule checks a service file against its handler file. The handler file is the file that `api-service-router-tree-match` finds. A service file with no handler file is not checked, because `api-service-router-tree-match` reports it.
+- An ignore comment in the service file stops each of these three rules.
+- `api-service-handler-match`: The name of an exported function declaration, without the path of the handler file at its start and `Request` at its end, is the name of an `async fn` at the top level of the handler file, in snake case. When no text remains, the handler has the name of the handler file.
+- `api-service-handler-match`: A function with a different start or a different end is not checked, because `api-service-function-name` reports it.
+- `api-route-path-and-method-match`: It checks each call of `requestApiJson` and of `uploadMultipartFile` in a service file. The first argument is a string literal. That text is the path literal of a `.route(...)` call in the handler file. `/api` at the start of the path of `uploadMultipartFile` is removed first, because `uploadMultipartFile` does not add it.
+- `api-route-path-and-method-match`: The method of `requestApiJson` is its second argument, and the method of `uploadMultipartFile` is `POST`. The route has a `get`, `post`, `put`, `delete`, or `patch` call with that method in its second argument. A method that is not a string literal is not checked.
+- `api-route-path-and-method-match`: The rule compares text. A route in a `nest` call has only a part of the path, so it does not agree.
+- `api-request-response-type-match`: Each exported interface, type alias, and enum of a service file has a struct or an enum with the same name at the top level of the handler file. The fields are not compared.
+- `api-view-type-tree-match`: It is a rule for the two sides. Each `.ts` file below `api/views` has a `.rs` file with the same path below `view` directly in a src folder, and each `.rs` file there has the `.ts` file. A file with a folder of the same name adjacent to it is a module file and is not checked. When one of the two folders does not exist, the rule does not check.
+- `api-error-message-translation-match`: It is a rule for the two sides. It reads the string constants at the top level of `error_message.rs` directly in a src folder, and the string values of the enum `ErrorMessage` in `util/requestApiJson/error-message.ts`. Each value of one list is in the other list. When one of the two is absent, the rule does not check. An ignore comment stops it.
+- `json-camel-case` also checks a type that the handler file imports with a `use` that starts with `crate`. The type is in the file of that module path, or in its `mod.rs`. The diagnostic is at the type, one time for a request and one time for a response, and an ignore comment at the type stops it. This part is a folder rule with the same rule id.

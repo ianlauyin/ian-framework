@@ -1,0 +1,24 @@
+name: Install ian-project-lint
+description: Install the ian-project-lint binary from ian-framework. The runner needs cargo.
+
+inputs:
+  ref:
+    description: Branch, tag, or sha of ian-framework
+    default: main
+
+runs:
+  using: composite
+  steps:
+    - id: resolve_lint_ref
+      shell: bash
+      run: |
+        sha=$(git ls-remote https://github.com/ianlauyin/ian-framework "${{ inputs.ref }}" | cut -f1 | head -1)
+        echo "install_revision=${sha:-${{ inputs.ref }}}" >> "$GITHUB_OUTPUT"
+    - id: cache
+      uses: actions/cache@v4
+      with:
+        path: ~/.cargo/bin/ian-project-lint
+        key: ian-project-lint-${{ runner.os }}-${{ runner.arch }}-${{ steps.resolve_lint_ref.outputs.install_revision }}
+    - if: steps.cache.outputs.cache-hit != 'true'
+      shell: bash
+      run: cargo install --locked --git https://github.com/ianlauyin/ian-framework --rev "${{ steps.resolve_lint_ref.outputs.install_revision }}" ian-project-lint
