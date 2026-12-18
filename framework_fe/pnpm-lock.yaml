@@ -16,7 +16,7 @@ importers:
         version: 2.0.1(@solidjs/web@2.0.5(solid-js@2.0.5))(solid-js@2.0.5)
       '@solidjs/vite-plugin':
         specifier: 3.0.1
-        version: 3.0.1(@solidjs/web@2.0.5(solid-js@2.0.5))(solid-js@2.0.5)(vite@8.3.3(@types/node@26.6.6))
+        version: 3.0.1(@solidjs/web@2.0.5(solid-js@2.0.5))(solid-js@2.0.5)(vite@8.3.7(@types/node@26.6.6))
       '@solidjs/web':
         specifier: 2.0.5
         version: 2.0.5(solid-js@2.0.5)
@@ -36,11 +36,11 @@ importers:
         specifier: 7.0.2
         version: 7.0.2
       vite:
-        specifier: 8.3.3
-        version: 8.3.3(@types/node@26.6.6)
+        specifier: 8.3.7
+        version: 8.3.7(@types/node@26.6.6)
       vitest:
         specifier: 5.1.2
-        version: 5.1.2(@types/node@26.6.6)(happy-dom@21.0.4)(vite@8.3.3(@types/node@26.6.6))
+        version: 5.1.2(@types/node@26.6.6)(happy-dom@21.0.4)(vite@8.3.7(@types/node@26.6.6))
 
 packages:
 
@@ -804,13 +804,13 @@ packages:
   util-deprecate@1.0.2:
     resolution: {integrity: sha512-EPD5q1uXyFxJpCrLnCc1nHnq3gOa6DZBocAIiI2TaSCA7VCJ1UJDMagCzIkXNsUYfD1daK//LTEQ8xiIbrHtcw==}
 
-  vite@8.3.3:
-    resolution: {integrity: sha512-cTAldKPImjg6c+gk48U19POPn3GCBzZwpdsN8ZMEEcbpes+6/wvfqUd0C2y3qYY4wsj8PwgFwrZ/1jBPVttMSg==}
+  vite@8.3.7:
+    resolution: {integrity: sha512-oxh0dMxrayBr33ScJvvBJ2HBQ2jc1TBrXKR2NyL/MJ9WPuX19mN2DXWUmywKdyw5RFVQBo8hmtb2FMC0LHrnng==}
     engines: {node: ^20.19.0 || >=22.12.0}
     hasBin: true
     peerDependencies:
       '@types/node': ^20.19.0 || >=22.12.0
-      '@vitejs/devtools': ^0.7.1
+      '@vitejs/devtools': ^0.7.1 || ^0.8.0
       esbuild: ^0.27.0 || ^0.28.0
       jiti: '>=1.21.0'
       less: ^4.0.0
@@ -1153,7 +1153,7 @@ snapshots:
 
   '@solidjs/signals@2.0.5': {}
 
-  '@solidjs/vite-plugin@3.0.1(@solidjs/web@2.0.5(solid-js@2.0.5))(solid-js@2.0.5)(vite@8.3.3(@types/node@26.6.6))':
+  '@solidjs/vite-plugin@3.0.1(@solidjs/web@2.0.5(solid-js@2.0.5))(solid-js@2.0.5)(vite@8.3.7(@types/node@26.6.6))':
     dependencies:
       '@ampproject/remapping': 2.3.0
       '@solidjs/compiler': 2.0.1
@@ -1161,8 +1161,8 @@ snapshots:
       magic-string: 0.30.21
       merge-anything: 5.1.7
       solid-js: 2.0.5
-      vite: 8.3.3(@types/node@26.6.6)
-      vitefu: 1.1.4(vite@8.3.3(@types/node@26.6.6))
+      vite: 8.3.7(@types/node@26.6.6)
+      vitefu: 1.1.4(vite@8.3.7(@types/node@26.6.6))
 
   '@solidjs/web@2.0.5(solid-js@2.0.5)':
     dependencies:
@@ -1255,14 +1255,14 @@ snapshots:
   '@typescript/typescript-win32-x64@7.0.2':
     optional: true
 
-  '@vitest/mocker@5.1.2(vite@8.3.3(@types/node@26.6.6))':
+  '@vitest/mocker@5.1.2(vite@8.3.7(@types/node@26.6.6))':
     dependencies:
       '@jridgewell/trace-mapping': 0.3.31
       '@vitest/spy': 5.1.2
       estree-walker: 3.0.3
       magic-string: 1.4.5
     optionalDependencies:
-      vite: 8.3.3(@types/node@26.6.6)
+      vite: 8.3.7(@types/node@26.6.6)
 
   '@vitest/spy@5.1.2': {}
 
@@ -1531,7 +1531,7 @@ snapshots:
 
   util-deprecate@1.0.2: {}
 
-  vite@8.3.3(@types/node@26.6.6):
+  vite@8.3.7(@types/node@26.6.6):
     dependencies:
       lightningcss: 1.33.0
       picomatch: 4.0.7
@@ -1542,14 +1542,14 @@ snapshots:
       '@types/node': 26.6.6
       fsevents: 2.3.3
 
-  vitefu@1.1.4(vite@8.3.3(@types/node@26.6.6)):
+  vitefu@1.1.4(vite@8.3.7(@types/node@26.6.6)):
     optionalDependencies:
-      vite: 8.3.3(@types/node@26.6.6)
+      vite: 8.3.7(@types/node@26.6.6)
 
-  vitest@5.1.2(@types/node@26.6.6)(happy-dom@21.0.4)(vite@8.3.3(@types/node@26.6.6)):
+  vitest@5.1.2(@types/node@26.6.6)(happy-dom@21.0.4)(vite@8.3.7(@types/node@26.6.6)):
     dependencies:
       '@types/chai': 5.2.3
-      '@vitest/mocker': 5.1.2(vite@8.3.3(@types/node@26.6.6))
+      '@vitest/mocker': 5.1.2(vite@8.3.7(@types/node@26.6.6))
       chai: 6.3.0
       es-module-lexer: 2.3.2
       expect-type: 1.4.0
@@ -1560,7 +1560,7 @@ snapshots:
       tinybench: 6.2.5
       tinyexec: 1.4.0
       tinyglobby: 0.2.17
-      vite: 8.3.3(@types/node@26.6.6)
+      vite: 8.3.7(@types/node@26.6.6)
       why-is-node-running: 3.2.1
     optionalDependencies:
       '@types/node': 26.6.6
