@@ -3,9 +3,9 @@
 // The page context has no exported class that extends `PageController`.
 // Write the page context as an exported class that extends `PageController`.
 // The page context has no constant `initialState`.
-// Declare `const initialState` with the store type from `./type`.
-// The type of `initialState` does not come from `./type`.
-// Give `initialState` the store type from `./type`.
+// Declare `const initialState` with the store type from `./types`.
+// The type of `initialState` does not come from `./types`.
+// Give `initialState` the store type from `./types`.
 // The class of the page context does not have the name `{class}`.
 // Name the class `{class}`.
 // The class `{class}` has no property `logName` with the value `"{name}"`.
@@ -34,7 +34,7 @@ pub const RULE: Rule = Rule {
 const BASE: &str = "PageController";
 const PACKAGE: &str = "ian-framework-frontend";
 const INITIAL: &str = "initialState";
-const TYPES: &str = "./type";
+const TYPES: &str = "./types";
 const REGISTER: &str = "createPageBinding";
 /// The name of the root page: `controller.ts` directly in `page`.
 const ROOT_PAGE: &str = "main";
@@ -297,7 +297,7 @@ mod tests {
 
     const SOURCE: &str = "\
 import {BrowserLogger, PageController} from \"ian-framework-frontend\";
-import type {LoginPageStore} from \"./type\";
+import type {LoginPageStore} from \"./types\";
 
 const initialState = (): LoginPageStore => ({email: \"\"});
 
@@ -317,6 +317,13 @@ export const loginPage = createPageBinding(new LoginPage());
         assert!(diagnostics("web/src/page/login/controller.ts", SOURCE).is_empty());
         let constant = SOURCE.replace("const initialState = (): LoginPageStore => ({email: \"\"});", "const initialState: LoginPageStore = {email: \"\"};");
         assert!(diagnostics("web/src/page/login/controller.ts", &constant).is_empty());
+    }
+
+    #[test]
+    fn a_page_controller_rejects_a_store_type_from_type() {
+        let source = SOURCE.replace("\"./types\"", "\"./type\"");
+        let found = diagnostics("web/src/page/login/controller.ts", &source);
+        assert_eq!(problems(&found), ["The type of `initialState` does not come from `./types`."]);
     }
 
     #[test]
@@ -383,7 +390,7 @@ class LoginPage extends PageController<object> {}
             found[1].fix.as_deref().unwrap_or_default(),
             "Write the page context as an exported class that extends `PageController`."
         );
-        assert_eq!(found[2].fix.as_deref().unwrap_or_default(), "Declare `const initialState` with the store type from `./type`.");
+        assert_eq!(found[2].fix.as_deref().unwrap_or_default(), "Declare `const initialState` with the store type from `./types`.");
     }
 
     #[test]
@@ -395,9 +402,9 @@ class LoginPage extends PageController<object> {}
         ] {
             let source = SOURCE.replace("const initialState = (): LoginPageStore => ({email: \"\"});", line);
             let found = diagnostics("web/src/page/login/controller.ts", &source);
-            assert_eq!(problems(&found), ["The type of `initialState` does not come from `./type`."]);
+            assert_eq!(problems(&found), ["The type of `initialState` does not come from `./types`."]);
             assert_eq!(found[0].line, 4);
-            assert_eq!(found[0].fix.as_deref().unwrap_or_default(), "Give `initialState` the store type from `./type`.");
+            assert_eq!(found[0].fix.as_deref().unwrap_or_default(), "Give `initialState` the store type from `./types`.");
         }
     }
 
@@ -423,7 +430,7 @@ export const layoutPage = createPageBinding(new LayoutPage());
     fn a_page_context_with_a_store_and_no_initial_state_fails() {
         let source = "\
 import {PageController} from \"ian-framework-frontend\";
-import type {LoginPageStore} from \"./type\";
+import type {LoginPageStore} from \"./types\";
 
 export class LoginPage extends PageController<LoginPageStore> {
     protected readonly logName = \"login\";
