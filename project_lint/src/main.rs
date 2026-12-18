@@ -9,7 +9,7 @@ use ian_project_lint::args;
 use ian_project_lint::args::{LintCommand, USAGE};
 use ian_project_lint::color::{DIM, GREEN, RED, YELLOW, paint};
 
-/// Usage: `ian-project-lint [frontend|backend] [root]`. The default root is the current folder.
+/// Usage: `ian-project-lint [frontend|backend] [--] [root]`. The default root is the current folder.
 /// Exit code: 0 for no errors, 1 for lint errors, 2 when a linter did not run correctly or this program cannot read or parse a file.
 /// The output is text, not JSON: its reader is an AI agent, and text costs fewer tokens.
 fn main() -> ExitCode {

@@ -4,6 +4,7 @@ The crate `ian-project-lint` has the `ian-project-lint` program and the exported
 
 - `frontend` checks only the frontend. `backend` checks only Rust. No side argument checks both.
 - The other argument is the root. The root is `.` when it is omitted. The arguments can be in either order.
+- After `--`, the next argument is a root path, not a scope or an option. Use `ian-project-lint -- frontend` to check both sides in a folder named `frontend`.
 - Two roots, or two sides, stops the run. A different argument that starts with `-` stops the run. `-h` or `--help` gives the usage.
 - The modules `args`, `color`, `config`, `diagnostic`, `external_linter`, `file`, `file_tree`, `rule`, and `runner` are public.
 - Each diagnostic shows the linter before the rule id: `ian-project-lint/<rule>`, `biome/<rule>`, or `stylelint/<rule>`. A diagnostic of `ian-project-lint` has a `fix` line.

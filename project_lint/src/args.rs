@@ -3,7 +3,7 @@ use std::path::PathBuf;
 
 use crate::config::CheckScope;
 
-pub const USAGE: &str = "Usage: ian-project-lint [frontend|backend] [root]";
+pub const USAGE: &str = "Usage: ian-project-lint [frontend|backend] [--] [root]";
 
 #[derive(Debug, PartialEq, Eq)]
 pub enum LintCommand {
@@ -14,18 +14,25 @@ pub enum LintCommand {
 pub fn parse_args(args: impl IntoIterator<Item = OsString>) -> Result<LintCommand, String> {
     let mut root = None;
     let mut side = None;
+    let mut root_only = false;
     for arg in args {
-        if arg == "-h" || arg == "--help" {
-            return Ok(LintCommand::Help);
-        }
-        if let Some(found) = parse_scope_arg(&arg) {
-            if side.replace(found).is_some() {
-                return Err("The side is set two times.".to_owned());
+        if !root_only {
+            if arg == "--" {
+                root_only = true;
+                continue;
             }
-            continue;
-        }
-        if arg.to_string_lossy().starts_with('-') {
-            return Err(format!("`{}` is not an argument.\n{USAGE}", arg.to_string_lossy()));
+            if arg == "-h" || arg == "--help" {
+                return Ok(LintCommand::Help);
+            }
+            if let Some(found) = parse_scope_arg(&arg) {
+                if side.replace(found).is_some() {
+                    return Err("The side is set two times.".to_owned());
+                }
+                continue;
+            }
+            if arg.to_string_lossy().starts_with('-') {
+                return Err(format!("`{}` is not an argument.\n{USAGE}", arg.to_string_lossy()));
+            }
         }
         if root.replace(PathBuf::from(arg)).is_some() {
             return Err("The root is set two times.".to_owned());
@@ -79,6 +86,14 @@ mod tests {
     fn a_help_argument_gives_the_usage() {
         assert_eq!(run(&["--help"]), Ok(LintCommand::Help));
         assert_eq!(run(&["app", "-h"]), Ok(LintCommand::Help));
+    }
+
+    #[test]
+    fn a_scope_name_after_the_separator_is_a_root() {
+        assert_eq!(run(&["--", "frontend"]), Ok(check("frontend", CheckScope::All)));
+        assert_eq!(run(&["frontend", "--", "backend"]), Ok(check("backend", CheckScope::Frontend)));
+        assert_eq!(run(&["--", "--help"]), Ok(check("--help", CheckScope::All)));
+        assert_eq!(run(&["--", "frontend", "backend"]), Err("The root is set two times.".to_owned()));
     }
 
     #[test]
