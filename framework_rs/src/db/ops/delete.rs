@@ -1,17 +1,37 @@
 use super::push_returning;
 use super::push_where;
 use super::with_db_op;
-use crate::db::builder::PgQueryBuilder;
+use crate::db::connection::executor::Executor;
 use crate::db::error::DB_INVALID_QUERY;
 use crate::db::error::to_exception;
-use crate::db::executor::Executor;
-use crate::db::expr::Condition;
-use crate::db::expr::IntoConditions;
-use crate::db::expr::push_ident;
+use crate::db::expr::condition::Condition;
+use crate::db::expr::condition::IntoConditions;
 use crate::db::model::Model;
-use crate::db::returning::Returning;
+use crate::db::query::builder::PgQueryBuilder;
+use crate::db::query::builder::push_ident;
+use crate::db::query::returning::Returning;
 use crate::exception;
 use crate::exception::Exception;
+
+#[macro_export]
+macro_rules! delete {
+    ($exec:expr, &[$($cond:expr),* $(,)?], returns = $($returns:tt)+) => {
+        $crate::db::__private::delete_returning(
+            $exec,
+            [$($cond),*],
+            $crate::__db_returns!($($returns)+),
+        )
+    };
+    ($exec:expr, $cond:expr, returns = $($returns:tt)+) => {
+        $crate::db::__private::delete_returning($exec, $cond, $crate::__db_returns!($($returns)+))
+    };
+    ($exec:expr, &[$($cond:expr),* $(,)?] $(,)?) => {
+        $crate::db::__private::delete($exec, [$($cond),*])
+    };
+    ($exec:expr, $cond:expr $(,)?) => {
+        $crate::db::__private::delete($exec, $cond)
+    };
+}
 
 pub fn delete<'e, 'a, E, M, C>(
     exec: E,

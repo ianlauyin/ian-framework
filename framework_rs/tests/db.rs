@@ -63,6 +63,8 @@ fn model_metadata_and_column_constants_work() {
         User::INSERT_COLUMNS,
         &["email", "name", "team_name", "meta"]
     );
+    assert_eq!(User::PK_COLUMNS, &["id"]);
+    assert_eq!(UserProfile::PK_COLUMNS, &["account_id", "code"]);
     assert_eq!(User::id.name(), "id");
     assert_eq!(User::team.name(), "team_name");
     assert_eq!(UserProfile::TABLE, "user_profile");
@@ -144,6 +146,55 @@ async fn json_encoding_errors_return_invalid_query_instead_of_panicking() {
 fn assert_send<T: Send>(_value: T) {}
 
 #[tokio::test]
+async fn insert_on_conflict_futures_are_send() {
+    let db = lazy_db();
+    let profile = UserProfile {
+        account_id: 1,
+        code: "a".to_owned(),
+        bio: None,
+    };
+    let profiles = vec![profile.clone()];
+
+    assert_send(async move {
+        let _ = db::insert_batch!(&db, &profiles, on_conflict = ignore).await;
+        let _: Option<(String,)> = db::insert!(
+            &db,
+            &profile,
+            on_conflict = replace,
+            conflict_returns = [UserProfile::code],
+        )
+        .await
+        .unwrap_or_default();
+        let _: Vec<(i64, String)> = db::insert_batch!(
+            &db,
+            &profiles,
+            on_conflict = ignore,
+            returns = [UserProfile::account_id, UserProfile::code],
+        )
+        .await
+        .unwrap_or_default();
+        let _: Vec<(i64, String)> = db::insert_batch!(
+            &db,
+            &profiles,
+            on_conflict = ignore,
+            conflict_returns = [UserProfile::account_id, UserProfile::code],
+        )
+        .await
+        .unwrap_or_default();
+        let _ = db::insert!(&db, &profile, on_conflict = replace).await;
+        let _ = db::insert_batch!(&db, &profiles, on_conflict = replace).await;
+        let _: Vec<(String,)> = db::insert_batch!(
+            &db,
+            &profiles,
+            on_conflict = replace,
+            returns = [UserProfile::code],
+        )
+        .await
+        .unwrap_or_default();
+    });
+}
+
+#[tokio::test]
 async fn query_futures_are_send() {
     let db = lazy_db();
     let profile = UserProfile {
@@ -168,7 +219,7 @@ async fn query_futures_are_send() {
         )
         .await;
         let _ = db::insert!(&db, &profile).await;
-        let _ = db::insert_or_ignore!(&db, &profile).await;
+        let _ = db::insert!(&db, &profile, on_conflict = ignore).await;
         let _ = db::insert_batch!(&db, &profiles).await;
         let _ = db::update!(&db, User::id.eq(1), User::name.set("x")).await;
         let _ = db::delete!(&db, User::id.eq(1)).await;
@@ -194,10 +245,14 @@ async fn query_futures_are_send() {
         let _: Option<(i64,)> = db::insert!(&db, &profile, returns = [UserProfile::account_id])
             .await
             .ok();
-        let _: Option<(String,)> =
-            db::insert_or_ignore!(&db, &profile, returns = [UserProfile::code])
-                .await
-                .unwrap_or_default();
+        let _: Option<(String,)> = db::insert!(
+            &db,
+            &profile,
+            on_conflict = ignore,
+            returns = [UserProfile::code]
+        )
+        .await
+        .unwrap_or_default();
         let _: Vec<(i64, String)> = db::insert_batch!(
             &db,
             &profiles,

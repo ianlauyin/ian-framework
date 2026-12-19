@@ -9,9 +9,9 @@ use sqlx::error::BoxDynError;
 use sqlx::postgres::PgArguments;
 use sqlx::postgres::PgRow;
 
-use super::error::to_exception;
-use super::executor::Executor;
-use super::ops::with_db_op;
+use crate::db::connection::executor::Executor;
+use crate::db::error::to_exception;
+use crate::db::ops::with_db_op;
 use crate::exception::Exception;
 
 pub struct RawQuery<'a> {
@@ -185,4 +185,13 @@ impl<'a> RawQuery<'a> {
 
 pub fn raw(sql: &str) -> RawQuery<'_> {
     RawQuery::new(sql)
+}
+
+#[macro_export]
+macro_rules! sql {
+    ($sql:expr $(, $arg:expr)* $(,)?) => {{
+        let query = $crate::db::__private::raw($sql);
+        $(let query = query.bind($arg);)*
+        query
+    }};
 }

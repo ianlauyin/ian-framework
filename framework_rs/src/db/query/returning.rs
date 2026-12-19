@@ -3,16 +3,19 @@ use std::marker::PhantomData;
 use sqlx::FromRow;
 use sqlx::postgres::PgRow;
 
-use super::builder::PgQueryBuilder;
-use super::expr::Column;
-use super::expr::push_columns;
-use super::expr::push_ident;
-use super::model::Model;
+use crate::db::expr::column::Column;
+use crate::db::model::Model;
+use crate::db::query::builder::PgQueryBuilder;
+use crate::db::query::builder::push_columns;
 
 pub trait Returning<M> {
     type Output: for<'r> FromRow<'r, PgRow> + Send + Unpin;
 
-    fn push_columns(&self, builder: &mut PgQueryBuilder);
+    fn names(&self) -> Vec<&'static str>;
+
+    fn push_columns(&self, builder: &mut PgQueryBuilder) {
+        push_columns(builder, &self.names());
+    }
 }
 
 pub struct Whole<M>(PhantomData<fn() -> M>);
@@ -26,8 +29,8 @@ impl<M> Whole<M> {
 impl<M: Model> Returning<M> for Whole<M> {
     type Output = M;
 
-    fn push_columns(&self, builder: &mut PgQueryBuilder) {
-        push_columns(builder, M::COLUMNS);
+    fn names(&self) -> Vec<&'static str> {
+        M::COLUMNS.to_vec()
     }
 }
 
@@ -39,14 +42,9 @@ macro_rules! impl_returning_tuple {
         {
             type Output = ($($value,)+);
 
-            fn push_columns(&self, builder: &mut PgQueryBuilder) {
+            fn names(&self) -> Vec<&'static str> {
                 let ($($col,)+) = *self;
-                for (index, name) in [$($col.name()),+].into_iter().enumerate() {
-                    if index > 0 {
-                        builder.push(", ");
-                    }
-                    push_ident(builder, name);
-                }
+                vec![$($col.name()),+]
             }
         }
     };
@@ -77,3 +75,14 @@ impl_returning_tuple!(
     (c7, V7),
     (c8, V8)
 );
+
+#[doc(hidden)]
+#[macro_export]
+macro_rules! __db_returns {
+    () => {
+        $crate::db::__private::Whole::of()
+    };
+    ([$($col:expr),+ $(,)?] $(,)?) => {
+        ($($col,)+)
+    };
+}

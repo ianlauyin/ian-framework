@@ -10,7 +10,7 @@ use sqlx::query::Query;
 use sqlx::query::QueryAs;
 use sqlx::query::QueryScalar;
 
-use super::error::DB_INVALID_QUERY;
+use crate::db::error::DB_INVALID_QUERY;
 use crate::exception;
 use crate::exception::Exception;
 
@@ -115,5 +115,20 @@ impl Separated<'_> {
         self.first = false;
         self.builder.push_bind(value);
         self
+    }
+}
+
+pub(crate) fn push_ident(builder: &mut PgQueryBuilder, ident: &str) {
+    builder.push("\"");
+    builder.push(ident);
+    builder.push("\"");
+}
+
+pub(crate) fn push_columns(builder: &mut PgQueryBuilder, columns: &[&str]) {
+    for (index, col) in columns.iter().enumerate() {
+        if index > 0 {
+            builder.push(", ");
+        }
+        push_ident(builder, col);
     }
 }

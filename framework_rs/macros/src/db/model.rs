@@ -16,6 +16,7 @@ struct ModelField<'a> {
     column: String,
     generated: bool,
     json: bool,
+    pk: bool,
 }
 
 // ian-lint-ignore result-type: a derive macro gives a `syn::Error` to the compiler
@@ -28,6 +29,11 @@ pub(crate) fn expand_model(input: &DeriveInput) -> Result<TokenStream> {
     let all_columns: Vec<&str> = fields.iter().map(|f| f.column.as_str()).collect();
     let insert_fields: Vec<&ModelField<'_>> = fields.iter().filter(|f| !f.generated).collect();
     let insert_columns: Vec<&str> = insert_fields.iter().map(|f| f.column.as_str()).collect();
+    let pk_columns: Vec<&str> = fields
+        .iter()
+        .filter(|f| f.pk)
+        .map(|f| f.column.as_str())
+        .collect();
 
     let column_consts = fields.iter().map(|f| {
         let ident = f.ident;
@@ -76,6 +82,7 @@ pub(crate) fn expand_model(input: &DeriveInput) -> Result<TokenStream> {
             const TABLE: &'static str = #table_name;
             const COLUMNS: &'static [&'static str] = &[#(#all_columns),*];
             const INSERT_COLUMNS: &'static [&'static str] = &[#(#insert_columns),*];
+            const PK_COLUMNS: &'static [&'static str] = &[#(#pk_columns),*];
 
             fn push_insert_values(
                 &self,
@@ -182,6 +189,7 @@ fn parse_field<'a>(field: &'a Field, ident: &'a Ident) -> Result<ModelField<'a>>
     let mut column: Option<String> = None;
     let mut generated = false;
     let mut json = false;
+    let mut pk = false;
 
     for attr in &field.attrs {
         if !attr.path().is_ident("model") {
@@ -189,6 +197,7 @@ fn parse_field<'a>(field: &'a Field, ident: &'a Ident) -> Result<ModelField<'a>>
         }
         attr.parse_nested_meta(|meta| {
             if meta.path.is_ident("pk") {
+                pk = true;
                 return Ok(());
             }
             if meta.path.is_ident("generated") {
@@ -226,6 +235,7 @@ fn parse_field<'a>(field: &'a Field, ident: &'a Ident) -> Result<ModelField<'a>>
         column: column.unwrap_or(default_col),
         generated,
         json,
+        pk,
     })
 }
 

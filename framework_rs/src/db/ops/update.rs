@@ -1,19 +1,67 @@
 use super::push_returning;
 use super::push_where;
 use super::with_db_op;
-use crate::db::builder::PgQueryBuilder;
+use crate::db::connection::executor::Executor;
 use crate::db::error::DB_INVALID_QUERY;
 use crate::db::error::to_exception;
-use crate::db::executor::Executor;
-use crate::db::expr::Assignment;
-use crate::db::expr::Condition;
-use crate::db::expr::IntoAssignments;
-use crate::db::expr::IntoConditions;
-use crate::db::expr::push_ident;
+use crate::db::expr::assignment::Assignment;
+use crate::db::expr::assignment::IntoAssignments;
+use crate::db::expr::condition::Condition;
+use crate::db::expr::condition::IntoConditions;
 use crate::db::model::Model;
-use crate::db::returning::Returning;
+use crate::db::query::builder::PgQueryBuilder;
+use crate::db::query::builder::push_ident;
+use crate::db::query::returning::Returning;
 use crate::exception;
 use crate::exception::Exception;
+
+#[macro_export]
+macro_rules! update {
+    ($exec:expr, &[$($cond:expr),* $(,)?], &[$($assign:expr),* $(,)?], returns = $($returns:tt)+) => {
+        $crate::db::__private::update_returning(
+            $exec,
+            [$($cond),*],
+            [$($assign),*],
+            $crate::__db_returns!($($returns)+),
+        )
+    };
+    ($exec:expr, &[$($cond:expr),* $(,)?], $assign:expr, returns = $($returns:tt)+) => {
+        $crate::db::__private::update_returning(
+            $exec,
+            [$($cond),*],
+            $assign,
+            $crate::__db_returns!($($returns)+),
+        )
+    };
+    ($exec:expr, $cond:expr, &[$($assign:expr),* $(,)?], returns = $($returns:tt)+) => {
+        $crate::db::__private::update_returning(
+            $exec,
+            $cond,
+            [$($assign),*],
+            $crate::__db_returns!($($returns)+),
+        )
+    };
+    ($exec:expr, $cond:expr, $assign:expr, returns = $($returns:tt)+) => {
+        $crate::db::__private::update_returning(
+            $exec,
+            $cond,
+            $assign,
+            $crate::__db_returns!($($returns)+),
+        )
+    };
+    ($exec:expr, &[$($cond:expr),* $(,)?], &[$($assign:expr),* $(,)?] $(,)?) => {
+        $crate::db::__private::update($exec, [$($cond),*], [$($assign),*])
+    };
+    ($exec:expr, &[$($cond:expr),* $(,)?], $assign:expr $(,)?) => {
+        $crate::db::__private::update($exec, [$($cond),*], $assign)
+    };
+    ($exec:expr, $cond:expr, &[$($assign:expr),* $(,)?] $(,)?) => {
+        $crate::db::__private::update($exec, $cond, [$($assign),*])
+    };
+    ($exec:expr, $cond:expr, $assign:expr $(,)?) => {
+        $crate::db::__private::update($exec, $cond, $assign)
+    };
+}
 
 pub fn update<'e, 'a, E, M, C, A>(
     exec: E,

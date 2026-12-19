@@ -2,8 +2,8 @@ use sqlx::PgConnection;
 use sqlx::PgExecutor;
 use sqlx::PgPool;
 
-use super::pool::Db;
-use super::tx::Tx;
+use crate::db::connection::pool::Db;
+use crate::db::connection::tx::Tx;
 
 pub trait Executor<'e> {
     type Inner: PgExecutor<'e>;

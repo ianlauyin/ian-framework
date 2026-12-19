@@ -2,9 +2,9 @@ use sqlx::PgConnection;
 use sqlx::Postgres;
 use sqlx::Transaction;
 
-use super::error::DB_QUERY_FAILED;
-use super::error::to_exception;
-use super::ops::with_db_log;
+use crate::db::error::DB_QUERY_FAILED;
+use crate::db::error::to_exception;
+use crate::db::ops::with_db_log;
 use crate::exception;
 use crate::exception::Exception;
 

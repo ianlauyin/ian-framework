@@ -80,6 +80,7 @@ async fn postgres_crud_transactions_and_error_codes() {
 
     let alice = verify_insert_and_select(&db).await;
     verify_insert_or_ignore(&db, &alice).await;
+    verify_insert_on_conflict(&db, &alice).await;
     verify_update_delete_constraints_and_tx(&db, &alice).await;
     verify_returns(&db).await;
 
@@ -218,7 +219,7 @@ async fn verify_returns(db: &Db) {
     assert!(erin_id > 0);
     assert_eq!(erin_email, "erin@example.com");
 
-    let ignored = db::insert_or_ignore!(db, &erin_in, returns = [Account::id])
+    let ignored = db::insert!(db, &erin_in, on_conflict = ignore, returns = [Account::id])
         .await
         .unwrap();
     assert!(ignored.is_none());
@@ -228,10 +229,15 @@ async fn verify_returns(db: &Db) {
         name: "Frank".to_owned(),
         ..erin_in.clone()
     };
-    let frank = db::insert_or_ignore!(db, &frank_in, returns = [Account::name])
-        .await
-        .unwrap()
-        .unwrap();
+    let frank = db::insert!(
+        db,
+        &frank_in,
+        on_conflict = ignore,
+        returns = [Account::name]
+    )
+    .await
+    .unwrap()
+    .unwrap();
     assert_eq!(frank.0, "Frank");
 
     let grace_in = Account {
@@ -338,7 +344,7 @@ async fn verify_returns_of_select_update_delete(db: &Db, erin_id: i64, erin_in: 
 }
 
 async fn verify_insert_or_ignore(db: &Db, alice: &Account) {
-    let ignored = db::insert_or_ignore!(db, alice).await.unwrap();
+    let ignored = db::insert!(db, alice, on_conflict = ignore).await.unwrap();
     assert!(ignored.is_none());
 
     let dave_in = Account {
@@ -347,9 +353,171 @@ async fn verify_insert_or_ignore(db: &Db, alice: &Account) {
         team: Some("ops".to_owned()),
         ..alice.clone()
     };
-    let dave = db::insert_or_ignore!(db, &dave_in).await.unwrap().unwrap();
+    let dave = db::insert!(db, &dave_in, on_conflict = ignore)
+        .await
+        .unwrap()
+        .unwrap();
     assert!(dave.id > alice.id);
     assert_eq!(dave.email, "dave@example.com");
+}
+
+async fn item_label(db: &Db, account_id: i64, code: &str) -> String {
+    db::select_one!(
+        db,
+        [Item::account_id.eq(account_id), Item::code.eq(code)],
+        returns = [Item::label],
+    )
+    .await
+    .unwrap()
+    .unwrap()
+    .0
+}
+
+async fn verify_insert_on_conflict(db: &Db, alice: &Account) {
+    let item = |code: &str, label: &str| Item {
+        account_id: alice.id,
+        code: code.to_owned(),
+        label: label.to_owned(),
+    };
+
+    let written = db::insert_batch!(db, &[item("c1", "one"), item("c2", "two")])
+        .await
+        .unwrap();
+    assert_eq!(written, 2);
+
+    let written = db::insert_batch!(
+        db,
+        &[item("c2", "ignored"), item("c3", "three")],
+        on_conflict = ignore
+    )
+    .await
+    .unwrap();
+    assert_eq!(written, 1);
+    let codes = db::insert_batch!(
+        db,
+        &[item("c3", "ignored"), item("c4", "four")],
+        on_conflict = ignore,
+        returns = [Item::code],
+    )
+    .await
+    .unwrap();
+    assert_eq!(codes, [("c4".to_owned(),)]);
+    assert_eq!(item_label(db, alice.id, "c2").await, "two");
+
+    let mut before = db::insert_batch!(
+        db,
+        &[item("c1", "one new"), item("c2", "two"), item("c5", "five")],
+        on_conflict = replace,
+        conflict_returns = [Item::code, Item::label],
+    )
+    .await
+    .unwrap();
+    before.sort();
+    assert_eq!(
+        before,
+        [
+            ("c1".to_owned(), "one".to_owned()),
+            ("c2".to_owned(), "two".to_owned())
+        ]
+    );
+    assert_eq!(item_label(db, alice.id, "c1").await, "one new");
+    assert_eq!(item_label(db, alice.id, "c5").await, "five");
+
+    let before = db::insert_batch!(
+        db,
+        &[item("c1", "ignored"), item("c6", "six")],
+        on_conflict = ignore,
+        conflict_returns = [Item::label],
+    )
+    .await
+    .unwrap();
+    assert_eq!(before, [("one new".to_owned(),)]);
+    assert_eq!(item_label(db, alice.id, "c1").await, "one new");
+    assert_eq!(item_label(db, alice.id, "c6").await, "six");
+
+    let before = db::insert!(
+        db,
+        &item("c5", "five new"),
+        on_conflict = replace,
+        conflict_returns = [Item::label],
+    )
+    .await
+    .unwrap();
+    assert_eq!(before, Some(("five".to_owned(),)));
+    let before = db::insert!(
+        db,
+        &item("c7", "seven"),
+        on_conflict = replace,
+        conflict_returns = [Item::label],
+    )
+    .await
+    .unwrap();
+    assert_eq!(before, None);
+    let empty: &[Item] = &[];
+    let none = db::insert_batch!(
+        db,
+        empty,
+        on_conflict = replace,
+        conflict_returns = [Item::label],
+    )
+    .await
+    .unwrap();
+    assert!(none.is_empty());
+
+    verify_replace_without_conflict_returns(db, alice).await;
+}
+
+async fn verify_replace_without_conflict_returns(db: &Db, alice: &Account) {
+    let item = |code: &str, label: &str| Item {
+        account_id: alice.id,
+        code: code.to_owned(),
+        label: label.to_owned(),
+    };
+    let written = db::insert!(db, &item("c7", "seven new"), on_conflict = replace)
+        .await
+        .unwrap();
+    assert_eq!(written.label, "seven new");
+    let written = db::insert_batch!(
+        db,
+        &[item("c7", "seven last"), item("c8", "eight")],
+        on_conflict = replace
+    )
+    .await
+    .unwrap();
+    assert_eq!(written, 2);
+    let labels = db::insert_batch!(
+        db,
+        &[item("c8", "eight new")],
+        on_conflict = replace,
+        returns = [Item::label],
+    )
+    .await
+    .unwrap();
+    assert_eq!(labels, [("eight new".to_owned(),)]);
+    let label = db::insert!(
+        db,
+        &item("c8", "eight last"),
+        on_conflict = replace,
+        returns = [Item::label],
+    )
+    .await
+    .unwrap();
+    assert_eq!(label, ("eight last".to_owned(),));
+
+    let generated_key = db::insert!(
+        db,
+        alice,
+        on_conflict = replace,
+        conflict_returns = [Account::name],
+    )
+    .await
+    .unwrap_err();
+    assert_eq!(generated_key.code(), DB_INVALID_QUERY);
+
+    let deleted = db::delete!(db, Item::account_id.eq(alice.id))
+        .await
+        .unwrap();
+    assert_eq!(deleted, 8);
 }
 
 async fn verify_update_delete_constraints_and_tx(db: &Db, alice: &Account) {
