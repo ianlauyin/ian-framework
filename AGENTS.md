@@ -7,8 +7,8 @@ Do not put business logic in this repository.
 
 ## Spec
 
+- When you look for spec, check `spec/catalog.md`.
 - When you change the code or the design, update `spec/` in the same change.
-- A spec file holds only the key design decisions, the behaviour, and the requirements. Read the code for the implementation details.
 
 ## Debugging
 
