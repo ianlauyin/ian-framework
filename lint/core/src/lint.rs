@@ -54,7 +54,7 @@ pub fn check_lint(root: &Path, files: &FileTree, rule_sets: &[&Rules]) -> Vec<Di
     for (path, file) in files.files() {
         match file {
             File::Image { bytes } => {
-                for diagnose in rule_sets.iter().flat_map(|rules| rules.asset) {
+                for diagnose in rule_sets.iter().flat_map(|rules| rules.image) {
                     diagnostics.extend(diagnose(path, *bytes));
                 }
             }
@@ -104,7 +104,7 @@ mod tests {
 
     const RULES: Rules = Rules {
         fe: &[|_, files| report(Path::new(""), if files.has_dir(Path::new("src")) { "folder" } else { "no-src" })],
-        asset: &[|path, _| report(path, "asset")],
+        image: &[|path, _| report(path, "image")],
         css: &[|path, _| report(path, "css")],
         rs: &[|path, _| report(path, "rs"), |path, _| report(path, "rs-two")],
         ts: &[|path, _| report(path, "ts")],
@@ -146,7 +146,7 @@ mod tests {
         };
 
         let rules: Vec<_> = check_lint(Path::new(""), &files, &[&RULES]).into_iter().map(|diagnostic| diagnostic.rule.id).collect();
-        assert_eq!(rules, ["folder", "asset", "rs-two", "ts"]);
+        assert_eq!(rules, ["folder", "image", "rs-two", "ts"]);
     }
 
     #[test]

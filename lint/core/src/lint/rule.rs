@@ -17,7 +17,7 @@ pub struct Rule {
 /// use it to read a folder that is not in the tree.
 pub type FeDiagnose = fn(&Path, &FileTree) -> Vec<Diagnostic>;
 /// The arguments are the path and the size in bytes of an image.
-pub type AssetDiagnose = fn(&Path, u64) -> Vec<Diagnostic>;
+pub type ImageDiagnose = fn(&Path, u64) -> Vec<Diagnostic>;
 pub type CssDiagnose = fn(&Path, &CssFile) -> Vec<Diagnostic>;
 pub type RsDiagnose = fn(&Path, &RsFile) -> Vec<Diagnostic>;
 pub type TsDiagnose = fn(&Path, &TsFile) -> Vec<Diagnostic>;
@@ -28,7 +28,7 @@ pub type TsDiagnose = fn(&Path, &TsFile) -> Vec<Diagnostic>;
 #[derive(Default)]
 pub struct Rules<'a> {
     pub fe: &'a [FeDiagnose],
-    pub asset: &'a [AssetDiagnose],
+    pub image: &'a [ImageDiagnose],
     pub css: &'a [CssDiagnose],
     pub rs: &'a [RsDiagnose],
     pub ts: &'a [TsDiagnose],

@@ -21,7 +21,7 @@ pub const RULES: Rules = Rules {
         fe::router_folder::diagnose,
         cross::diagnose,
     ],
-    asset: &[],
+    image: &[],
     css: &[css::global_prefix::diagnose, css::page_css::diagnose, css::single_root_selector::diagnose],
     rs: &[rs::env_name::diagnose, rs::std_env::diagnose, rs::exception_message::diagnose, rs::json_camel_case::diagnose],
     ts: &[

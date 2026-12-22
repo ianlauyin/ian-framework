@@ -6,11 +6,11 @@ use ian_lint_core::file::File;
 use ian_lint_core::file_tree::FileTree;
 use ian_lint_core::lint::check_lint;
 use ian_lint_core::lint::rule::Rules;
-use ian_lint_core::lint::shared_rules::asset::image_bytes::{self, MAX_BYTES};
+use ian_lint_core::lint::shared_rules::image::image_bytes::{self, MAX_BYTES};
 
 const RULES: Rules = Rules {
     fe: &[],
-    asset: &[image_bytes::diagnose],
+    image: &[image_bytes::diagnose],
     css: &[],
     rs: &[],
     ts: &[],

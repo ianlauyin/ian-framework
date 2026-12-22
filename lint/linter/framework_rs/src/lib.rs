@@ -7,7 +7,7 @@ use ian_lint_core::lint::rule::Rules;
 /// The rules that this linter adds to the shared rules.
 pub const RULES: Rules = Rules {
     fe: &[],
-    asset: &[],
+    image: &[],
     css: &[],
     rs: &[rs::env_name::diagnose, rs::std_env::diagnose],
     ts: &[],
