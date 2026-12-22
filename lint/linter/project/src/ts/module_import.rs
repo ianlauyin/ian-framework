@@ -1,10 +1,10 @@
+use std::ffi::OsStr;
 use std::path::Path;
 
 use oxc_ast::AstKind;
 use oxc_ast::ast::{Expression, StringLiteral};
 
 use ian_lint_core::diagnostic::Diagnostic;
-use ian_lint_core::file::path::Place;
 use ian_lint_core::file::ts::TsFile;
 use ian_lint_core::lint::rule::Rule;
 
@@ -18,11 +18,11 @@ const ENTRY: &str = "index.tsx";
 const MODULE_ENTRY: &str = "module/index.ts";
 
 pub fn diagnose(path: &Path, file: &TsFile) -> Vec<Diagnostic> {
-    let place = Place::new(path);
-    if path.starts_with("tests") || place.is_file(ENTRY) || place.is_file(MODULE_ENTRY) {
+    if path.starts_with("tests") || path == Path::new("src").join(ENTRY) || path == Path::new("src").join(MODULE_ENTRY) {
         return Vec::new();
     }
-    let parts = place.parts();
+    // A file outside the src folder is also checked.
+    let parts: Vec<_> = path.strip_prefix("src").unwrap_or(path).iter().filter_map(OsStr::to_str).collect();
     let Some((_, folders)) = parts.split_last() else { return Vec::new() };
     let own = if let [FOLDER, name, ..] = folders { Some(*name) } else { None };
     let mut diagnostics = Vec::new();
@@ -178,6 +178,11 @@ const lazy = import(\"module/account\");
     #[test]
     fn a_relative_path_out_of_the_src_folder_passes() {
         assert!(diagnostics("src/page/login/context.ts", "import {x} from \"../../../../module/account\";\n").is_empty());
+    }
+
+    #[test]
+    fn a_file_outside_the_src_folder_is_checked() {
+        assert_eq!(diagnostics("test/account.test.ts", "import {AccountModule} from \"module/account\";\n").len(), 1);
     }
 
     #[test]

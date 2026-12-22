@@ -3,7 +3,6 @@ use std::path::Path;
 use oxc_ast::AstKind;
 
 use ian_lint_core::diagnostic::Diagnostic;
-use ian_lint_core::file::path::Place;
 use ian_lint_core::file::ts::TsFile;
 use ian_lint_core::lint::rule::Rule;
 
@@ -14,10 +13,10 @@ pub const RULE: Rule = Rule {
 
 const PACKAGE: &str = "ian-framework-fe";
 const NAMES: [&str; 2] = ["ajax", "upload"];
-const API: [&str; 3] = ["util", "ajax", "api"];
+const API: &str = "src/util/ajax/api";
 
 pub fn diagnose(path: &Path, file: &TsFile) -> Vec<Diagnostic> {
-    if !path.starts_with("src") || Place::new(path).parts().starts_with(&API) {
+    if !path.starts_with("src") || path.starts_with(API) {
         return Vec::new();
     }
     let nodes = file.semantic.nodes();

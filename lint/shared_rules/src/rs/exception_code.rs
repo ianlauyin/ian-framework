@@ -2,13 +2,13 @@ use std::collections::BTreeSet;
 use std::path::Path;
 
 use proc_macro2::{Span, TokenStream, TokenTree};
+use syn::parse::Parser as _;
+use syn::punctuated::Punctuated;
 use syn::visit::Visit;
-use syn::{Expr, ExprLit, ExprMethodCall, Lit, Macro, visit};
+use syn::{Block, Expr, ExprLit, ExprMethodCall, Lit, Macro, Token, visit};
 
 use ian_lint_core::diagnostic::Diagnostic;
-use ian_lint_core::file::path::Place;
-use ian_lint_core::file::rs::macro_body::stmts;
-use ian_lint_core::file::rs::{RsFile, position};
+use ian_lint_core::file::rs::RsFile;
 use ian_lint_core::lint::rule::Rule;
 
 pub const RULE: Rule = Rule {
@@ -17,9 +17,6 @@ pub const RULE: Rule = Rule {
 };
 
 pub fn diagnose(path: &Path, file: &RsFile) -> Vec<Diagnostic> {
-    if Place::new(path).in_folder("tests") {
-        return Vec::new();
-    }
     let mut pass = Pass {
         path,
         diagnostics: Vec::new(),
@@ -50,8 +47,14 @@ impl Visit<'_> for Pass<'_> {
             self.scan(mac.tokens.clone());
         }
         visit::visit_macro(self, mac);
-        for stmt in &stmts(mac) {
-            self.visit_stmt(stmt);
+        if let Ok(exprs) = Punctuated::<Expr, Token![,]>::parse_terminated.parse2(mac.tokens.clone()) {
+            for expr in &exprs {
+                self.visit_expr(expr);
+            }
+        } else if let Ok(stmts) = Block::parse_within.parse2(mac.tokens.clone()) {
+            for stmt in &stmts {
+                self.visit_stmt(stmt);
+            }
         }
     }
 }
@@ -86,11 +89,11 @@ impl Pass<'_> {
         if !self.reported.insert(offset) {
             return;
         }
-        let (line, column) = position(span);
+        let start = span.start();
         self.diagnostics.push(Diagnostic::ian_lint(
             self.path,
-            line,
-            column,
+            start.line as u32,
+            start.column as u32 + 1,
             RULE,
             format!("The error code in `{place}` is a string literal."),
             "Pass a constant for the error code.",
@@ -142,17 +145,6 @@ fn build(err: Error) {
 }
 ";
         assert!(with_source(Path::new("src/app.rs"), source, diagnose).is_empty());
-    }
-
-    #[test]
-    fn a_string_literal_error_code_in_a_test_file_passes() {
-        let source = "\
-fn build() {
-    let _ = exception!(code = \"CODE\", \"message\");
-}
-";
-        assert!(with_source(Path::new("src/tests/app.rs"), source, diagnose).is_empty());
-        assert!(with_source(Path::new("tests/app.rs"), source, diagnose).is_empty());
     }
 
     #[test]

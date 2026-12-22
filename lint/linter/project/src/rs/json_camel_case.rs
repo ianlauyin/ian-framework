@@ -4,8 +4,7 @@ use syn::token::Paren;
 use syn::{Attribute, FnArg, GenericArgument, Item, ItemEnum, ItemStruct, PathArguments, ReturnType, Type, TypePath};
 
 use ian_lint_core::diagnostic::Diagnostic;
-use ian_lint_core::file::path::Place;
-use ian_lint_core::file::rs::{RsFile, position};
+use ian_lint_core::file::rs::RsFile;
 use ian_lint_core::lint::rule::Rule;
 
 pub const RULE: Rule = Rule {
@@ -29,23 +28,18 @@ pub fn diagnose(path: &Path, file: &RsFile) -> Vec<Diagnostic> {
     diagnostics
 }
 
-/// A file in a `router` folder that is not a test file.
+/// A file in a `router` folder.
 pub(crate) fn is_router_file(path: &Path) -> bool {
-    let place = Place::new(path);
-    let parts = place.parts();
-    let Some((_, folders)) = parts.split_last() else {
-        return false;
-    };
-    !place.in_folder("tests") && folders.contains(&"router")
+    path.parent().is_some_and(|folder| folder.iter().any(|part| part == "router"))
 }
 
 pub(crate) fn report(path: &Path, ident: &syn::Ident, response: bool) -> Diagnostic {
     let request = if response { "response" } else { "request" };
-    let (line, column) = position(ident.span());
+    let start = ident.span().start();
     Diagnostic::ian_lint(
         path,
-        line,
-        column,
+        start.line as u32,
+        start.column as u32 + 1,
         RULE,
         format!("The type `{ident}` in the `Json` {request} of the handler is not camelCase."),
         "Add `#[serde(rename_all = \"camelCase\")]` to the type.",
@@ -207,7 +201,7 @@ async fn login(Json(request): Json<Body>) {}
     #[test]
     fn a_file_outside_a_router_folder_passes() {
         let source = "struct Body {}\n\nasync fn find(Json(body): Json<Body>) {}\n";
-        for path in ["src/db/account.rs", "src/tests/router/login.rs"] {
+        for path in ["src/db/account.rs", "src/router.rs"] {
             assert!(with_source(Path::new(path), source, diagnose).is_empty());
         }
     }

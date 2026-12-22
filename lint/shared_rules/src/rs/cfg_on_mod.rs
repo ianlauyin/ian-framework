@@ -6,8 +6,7 @@ use syn::visit::Visit;
 use syn::{Attribute, ExprBlock, ItemMod, Meta};
 
 use ian_lint_core::diagnostic::Diagnostic;
-use ian_lint_core::file::path::Place;
-use ian_lint_core::file::rs::{RsFile, position};
+use ian_lint_core::file::rs::RsFile;
 use ian_lint_core::lint::rule::Rule;
 
 pub const RULE: Rule = Rule {
@@ -19,7 +18,7 @@ pub fn diagnose(path: &Path, file: &RsFile) -> Vec<Diagnostic> {
     let mut pass = Pass {
         path,
         diagnostics: Vec::new(),
-        main: Place::new(path).is_file("main.rs"),
+        main: path == Path::new("src/main.rs"),
         blocks: 0,
     };
     pass.visit_file(&file.ast);
@@ -36,11 +35,11 @@ struct Pass<'a> {
 impl Visit<'_> for Pass<'_> {
     fn visit_attribute(&mut self, attr: &Attribute) {
         if is_target_cfg(attr) {
-            let (line, column) = position(attr.span());
+            let start = attr.span().start();
             self.diagnostics.push(Diagnostic::ian_lint(
                 self.path,
-                line,
-                column,
+                start.line as u32,
+                start.column as u32 + 1,
                 RULE,
                 "`#[cfg(target_os)]` is not on a `mod` line.",
                 "Put the attribute on the `mod` line of the module.",
@@ -64,11 +63,11 @@ impl Visit<'_> for Pass<'_> {
             }
             self.blocks += 1;
             if self.blocks > 1 {
-                let (line, column) = position(attr.span());
+                let start = attr.span().start();
                 self.diagnostics.push(Diagnostic::ian_lint(
                     self.path,
-                    line,
-                    column,
+                    start.line as u32,
+                    start.column as u32 + 1,
                     RULE,
                     "`main.rs` has more than one `#[cfg(target_os)]` block.",
                     "Start all the code for that target in one block.",

@@ -8,7 +8,7 @@
 - In TypeScript and Rust, the comment is a line comment. Between JSX tags it is `{/* ... */}`. In CSS it is a block comment, because CSS has no line comment.
 - A comment that starts with `TODO` is permitted.
 - A tool directive is permitted: `biome-ignore` in TypeScript, and `stylelint-disable` or `stylelint-enable` in CSS. `@ts-expect-error` and `@vitest-environment` are not permitted in `src`.
-- A Rust doc comment (`///`, `//!`, `/** */`, `/*! */`) is a comment, and it cannot be an ignore comment. A comment in a test item of a source file is checked.
+- A Rust doc comment (`///`, `//!`, `/** */`, `/*! */`) is a comment, and it cannot be an ignore comment. A comment in a test item is checked.
 - An ignore comment cannot stop the rule.
 - `shared_rules/src/ts/no_comment.rs` has the check of the text of one comment. Each of `css`, `ts`, and `rs` has a `no_comment` rule file that gives its comments to that check.
 - `syn` does not keep a comment, so `core/src/file/rs/comment.rs` reads the text of a Rust file. It skips each string, each raw string, and each character literal, and it reads a block comment in a block comment.

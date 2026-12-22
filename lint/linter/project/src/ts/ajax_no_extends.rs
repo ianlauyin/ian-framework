@@ -3,7 +3,6 @@ use std::path::Path;
 use oxc_ast::AstKind;
 
 use ian_lint_core::diagnostic::Diagnostic;
-use ian_lint_core::file::path::Place;
 use ian_lint_core::file::ts::TsFile;
 use ian_lint_core::lint::rule::Rule;
 
@@ -15,7 +14,7 @@ pub const RULE: Rule = Rule {
 const FIX: &str = "Write the members out in full.";
 
 pub fn diagnose(path: &Path, file: &TsFile) -> Vec<Diagnostic> {
-    if !path.starts_with("src") || !matches!(&*Place::new(path).parts(), ["util", "ajax", _, ..]) {
+    if !path.starts_with("src/util/ajax") {
         return Vec::new();
     }
     let mut diagnostics = Vec::new();

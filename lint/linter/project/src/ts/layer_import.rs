@@ -1,10 +1,10 @@
+use std::ffi::OsStr;
 use std::path::Path;
 
 use oxc_ast::AstKind;
 use oxc_ast::ast::{Expression, ImportDeclarationSpecifier, StringLiteral};
 
 use ian_lint_core::diagnostic::Diagnostic;
-use ian_lint_core::file::path::Place;
 use ian_lint_core::file::ts::TsFile;
 use ian_lint_core::lint::rule::Rule;
 
@@ -24,12 +24,9 @@ const PACKAGE: &str = "ian-framework-fe";
 const MODULE_STATE: &str = "moduleState";
 
 pub fn diagnose(path: &Path, file: &TsFile) -> Vec<Diagnostic> {
-    if !path.starts_with("src") {
-        return Vec::new();
-    }
-    let place = Place::new(path);
-    let parts = place.parts();
-    let Some((_, folders @ [from, ..])) = parts.split_last() else { return Vec::new() };
+    let parts: Vec<_> = path.iter().filter_map(OsStr::to_str).collect();
+    let ["src", folders @ .., _] = &*parts else { return Vec::new() };
+    let Some(from) = folders.first() else { return Vec::new() };
     let Some((_, denied)) = LAYERS.iter().find(|(layer, _)| layer == from) else { return Vec::new() };
     let mut diagnostics = Vec::new();
     for node in file.semantic.nodes().iter() {

@@ -1,9 +1,9 @@
+use std::ffi::OsStr;
 use std::path::Path;
 
 use ian_lint_core::diagnostic::Diagnostic;
 use ian_lint_core::file::css::CssFile;
 use ian_lint_core::file::css::head::Head;
-use ian_lint_core::file::path::Place;
 use ian_lint_core::lint::rule::Rule;
 
 pub const RULE: Rule = Rule {
@@ -15,9 +15,8 @@ pub const RULE: Rule = Rule {
 const ROOT_PAGE: &str = "main";
 
 pub fn diagnose(path: &Path, file: &CssFile) -> Vec<Diagnostic> {
-    let place = Place::new(path);
-    let parts = place.parts();
-    let Some((_, ["page", folders @ ..])) = parts.split_last() else {
+    let parts: Vec<_> = path.iter().filter_map(OsStr::to_str).collect();
+    let ["src", "page", folders @ .., _] = &*parts else {
         return Vec::new();
     };
     // A page is a folder with a name that starts with a lowercase letter, with only pages between it and `page`.

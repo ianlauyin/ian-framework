@@ -1,12 +1,12 @@
 use std::path::Path;
 
+use syn::parse::Parser as _;
+use syn::punctuated::Punctuated;
 use syn::visit::Visit;
-use syn::{Ident, Macro, Path as SynPath, UseTree, visit};
+use syn::{Block, Expr, Ident, Macro, Path as SynPath, Token, UseTree, visit};
 
 use ian_lint_core::diagnostic::Diagnostic;
-use ian_lint_core::file::path::Place;
-use ian_lint_core::file::rs::macro_body::stmts;
-use ian_lint_core::file::rs::{RsFile, position};
+use ian_lint_core::file::rs::RsFile;
 use ian_lint_core::lint::rule::Rule;
 
 pub const RULE: Rule = Rule {
@@ -15,8 +15,7 @@ pub const RULE: Rule = Rule {
 };
 
 pub fn diagnose(path: &Path, file: &RsFile) -> Vec<Diagnostic> {
-    let place = Place::new(path);
-    if place.in_folder("ops") || place.is_file("ops.rs") || place.is_file("main.rs") || place.in_folder("tests") {
+    if path.starts_with("src/ops") || path == Path::new("src/ops.rs") || path == Path::new("src/main.rs") {
         return Vec::new();
     }
     let mut pass = Pass { path, diagnostics: Vec::new() };
@@ -48,8 +47,14 @@ impl Visit<'_> for Pass<'_> {
 
     fn visit_macro(&mut self, mac: &Macro) {
         visit::visit_macro(self, mac);
-        for stmt in &stmts(mac) {
-            self.visit_stmt(stmt);
+        if let Ok(exprs) = Punctuated::<Expr, Token![,]>::parse_terminated.parse2(mac.tokens.clone()) {
+            for expr in &exprs {
+                self.visit_expr(expr);
+            }
+        } else if let Ok(stmts) = Block::parse_within.parse2(mac.tokens.clone()) {
+            for stmt in &stmts {
+                self.visit_stmt(stmt);
+            }
         }
     }
 }
@@ -72,11 +77,11 @@ fn report_pair(first: &Ident, second: &Ident, path: &Path, diagnostics: &mut Vec
     if first != "crate" || second != "ops" {
         return;
     }
-    let (line, column) = position(second.span());
+    let start = second.span().start();
     diagnostics.push(Diagnostic::ian_lint(
         path,
-        line,
-        column,
+        start.line as u32,
+        start.column as u32 + 1,
         RULE,
         "A `crate::ops` path is outside the `ops` module.",
         "Move the code into the `ops` module, or move the shared item out of it.",
@@ -113,7 +118,7 @@ fn run() {
 
     #[test]
     fn an_ops_path_in_an_allowed_file_passes() {
-        for path in ["src/ops/router.rs", "src/ops.rs", "src/main.rs", "src/tests/ops/state.rs"] {
+        for path in ["src/ops/router.rs", "src/ops.rs", "src/main.rs"] {
             assert!(with_source(Path::new(path), SOURCE, diagnose).is_empty());
         }
     }

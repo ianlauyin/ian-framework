@@ -1,3 +1,4 @@
+use std::ffi::OsStr;
 use std::path::Path;
 
 use oxc_ast::ast::{BindingPattern, Declaration, Expression, FormalParameter, Statement, TSType};
@@ -5,7 +6,6 @@ use oxc_span::GetSpan as _;
 
 use ian_lint_core::diagnostic::Diagnostic;
 use ian_lint_core::file::case::Case;
-use ian_lint_core::file::path::Place;
 use ian_lint_core::file::ts::TsFile;
 use ian_lint_core::lint::rule::Rule;
 
@@ -21,10 +21,8 @@ const PROPS: &str = "Props";
 const MAIN: &str = "Main";
 
 pub fn diagnose(path: &Path, file: &TsFile) -> Vec<Diagnostic> {
-    if !path.starts_with("src") {
-        return Vec::new();
-    }
-    let Some((component_name, export_fix, checks_props)) = component_name(&Place::new(path).parts()) else {
+    let parts: Vec<_> = path.iter().filter_map(OsStr::to_str).collect();
+    let Some((component_name, export_fix, checks_props)) = component_name(&parts) else {
         return Vec::new();
     };
     let mut diagnostics = Vec::new();
@@ -67,8 +65,8 @@ pub fn diagnose(path: &Path, file: &TsFile) -> Vec<Diagnostic> {
 fn component_name(parts: &[&str]) -> Option<(String, &'static str, bool)> {
     const BY_FOLDER: &str = "Export the component with the name of its folder.";
     match parts {
-        ["component", .., folder, "index.tsx"] => Some(((*folder).to_owned(), BY_FOLDER, true)),
-        ["page", folders @ .., file] => {
+        ["src", "component", .., folder, "index.tsx"] => Some(((*folder).to_owned(), BY_FOLDER, true)),
+        ["src", "page", folders @ .., file] => {
             let name = file.strip_suffix(".tsx")?;
             if name != "index" {
                 return Some((name.to_owned(), "Export the component with the name of its file.", false));

@@ -1,12 +1,12 @@
 use std::path::Path;
 
+use syn::parse::Parser as _;
+use syn::punctuated::Punctuated;
 use syn::visit::Visit;
-use syn::{Ident, Macro, Path as SynPath, UseTree, visit};
+use syn::{Block, Expr, Ident, Macro, Path as SynPath, Token, UseTree, visit};
 
 use ian_lint_core::diagnostic::Diagnostic;
-use ian_lint_core::file::path::Place;
-use ian_lint_core::file::rs::macro_body::stmts;
-use ian_lint_core::file::rs::{RsFile, position};
+use ian_lint_core::file::rs::RsFile;
 use ian_lint_core::lint::rule::Rule;
 
 pub const RULE: Rule = Rule {
@@ -24,8 +24,7 @@ pub fn diagnose_framework(path: &Path, file: &RsFile) -> Vec<Diagnostic> {
 }
 
 fn diagnose_file(path: &Path, file: &RsFile, allow_env_rs: bool) -> Vec<Diagnostic> {
-    let place = Place::new(path);
-    if place.in_folder("tests") || (allow_env_rs && place.is_file("env.rs")) {
+    if allow_env_rs && path == Path::new("src/env.rs") {
         return Vec::new();
     }
     let mut pass = Pass { path, diagnostics: Vec::new() };
@@ -51,8 +50,14 @@ impl Visit<'_> for Pass<'_> {
 
     fn visit_macro(&mut self, mac: &Macro) {
         visit::visit_macro(self, mac);
-        for stmt in &stmts(mac) {
-            self.visit_stmt(stmt);
+        if let Ok(exprs) = Punctuated::<Expr, Token![,]>::parse_terminated.parse2(mac.tokens.clone()) {
+            for expr in &exprs {
+                self.visit_expr(expr);
+            }
+        } else if let Ok(stmts) = Block::parse_within.parse2(mac.tokens.clone()) {
+            for stmt in &stmts {
+                self.visit_stmt(stmt);
+            }
         }
     }
 }
@@ -89,11 +94,11 @@ fn report_path(idents: &[&Ident], path: &Path, diagnostics: &mut Vec<Diagnostic>
     let Some(env) = idents.get(1).filter(|_| is_std_env(idents)) else {
         return;
     };
-    let (line, column) = position(env.span());
+    let start = env.span().start();
     diagnostics.push(Diagnostic::ian_lint(
         path,
-        line,
-        column,
+        start.line as u32,
+        start.column as u32 + 1,
         RULE,
         "`std::env` is used.",
         "Read the value in `config.rs` with `ian_framework_rs::env` and pass the value to the caller.",
@@ -146,13 +151,6 @@ fn load() {
                     .iter()
                     .all(|item| item.fix.as_deref().unwrap_or_default() == "Read the value in `config.rs` with `ian_framework_rs::env` and pass the value to the caller.")
             );
-        }
-    }
-
-    #[test]
-    fn std_env_in_a_test_file_passes() {
-        for path in ["src/tests/app.rs", "tests/app.rs"] {
-            assert!(with_source(Path::new(path), SOURCE, diagnose).is_empty());
         }
     }
 

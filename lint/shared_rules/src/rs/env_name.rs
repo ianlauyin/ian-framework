@@ -2,14 +2,14 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
 use proc_macro2::Span;
+use syn::parse::Parser as _;
+use syn::punctuated::Punctuated;
 use syn::spanned::Spanned as _;
 use syn::visit::Visit;
-use syn::{Expr, ExprCall, ExprLit, Ident, Item, Lit, Macro, UseTree, visit};
+use syn::{Block, Expr, ExprCall, ExprLit, Ident, Item, Lit, Macro, Token, UseTree, visit};
 
 use ian_lint_core::diagnostic::Diagnostic;
-use ian_lint_core::file::path::Place;
-use ian_lint_core::file::rs::macro_body::stmts;
-use ian_lint_core::file::rs::{RsFile, position};
+use ian_lint_core::file::rs::RsFile;
 use ian_lint_core::lint::rule::Rule;
 
 pub const RULE: Rule = Rule {
@@ -32,14 +32,9 @@ pub fn diagnose_framework(path: &Path, file: &RsFile) -> Vec<Diagnostic> {
 }
 
 fn diagnose_file(path: &Path, file: &RsFile, allow_google: bool) -> Vec<Diagnostic> {
-    let place = Place::new(path);
-    if place.in_folder("tests") {
-        return Vec::new();
-    }
     let mut pass = Pass {
         path,
         diagnostics: Vec::new(),
-        place,
         allow_google,
         consts: const_values(&file.ast.items),
         reads: BTreeSet::new(),
@@ -54,7 +49,6 @@ fn diagnose_file(path: &Path, file: &RsFile, allow_google: bool) -> Vec<Diagnost
 struct Pass<'a> {
     path: &'a Path,
     diagnostics: Vec<Diagnostic>,
-    place: Place,
     allow_google: bool,
     consts: BTreeMap<String, (String, Span)>,
     reads: BTreeSet<String>,
@@ -79,8 +73,14 @@ impl Visit<'_> for Pass<'_> {
             self.report_read(mac.span());
         }
         visit::visit_macro(self, mac);
-        for stmt in &stmts(mac) {
-            self.visit_stmt(stmt);
+        if let Ok(exprs) = Punctuated::<Expr, Token![,]>::parse_terminated.parse2(mac.tokens.clone()) {
+            for expr in &exprs {
+                self.visit_expr(expr);
+            }
+        } else if let Ok(stmts) = Block::parse_within.parse2(mac.tokens.clone()) {
+            for stmt in &stmts {
+                self.visit_stmt(stmt);
+            }
         }
     }
 }
@@ -116,7 +116,7 @@ fn kind(path: &syn::Path, reads: &BTreeSet<String>, helpers: &BTreeSet<String>) 
 
 impl Pass<'_> {
     fn report_read(&mut self, span: Span) {
-        if self.place.is_file("env.rs") {
+        if self.path == Path::new("src/env.rs") {
             return;
         }
         self.report(span, "An env value is read outside `env.rs`.", "Read the env value through `env.rs`.");
@@ -129,7 +129,7 @@ impl Pass<'_> {
         let Some((name, span)) = literal(arg, &self.consts) else {
             return;
         };
-        if self.allow_google && self.place.in_folder("gcp") && GOOGLE.contains(&name.as_str()) {
+        if self.allow_google && (self.path.starts_with("src/gcp") || self.path == Path::new("src/gcp.rs")) && GOOGLE.contains(&name.as_str()) {
             return;
         }
         let fix = if self.allow_google { FRAMEWORK_FIX } else { FIX };
@@ -141,8 +141,8 @@ impl Pass<'_> {
         if !self.reported.insert(offset) {
             return;
         }
-        let (line, column) = position(span);
-        self.diagnostics.push(Diagnostic::ian_lint(self.path, line, column, RULE, problem, fix));
+        let start = span.start();
+        self.diagnostics.push(Diagnostic::ian_lint(self.path, start.line as u32, start.column as u32 + 1, RULE, problem, fix));
     }
 }
 
@@ -283,13 +283,6 @@ fn temp() {
 const CODE: &str = \"APP_KEY\";
 ";
         assert!(with_source(Path::new("src/gcp/project.rs"), gcp, diagnose_framework).is_empty());
-        let test = "\
-fn read() {
-    let _ = std::env::var(\"REDIS_URL\");
-    let _ = env!(\"APP_KEY\");
-}
-";
-        assert!(with_source(Path::new("src/tests/read.rs"), test, diagnose).is_empty());
     }
 
     #[test]

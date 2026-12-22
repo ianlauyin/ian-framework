@@ -1,10 +1,10 @@
+use std::ffi::OsStr;
 use std::path::Path;
 
 use oxc_ast::AstKind;
 use oxc_ast::ast::{Expression, ImportDeclarationSpecifier, StringLiteral};
 
 use ian_lint_core::diagnostic::Diagnostic;
-use ian_lint_core::file::path::Place;
 use ian_lint_core::file::ts::TsFile;
 use ian_lint_core::lint::rule::Rule;
 
@@ -16,12 +16,11 @@ pub const RULE: Rule = Rule {
 const API: [&str; 3] = ["util", "ajax", "api"];
 
 pub fn diagnose(path: &Path, file: &TsFile) -> Vec<Diagnostic> {
-    let place = Place::new(path);
-    let parts = place.parts();
-    if !path.starts_with("src") || matches!(parts.as_slice(), ["module", _, "index.ts"]) {
+    let parts: Vec<_> = path.iter().filter_map(OsStr::to_str).collect();
+    let ["src", folders @ .., name] = &*parts else { return Vec::new() };
+    if matches!(folders, ["module", _]) && *name == "index.ts" {
         return Vec::new();
     }
-    let Some((_, folders)) = parts.split_last() else { return Vec::new() };
     let mut diagnostics = Vec::new();
     for node in file.semantic.nodes().iter() {
         let Some(literal) = value_source(node.kind()) else { continue };

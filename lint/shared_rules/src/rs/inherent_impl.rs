@@ -2,11 +2,10 @@ use std::collections::BTreeSet;
 use std::path::Path;
 
 use syn::spanned::Spanned as _;
-use syn::{Item, ItemEnum, ItemStruct, ItemUnion};
+use syn::{Item, ItemEnum, ItemStruct, ItemUnion, Type};
 
 use ian_lint_core::diagnostic::Diagnostic;
-use ian_lint_core::file::rs::item::type_name;
-use ian_lint_core::file::rs::{RsFile, position};
+use ian_lint_core::file::rs::RsFile;
 use ian_lint_core::lint::rule::Rule;
 
 pub const RULE: Rule = Rule {
@@ -38,14 +37,15 @@ fn walk(items: &[Item], defined: &BTreeSet<String>, path: &Path, diagnostics: &m
     for item in items {
         if let Item::Impl(item) = item
             && item.trait_.is_none()
-            && let Some(name) = type_name(&item.self_ty)
+            && let Type::Path(ty) = &*item.self_ty
+            && let Some(name) = ty.path.segments.last().map(|segment| segment.ident.to_string())
             && !defined.contains(&name)
         {
-            let (line, column) = position(item.span());
+            let start = item.span().start();
             diagnostics.push(Diagnostic::ian_lint(
                 path,
-                line,
-                column,
+                start.line as u32,
+                start.column as u32 + 1,
                 RULE,
                 format!("The inherent impl of `{name}` is outside the file that defines `{name}`."),
                 format!("Move the inherent impl into the file that defines `{name}`."),

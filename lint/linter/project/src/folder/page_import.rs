@@ -1,3 +1,4 @@
+use std::ffi::OsStr;
 use std::path::Path;
 
 use oxc_ast::AstKind;
@@ -5,7 +6,7 @@ use oxc_ast::ast::{Expression, StringLiteral};
 
 use ian_lint_core::diagnostic::Diagnostic;
 use ian_lint_core::file::File;
-use ian_lint_core::file::path::{PathExt as _, Place};
+use ian_lint_core::file::path::PathExt as _;
 use ian_lint_core::file::ts::TsFile;
 use ian_lint_core::file_tree::FileTree;
 use ian_lint_core::lint::lint_ignore::filter_diagnostics;
@@ -22,12 +23,11 @@ pub fn diagnose(files: &FileTree) -> Vec<Diagnostic> {
     let mut diagnostics = Vec::new();
     for (path, file) in files.files() {
         let File::Ts { ts } = file else { continue };
-        if !path.starts_with("src") || !is_checked(path) {
+        if !is_checked(path) {
             continue;
         }
-        let place = Place::new(path);
-        let parts = place.parts();
-        let Some((_, folders)) = parts.split_last() else { continue };
+        let parts: Vec<_> = path.iter().filter_map(OsStr::to_str).collect();
+        let ["src", folders @ .., _] = &*parts else { continue };
         let [FOLDER, rest @ ..] = folders else { continue };
         let page = pages(rest);
         if page.is_empty() {

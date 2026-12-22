@@ -5,7 +5,7 @@ use syn::spanned::Spanned as _;
 use syn::{Item, ItemUse, UseTree, Visibility};
 
 use ian_lint_core::diagnostic::Diagnostic;
-use ian_lint_core::file::rs::{RsFile, position};
+use ian_lint_core::file::rs::RsFile;
 use ian_lint_core::lint::rule::Rule;
 
 pub const RULE: Rule = Rule {
@@ -46,8 +46,8 @@ fn walk(items: &[Item], path: &Path, diagnostics: &mut Vec<Diagnostic>) {
 
 fn check_use(item: &ItemUse, group: u8, last: &mut Option<u8>, path: &Path, diagnostics: &mut Vec<Diagnostic>) {
     if last.is_some_and(|previous| group < previous) {
-        let (line, column) = position(item.span());
-        diagnostics.push(Diagnostic::ian_lint(path, line, column, RULE, "This `use` is out of import order.", FIX));
+        let start = item.span().start();
+        diagnostics.push(Diagnostic::ian_lint(path, start.line as u32, start.column as u32 + 1, RULE, "This `use` is out of import order.", FIX));
     }
     *last = Some(last.map_or(group, |previous| previous.max(group)));
 }

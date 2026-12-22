@@ -1,12 +1,12 @@
 use std::path::Path;
 
+use syn::parse::Parser as _;
+use syn::punctuated::Punctuated;
 use syn::visit::Visit;
-use syn::{Ident, Macro, Path as SynPath, UseTree, visit};
+use syn::{Block, Expr, Ident, Macro, Path as SynPath, Token, UseTree, visit};
 
 use ian_lint_core::diagnostic::Diagnostic;
-use ian_lint_core::file::path::Place;
-use ian_lint_core::file::rs::macro_body::stmts;
-use ian_lint_core::file::rs::{RsFile, position};
+use ian_lint_core::file::rs::RsFile;
 use ian_lint_core::lint::rule::Rule;
 
 pub const RULE: Rule = Rule {
@@ -20,8 +20,7 @@ const CONFIG_READS: &[&str] = &["env", "secret"];
 const SECRETS: &[&str] = &["secret_manager", "SecretManager"];
 
 pub fn diagnose(path: &Path, file: &RsFile) -> Vec<Diagnostic> {
-    let place = Place::new(path);
-    if place.is_file("config.rs") || place.is_file("log_config.rs") || place.in_folder("tests") {
+    if path == Path::new("src/config.rs") || path == Path::new("src/log_config.rs") {
         return Vec::new();
     }
     let mut pass = Pass { path, diagnostics: Vec::new() };
@@ -47,8 +46,14 @@ impl Visit<'_> for Pass<'_> {
 
     fn visit_macro(&mut self, mac: &Macro) {
         visit::visit_macro(self, mac);
-        for stmt in &stmts(mac) {
-            self.visit_stmt(stmt);
+        if let Ok(exprs) = Punctuated::<Expr, Token![,]>::parse_terminated.parse2(mac.tokens.clone()) {
+            for expr in &exprs {
+                self.visit_expr(expr);
+            }
+        } else if let Ok(stmts) = Block::parse_within.parse2(mac.tokens.clone()) {
+            for stmt in &stmts {
+                self.visit_stmt(stmt);
+            }
         }
     }
 }
@@ -81,11 +86,11 @@ fn report_path(idents: &[&Ident], path: &Path, diagnostics: &mut Vec<Diagnostic>
     let Some((name, ident)) = restricted(idents) else {
         return;
     };
-    let (line, column) = position(ident.span());
+    let start = ident.span().start();
     diagnostics.push(Diagnostic::ian_lint(
         path,
-        line,
-        column,
+        start.line as u32,
+        start.column as u32 + 1,
         RULE,
         format!("`{name}` is used outside `config.rs`."),
         "Read the value in `config.rs` and pass the value to the caller.",
@@ -136,13 +141,6 @@ fn load() {
     #[test]
     fn env_and_secret_in_config_rs_and_log_config_rs_pass() {
         for path in ["src/config.rs", "src/log_config.rs"] {
-            assert!(with_source(Path::new(path), SOURCE, diagnose).is_empty());
-        }
-    }
-
-    #[test]
-    fn env_and_secret_in_a_test_file_pass() {
-        for path in ["src/tests/app.rs", "tests/app.rs"] {
             assert!(with_source(Path::new(path), SOURCE, diagnose).is_empty());
         }
     }

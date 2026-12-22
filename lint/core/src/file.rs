@@ -8,7 +8,6 @@ use std::fs;
 use std::path::Path;
 
 use crate::file::css::CssFile;
-use crate::file::path::Place;
 use crate::file::rs::RsFile;
 use crate::file::ts::TsFile;
 
@@ -52,11 +51,7 @@ impl File {
             return Ok(Self::Css { source, css });
         }
         if path.extension().is_some_and(|extension| extension == "rs") {
-            let mut rs = RsFile::parse(&source)?;
-            // A rule does not check a test in a source file.
-            if !Place::new(path).in_folder("tests") {
-                rs.remove_test_items();
-            }
+            let rs = RsFile::parse(&source)?;
             return Ok(Self::Rs { source, rs });
         }
         let ts = TsFile::parse(path, &source)?;

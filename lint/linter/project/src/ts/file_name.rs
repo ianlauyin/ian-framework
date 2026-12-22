@@ -1,7 +1,7 @@
+use std::ffi::OsStr;
 use std::path::Path;
 
 use ian_lint_core::diagnostic::Diagnostic;
-use ian_lint_core::file::path::Place;
 use ian_lint_core::file::ts::TsFile;
 use ian_lint_shared_rules::ts::file_name;
 
@@ -12,13 +12,10 @@ use ian_lint_shared_rules::ts::file_name;
 ///   the `index.tsx` of a page.
 /// - A folder directly in `i18n` has the name of a locale, such as `zh-Hans`.
 pub fn diagnose(path: &Path, file: &TsFile) -> Vec<Diagnostic> {
-    let place = Place::new(path);
-    let parts = place.parts();
+    let parts: Vec<_> = path.iter().filter_map(OsStr::to_str).collect();
     let Some((&name, folders)) = parts.split_last() else { return Vec::new() };
     let stem = name.split('.').next().unwrap_or(name);
-    if let ["util", "ajax", "api" | "view", ..] = folders
-        && path.starts_with("src")
-    {
+    if let ["src", "util", "ajax", "api" | "view", ..] = folders {
         if is_snake(stem) {
             return Vec::new();
         }
@@ -29,8 +26,8 @@ pub fn diagnose(path: &Path, file: &TsFile) -> Vec<Diagnostic> {
     let folder = folders.last().copied().unwrap_or_default();
     let is_page_folder = folder == "Main" || folder.starts_with(|first: char| first.is_ascii_lowercase());
     let has_other_rule = match folders {
-        ["module" | "i18n", _] => stem == "index",
-        ["page", ..] => name == "index.tsx" && is_page_folder,
+        ["src", "module" | "i18n", _] => stem == "index",
+        ["src", "page", ..] => name == "index.tsx" && is_page_folder,
         _ => false,
     };
     if has_other_rule { Vec::new() } else { file_name::diagnose(path, file) }

@@ -4,7 +4,6 @@ use oxc_ast::ast::{Argument, Expression, ImportDeclaration, ImportDeclarationSpe
 use oxc_span::GetSpan as _;
 
 use ian_lint_core::diagnostic::Diagnostic;
-use ian_lint_core::file::path::Place;
 use ian_lint_core::file::ts::TsFile;
 use ian_lint_core::lint::rule::Rule;
 
@@ -27,7 +26,7 @@ struct ModuleImport {
 }
 
 pub fn diagnose(path: &Path, file: &TsFile) -> Vec<Diagnostic> {
-    if !Place::new(path).is_file("module/index.ts") {
+    if path != Path::new("src/module/index.ts") {
         return Vec::new();
     }
     let statements = &file.semantic.nodes().program().body;

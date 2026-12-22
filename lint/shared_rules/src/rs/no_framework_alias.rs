@@ -4,7 +4,7 @@ use syn::visit::Visit;
 use syn::{ItemUse, UseTree};
 
 use ian_lint_core::diagnostic::Diagnostic;
-use ian_lint_core::file::rs::{RsFile, position};
+use ian_lint_core::file::rs::RsFile;
 use ian_lint_core::lint::rule::Rule;
 
 pub const RULE: Rule = Rule {
@@ -45,11 +45,11 @@ fn report_use(tree: &UseTree, path: &Path, diagnostics: &mut Vec<Diagnostic>) {
             if name.rename == "_" {
                 return;
             }
-            let (line, column) = position(name.rename.span());
+            let start = name.rename.span().start();
             diagnostics.push(Diagnostic::ian_lint(
                 path,
-                line,
-                column,
+                start.line as u32,
+                start.column as u32 + 1,
                 RULE,
                 "This `use` gives an alias to an `ian_framework_rs` item.",
                 "Import the item with its name.",

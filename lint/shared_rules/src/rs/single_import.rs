@@ -5,7 +5,7 @@ use syn::visit::Visit;
 use syn::{ItemUse, UseTree};
 
 use ian_lint_core::diagnostic::Diagnostic;
-use ian_lint_core::file::rs::{RsFile, position};
+use ian_lint_core::file::rs::RsFile;
 use ian_lint_core::lint::rule::Rule;
 
 pub const RULE: Rule = Rule {
@@ -27,9 +27,15 @@ struct Pass<'a> {
 impl Visit<'_> for Pass<'_> {
     fn visit_item_use(&mut self, item: &ItemUse) {
         if has_braces(&item.tree) {
-            let (line, column) = position(item.span());
-            self.diagnostics
-                .push(Diagnostic::ian_lint(self.path, line, column, RULE, "This `use` has braces.", "Write one `use` for each name."));
+            let start = item.span().start();
+            self.diagnostics.push(Diagnostic::ian_lint(
+                self.path,
+                start.line as u32,
+                start.column as u32 + 1,
+                RULE,
+                "This `use` has braces.",
+                "Write one `use` for each name.",
+            ));
         }
     }
 }

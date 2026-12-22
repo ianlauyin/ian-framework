@@ -1,5 +1,3 @@
-//! Methods on the types of oxc and of `std` that the rules use.
-
 use oxc_ast::ast::{ClassElement, JSXAttribute, JSXAttributeItem, JSXOpeningElement, PropertyKey, TSAccessibility};
 
 pub trait JsxOpeningElementExt<'a> {

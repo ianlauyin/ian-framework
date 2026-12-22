@@ -1,7 +1,7 @@
+use std::ffi::OsStr;
 use std::path::Path;
 
 use ian_lint_core::diagnostic::Diagnostic;
-use ian_lint_core::file::path::Place;
 use ian_lint_core::file::ts::TsFile;
 use ian_lint_core::lint::rule::Rule;
 
@@ -14,12 +14,8 @@ const SUFFIX: &str = "Ajax";
 const FIX: &str = "Name the function from the path of the file and the name of the handler, and end the name with `Ajax`.";
 
 pub fn diagnose(path: &Path, file: &TsFile) -> Vec<Diagnostic> {
-    if !path.starts_with("src") {
-        return Vec::new();
-    }
-    let place = Place::new(path);
-    let parts = place.parts();
-    let ["util", "ajax", "api", rest @ ..] = parts.as_slice() else { return Vec::new() };
+    let parts: Vec<_> = path.iter().filter_map(OsStr::to_str).collect();
+    let ["src", "util", "ajax", "api", rest @ ..] = parts.as_slice() else { return Vec::new() };
     if rest.is_empty() {
         return Vec::new();
     }

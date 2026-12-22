@@ -1,13 +1,13 @@
 use std::path::Path;
 
+use syn::parse::Parser as _;
+use syn::punctuated::Punctuated;
 use syn::spanned::Spanned as _;
 use syn::visit::Visit;
-use syn::{Expr, ExprCall, ExprIndex, ExprMethodCall, ImplItemConst, ItemConst, Macro, visit};
+use syn::{Block, Expr, ExprCall, ExprIndex, ExprMethodCall, ImplItemConst, ItemConst, Macro, Token, visit};
 
 use ian_lint_core::diagnostic::Diagnostic;
-use ian_lint_core::file::path::Place;
-use ian_lint_core::file::rs::macro_body::stmts;
-use ian_lint_core::file::rs::{RsFile, position};
+use ian_lint_core::file::rs::RsFile;
 use ian_lint_core::lint::rule::Rule;
 
 pub const RULE: Rule = Rule {
@@ -21,9 +21,6 @@ const MACROS: &[&str] = &["panic", "unreachable", "todo", "unimplemented", "asse
 const PROCESS_FUNCTIONS: &[&str] = &["exit", "abort"];
 
 pub fn diagnose(path: &Path, file: &RsFile) -> Vec<Diagnostic> {
-    if Place::new(path).in_folder("tests") {
-        return Vec::new();
-    }
     let mut pass = Pass { path, diagnostics: Vec::new() };
     pass.visit_file(&file.ast);
     pass.diagnostics
@@ -36,9 +33,15 @@ struct Pass<'a> {
 
 impl Pass<'_> {
     fn report(&mut self, span: proc_macro2::Span, name: &str) {
-        let (line, column) = position(span);
-        self.diagnostics
-            .push(Diagnostic::ian_lint(self.path, line, column, RULE, format!("`{name}` can stop the process."), "Return an error."));
+        let start = span.start();
+        self.diagnostics.push(Diagnostic::ian_lint(
+            self.path,
+            start.line as u32,
+            start.column as u32 + 1,
+            RULE,
+            format!("`{name}` can stop the process."),
+            "Return an error.",
+        ));
     }
 }
 
@@ -69,9 +72,15 @@ impl Visit<'_> for Pass<'_> {
     }
 
     fn visit_expr_index(&mut self, index: &ExprIndex) {
-        let (line, column) = position(index.index.span());
-        self.diagnostics
-            .push(Diagnostic::ian_lint(self.path, line, column, RULE, "An index can stop the process.", "Use `get`, or a pattern."));
+        let start = index.index.span().start();
+        self.diagnostics.push(Diagnostic::ian_lint(
+            self.path,
+            start.line as u32,
+            start.column as u32 + 1,
+            RULE,
+            "An index can stop the process.",
+            "Use `get`, or a pattern.",
+        ));
         visit::visit_expr_index(self, index);
     }
 
@@ -82,8 +91,14 @@ impl Visit<'_> for Pass<'_> {
             self.report(last.ident.span(), &format!("{}!", last.ident));
         }
         visit::visit_macro(self, mac);
-        for stmt in &stmts(mac) {
-            self.visit_stmt(stmt);
+        if let Ok(exprs) = Punctuated::<Expr, Token![,]>::parse_terminated.parse2(mac.tokens.clone()) {
+            for expr in &exprs {
+                self.visit_expr(expr);
+            }
+        } else if let Ok(stmts) = Block::parse_within.parse2(mac.tokens.clone()) {
+            for stmt in &stmts {
+                self.visit_stmt(stmt);
+            }
         }
     }
 }
@@ -118,13 +133,6 @@ fn run(value: Option<u8>) -> u8 {
         assert_eq!(found[0].problem, "`unwrap` can stop the process.");
         assert_eq!(found[0].fix.as_deref().unwrap_or_default(), "Return an error.");
         assert_eq!(found[2].problem, "`panic!` can stop the process.");
-    }
-
-    #[test]
-    fn a_panic_in_a_test_file_passes() {
-        for path in ["src/tests.rs", "src/tests/app.rs", "tests/app.rs"] {
-            assert!(with_source(Path::new(path), SOURCE, diagnose).is_empty());
-        }
     }
 
     #[test]

@@ -5,8 +5,7 @@ use syn::visit::Visit;
 use syn::{GenericArgument, ImplItem, Item, PathArguments, PathSegment, ReturnType, TraitItem, Type, TypeGroup, TypeParen, visit};
 
 use ian_lint_core::diagnostic::Diagnostic;
-use ian_lint_core::file::path::Place;
-use ian_lint_core::file::rs::{RsFile, position};
+use ian_lint_core::file::rs::RsFile;
 use ian_lint_core::lint::rule::Rule;
 
 pub const RULE: Rule = Rule {
@@ -15,9 +14,6 @@ pub const RULE: Rule = Rule {
 };
 
 pub fn diagnose(path: &Path, file: &RsFile) -> Vec<Diagnostic> {
-    if Place::new(path).in_folder("tests") {
-        return Vec::new();
-    }
     let mut diagnostics = Vec::new();
     walk(&file.ast.items, path, &mut diagnostics);
     diagnostics
@@ -60,11 +56,11 @@ fn report_return(output: &ReturnType, name: &str, span: proc_macro2::Span, path:
     if results.all_return_exception {
         return;
     }
-    let (line, column) = position(span);
+    let start = span.start();
     diagnostics.push(Diagnostic::ian_lint(
         path,
-        line,
-        column,
+        start.line as u32,
+        start.column as u32 + 1,
         RULE,
         format!("`{name}` does not return `Result<T, Exception>`."),
         "Return `Result<T, Exception>`.",
@@ -139,16 +135,6 @@ fn fine() -> i32 {
 }
 ";
         assert!(with_source(Path::new("src/tube.rs"), source, diagnose).is_empty());
-    }
-
-    #[test]
-    fn a_result_with_another_error_in_a_test_file_passes() {
-        let source = "\
-fn read() -> Result<String, std::io::Error> {
-    Ok(String::new())
-}
-";
-        assert!(with_source(Path::new("src/tests/tube.rs"), source, diagnose).is_empty());
     }
 
     #[test]

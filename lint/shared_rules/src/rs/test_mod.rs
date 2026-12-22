@@ -1,7 +1,6 @@
 use std::path::Path;
 
 use ian_lint_core::diagnostic::Diagnostic;
-use ian_lint_core::file::path::Place;
 use ian_lint_core::file::rs::RsFile;
 use ian_lint_core::lint::rule::Rule;
 
@@ -13,9 +12,6 @@ pub const RULE: Rule = Rule {
 const NAME: &str = "test";
 
 pub fn diagnose(path: &Path, file: &RsFile) -> Vec<Diagnostic> {
-    if Place::new(path).in_folder("tests") {
-        return Vec::new();
-    }
     let mut diagnostics = Vec::new();
     for module in &file.test_modules {
         if module.name != NAME {
@@ -47,8 +43,7 @@ mod tests {
     use super::*;
 
     fn problems(path: &str, source: &str) -> Vec<(u32, String)> {
-        let mut file = RsFile::parse(source).expect("the source is parsed");
-        file.remove_test_items();
+        let file = RsFile::parse(source).expect("the source is parsed");
         let found = diagnose(Path::new(path), &file);
         found.into_iter().map(|item| (item.line, item.problem)).collect()
     }
@@ -75,11 +70,5 @@ mod tests {
     #[test]
     fn a_line_that_declares_the_test_folder_is_not_checked() {
         assert!(problems("src/main.rs", "#[cfg(test)]\nmod tests;\n\nfn main() {}\n").is_empty());
-    }
-
-    #[test]
-    fn a_test_file_is_not_checked() {
-        let source = "#[cfg(test)]\nmod tests {}\n\nfn run() {}\n";
-        assert!(problems("tests/app.rs", source).is_empty());
     }
 }

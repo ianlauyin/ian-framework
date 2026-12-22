@@ -1,6 +1,6 @@
 use ian_lint_core::diagnostic::Diagnostic;
 use ian_lint_core::file::File;
-use ian_lint_core::file::path::{PathExt as _, Place};
+use ian_lint_core::file::path::PathExt as _;
 use ian_lint_core::file_tree::FileTree;
 use ian_lint_core::lint::rule::Rule;
 
@@ -17,7 +17,7 @@ const SHARED: &str = "style";
 pub fn diagnose(files: &FileTree) -> Vec<Diagnostic> {
     let mut diagnostics = Vec::new();
     for (path, file) in files.files() {
-        if !matches!(file, File::Css { .. }) || !path.starts_with("src") || Place::new(path).in_folder(SHARED) {
+        if !matches!(file, File::Css { .. }) || !path.starts_with("src") || path.starts_with("src/style") {
             continue;
         }
         if path.name() != Some(NAME) {

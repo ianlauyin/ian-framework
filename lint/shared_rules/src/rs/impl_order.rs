@@ -2,11 +2,10 @@ use std::collections::BTreeSet;
 use std::path::Path;
 
 use syn::spanned::Spanned as _;
-use syn::{Item, Visibility};
+use syn::{Item, Type, Visibility};
 
 use ian_lint_core::diagnostic::Diagnostic;
-use ian_lint_core::file::rs::item::type_name;
-use ian_lint_core::file::rs::{RsFile, position};
+use ian_lint_core::file::rs::RsFile;
 use ian_lint_core::lint::rule::Rule;
 
 pub const RULE: Rule = Rule {
@@ -25,16 +24,17 @@ fn walk(items: &[Item], path: &Path, diagnostics: &mut Vec<Diagnostic>) {
     let mut trait_seen = BTreeSet::new();
     for item in items {
         if let Item::Impl(imp) = item
-            && let Some(name) = type_name(&imp.self_ty)
+            && let Type::Path(ty) = &*imp.self_ty
+            && let Some(name) = ty.path.segments.last().map(|segment| segment.ident.to_string())
             && public.contains(&name)
         {
             if imp.trait_.is_none() {
                 if trait_seen.contains(&name) {
-                    let (line, column) = position(imp.span());
+                    let start = imp.span().start();
                     diagnostics.push(Diagnostic::ian_lint(
                         path,
-                        line,
-                        column,
+                        start.line as u32,
+                        start.column as u32 + 1,
                         RULE,
                         format!("The inherent impl of `{name}` comes after a trait impl."),
                         "Put the inherent impl before the trait impls.",

@@ -3,7 +3,7 @@ use std::path::Path;
 use syn::spanned::Spanned as _;
 
 use ian_lint_core::diagnostic::Diagnostic;
-use ian_lint_core::file::rs::{RsFile, position};
+use ian_lint_core::file::rs::RsFile;
 use ian_lint_core::lint::rule::Rule;
 
 pub const RULE: Rule = Rule {
@@ -40,8 +40,15 @@ fn report_static(vis: &syn::Visibility, ident: &syn::Ident, path: &Path, diagnos
     if matches!(vis, syn::Visibility::Inherited) {
         return;
     }
-    let (line, column) = position(vis.span());
-    diagnostics.push(Diagnostic::ian_lint(path, line, column, RULE, format!("`{ident}` is not a private static."), "Remove the visibility."));
+    let start = vis.span().start();
+    diagnostics.push(Diagnostic::ian_lint(
+        path,
+        start.line as u32,
+        start.column as u32 + 1,
+        RULE,
+        format!("`{ident}` is not a private static."),
+        "Remove the visibility.",
+    ));
 }
 
 #[cfg(test)]

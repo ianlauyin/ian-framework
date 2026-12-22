@@ -3,12 +3,13 @@ use std::path::PathBuf;
 
 use oxc_ast::AstKind;
 use oxc_ast::ast::{Argument, Expression};
+use syn::parse::Parser as _;
+use syn::punctuated::Punctuated;
 use syn::visit::Visit;
-use syn::{Expr, ExprCall, ExprLit, ExprMethodCall, Ident, Lit, Macro, visit};
+use syn::{Block, Expr, ExprCall, ExprLit, ExprMethodCall, Ident, Lit, Macro, Token, visit};
 
 use ian_lint_core::diagnostic::Diagnostic;
 use ian_lint_core::file::rs::RsFile;
-use ian_lint_core::file::rs::macro_body::stmts;
 use ian_lint_core::file_tree::FileTree;
 use ian_lint_core::lint::lint_ignore::filter_diagnostics;
 use ian_lint_core::lint::rule::Rule;
@@ -113,8 +114,14 @@ impl Visit<'_> for Routes {
     }
 
     fn visit_macro(&mut self, mac: &Macro) {
-        for stmt in &stmts(mac) {
-            self.visit_stmt(stmt);
+        if let Ok(exprs) = Punctuated::<Expr, Token![,]>::parse_terminated.parse2(mac.tokens.clone()) {
+            for expr in &exprs {
+                self.visit_expr(expr);
+            }
+        } else if let Ok(stmts) = Block::parse_within.parse2(mac.tokens.clone()) {
+            for stmt in &stmts {
+                self.visit_stmt(stmt);
+            }
         }
     }
 }

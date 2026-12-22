@@ -1,10 +1,10 @@
+use std::ffi::OsStr;
 use std::path::Path;
 
 use oxc_ast::ast::{Argument, Class, ClassElement, Declaration, Expression, ImportDeclarationSpecifier, Statement, TSType, TSTypeName};
 
 use ian_lint_core::diagnostic::Diagnostic;
 use ian_lint_core::file::case::Case;
-use ian_lint_core::file::path::Place;
 use ian_lint_core::file::ts::{Const, TsFile};
 use ian_lint_core::lint::rule::Rule;
 
@@ -22,9 +22,8 @@ const REGISTER: &str = "registerPage";
 const ROOT_PAGE: &str = "main";
 
 pub fn diagnose(path: &Path, file: &TsFile) -> Vec<Diagnostic> {
-    let place = Place::new(path);
-    let parts = place.parts();
-    let ["page", pages @ .., "context.ts"] = &*parts else { return Vec::new() };
+    let parts: Vec<_> = path.iter().filter_map(OsStr::to_str).collect();
+    let ["src", "page", pages @ .., "context.ts"] = &*parts else { return Vec::new() };
     // A page is a folder with a name that starts with a lowercase letter, with only pages between it and `page`.
     if !pages.iter().all(|name| name.starts_with(|first: char| first.is_ascii_lowercase())) {
         return Vec::new();

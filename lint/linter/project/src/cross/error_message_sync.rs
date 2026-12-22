@@ -6,7 +6,6 @@ use syn::{Expr, ExprLit, Item, Lit};
 
 use ian_lint_core::diagnostic::Diagnostic;
 use ian_lint_core::file::File;
-use ian_lint_core::file::rs::position;
 use ian_lint_core::file::ts::TsFile;
 use ian_lint_core::file_tree::FileTree;
 use ian_lint_core::lint::lint_ignore::filter_diagnostics;
@@ -85,8 +84,8 @@ fn member_value(file: &TsFile, member: &TSEnumMember<'static>) -> Option<&'stati
 fn constant_value(item: &Item) -> Option<(String, u32, u32)> {
     let Item::Const(constant) = item else { return None };
     let Expr::Lit(ExprLit { lit: Lit::Str(value), .. }) = &*constant.expr else { return None };
-    let (line, column) = position(constant.ident.span());
-    Some((value.value(), line, column))
+    let start = constant.ident.span().start();
+    Some((value.value(), start.line as u32, start.column as u32 + 1))
 }
 
 #[cfg(test)]

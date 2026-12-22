@@ -1,10 +1,10 @@
+use std::ffi::OsStr;
 use std::path::Path;
 
 use oxc_ast::ast::{BindingPattern, Class, Declaration, Expression, ImportDeclarationSpecifier, Statement, TSType, TSTypeName, VariableDeclarationKind};
 use oxc_span::GetSpan as _;
 
 use ian_lint_core::diagnostic::Diagnostic;
-use ian_lint_core::file::path::Place;
 use ian_lint_core::file::ts::{Const, TsFile};
 use ian_lint_core::lint::rule::Rule;
 
@@ -19,8 +19,8 @@ const INITIAL: &str = "initialStore";
 const TYPES: &str = "./type";
 
 pub fn diagnose(path: &Path, file: &TsFile) -> Vec<Diagnostic> {
-    let place = Place::new(path);
-    let ["module", folder, "index.ts"] = *place.parts() else { return Vec::new() };
+    let parts: Vec<_> = path.iter().filter_map(OsStr::to_str).collect();
+    let ["src", "module", folder, "index.ts"] = *parts else { return Vec::new() };
     let class_name = format!("{}{BASE}", pascal_case(folder));
     let mut diagnostics = Vec::new();
     if !imports(file, PACKAGE).any(|(imported, local)| imported == BASE && local == BASE) {
