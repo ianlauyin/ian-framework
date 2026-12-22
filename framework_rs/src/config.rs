@@ -68,8 +68,8 @@ pub async fn secret<T: Field>(name: &str, errors: &mut Vec<Exception>) -> Option
 
 #[cfg(feature = "gcp")]
 async fn read_secret(name: &str) -> Result<Option<String>, Exception> {
-    if let Some(secrets) = SecretManager::shared().await?
-        && let Some(value) = secrets.access_latest(name).await?
+    if let Ok(Some(secrets)) = SecretManager::shared().await
+        && let Ok(Some(value)) = secrets.access_latest(name).await
     {
         return Ok(Some(value));
     }

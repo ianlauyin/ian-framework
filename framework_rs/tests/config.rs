@@ -22,14 +22,24 @@ struct TestConfig {
 }
 
 #[cfg(feature = "gcp")]
+const SECRET: &str = "MY_APP_CONFIG_SECRET";
+#[cfg(feature = "gcp")]
+const PROJECT: &str = "GOOGLE_CLOUD_PROJECT";
+
+#[cfg(feature = "gcp")]
+#[derive(Config, Debug, PartialEq)]
+struct SecretConfig {
+    #[config(secret = "MY_APP_CONFIG_SECRET")]
+    key: String,
+    #[config(env = "MY_APP_CONFIG_A")]
+    a: String,
+}
+
+#[cfg(feature = "gcp")]
 #[derive(Config)]
 struct _SecretConfig {
-    #[config(secret = "MY_APP_CONFIG_SECRET")]
-    _key: String,
     #[config(secret = "MY_APP_CONFIG_OPTIONAL_SECRET")]
     _optional_key: Option<String>,
-    #[config(env = "MY_APP_CONFIG_A")]
-    _a: String,
 }
 
 fn with_vars<T>(vars: &[(&str, Option<&OsStr>)], read: impl FnOnce() -> T) -> T {
@@ -126,4 +136,53 @@ fn load_config_gives_none_for_a_config_that_is_not_valid() {
             .block_on(load_config::<TestConfig>())
     });
     assert_eq!(config, None);
+}
+
+#[cfg(feature = "gcp")]
+fn load_secret(
+    project: Option<&str>,
+    secret: Option<&str>,
+    a: Option<&str>,
+) -> (Option<SecretConfig>, Vec<String>) {
+    let vars = [
+        (PROJECT, project.map(OsStr::new)),
+        (SECRET, secret.map(OsStr::new)),
+        (A, a.map(OsStr::new)),
+    ];
+    with_vars(&vars, || {
+        Builder::new_current_thread()
+            .enable_all()
+            .build()
+            .unwrap()
+            .block_on(async {
+                let mut errors = Vec::new();
+                let config = SecretConfig::load(&mut errors).await;
+                let messages = errors.iter().map(|err| err.message().to_owned()).collect();
+                (config, messages)
+            })
+    })
+}
+
+#[cfg(feature = "gcp")]
+#[test]
+fn a_secret_field_falls_back_to_the_env_var_when_secret_manager_fails() {
+    let (config, errors) = load_secret(
+        Some("ian-framework-missing-project"),
+        Some(" from-env "),
+        Some("one"),
+    );
+    let expected = SecretConfig {
+        key: "from-env".to_owned(),
+        a: "one".to_owned(),
+    };
+    assert_eq!(config, Some(expected));
+    assert!(errors.is_empty());
+}
+
+#[cfg(feature = "gcp")]
+#[test]
+fn a_secret_field_is_required_when_secret_manager_fails_and_the_env_var_is_missing() {
+    let (config, errors) = load_secret(Some("ian-framework-missing-project"), None, Some("one"));
+    assert_eq!(config, None);
+    assert_eq!(errors, [format!("{SECRET} is required")]);
 }
