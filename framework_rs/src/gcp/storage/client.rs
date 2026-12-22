@@ -5,6 +5,7 @@ use std::time::Instant;
 
 use bytes::Bytes;
 use chrono::Utc;
+use google_cloud_auth::credentials::anonymous;
 use google_cloud_auth::signer::Signer;
 use google_cloud_storage::client::Storage;
 use google_cloud_storage::client::StorageControl;
@@ -67,6 +68,17 @@ impl GcsClient {
         bucket_name: impl Into<String>,
     ) -> Result<Self, Exception> {
         Self::connect(bucket_name.into(), None).await
+    }
+
+    pub async fn connect_anonymous(bucket_name: impl Into<String>) -> Result<Self, Exception> {
+        Self::connect_anonymous_to(bucket_name.into(), None).await
+    }
+
+    pub async fn connect_anonymous_with_endpoint(
+        bucket_name: impl Into<String>,
+        endpoint: impl Into<String>,
+    ) -> Result<Self, Exception> {
+        Self::connect_anonymous_to(bucket_name.into(), Some(endpoint.into())).await
     }
 
     pub fn public_url(&self, name: &str) -> Result<String, Exception> {
@@ -327,6 +339,36 @@ impl GcsClient {
         })
     }
 
+    async fn connect_anonymous_to(
+        bucket: String,
+        endpoint: Option<String>,
+    ) -> Result<Self, Exception> {
+        validate_bucket(&bucket)?;
+        let build_failed = |err| {
+            exception!(
+                code = CLIENT_BUILD_FAILED,
+                "cannot build the client",
+                source = err
+            )
+        };
+        let credentials = anonymous::Builder::new().build();
+        let mut storage = Storage::builder().with_credentials(credentials.clone());
+        let mut control = StorageControl::builder().with_credentials(credentials);
+        if let Some(endpoint) = endpoint {
+            storage = storage.with_endpoint(&endpoint);
+            control = control.with_endpoint(endpoint);
+        }
+        let storage = storage.build().await.map_err(build_failed)?;
+        let control = control.build().await.map_err(build_failed)?;
+        Ok(Self {
+            bucket_path: format!("projects/_/buckets/{bucket}"),
+            bucket,
+            storage,
+            control,
+            signer: None,
+        })
+    }
+
     async fn merge_metadata_once(
         &self,
         name: &str,
@@ -428,8 +470,22 @@ pub fn none_if_not_found<T>(result: Result<T, Exception>) -> Result<Option<T>, E
 
 #[cfg(test)]
 mod test {
+    use std::env;
+    use std::ffi::OsString;
+    use std::io::Read as _;
+    use std::io::Write as _;
+    use std::net::TcpListener;
+    use std::thread;
+
+    use tokio::sync::Mutex;
+    use tokio::task;
+    use tokio::time::timeout;
+
     use super::*;
+    use crate::gcp::storage::BUCKET_NAME_INVALID;
     use crate::logging::LogLevel;
+
+    static ENV_LOCK: Mutex<()> = Mutex::const_new(());
 
     #[test]
     fn a_missing_object_writes_no_operations_record() {
@@ -458,5 +514,115 @@ mod test {
         let other = Err::<u8, _>(exception!(code = "API_FAILED", "bad"));
         none_if_not_found(other).unwrap_err();
         assert_eq!(none_if_not_found(Ok(1_u8)).unwrap(), Some(1));
+    }
+
+    #[tokio::test]
+    async fn anonymous_connect_succeeds_with_no_credentials() {
+        let _lock = ENV_LOCK.lock().await;
+        let _credentials = EnvRestore::remove("GOOGLE_APPLICATION_CREDENTIALS");
+        let _project = EnvRestore::remove("GOOGLE_CLOUD_PROJECT");
+        let client = timeout(
+            Duration::from_secs(5),
+            GcsClient::connect_anonymous("my-bucket"),
+        )
+        .await
+        .expect("anonymous connect must not wait for the metadata server")
+        .unwrap();
+        assert_eq!(
+            client.public_url("notes.txt").unwrap(),
+            "https://storage.googleapis.com/my-bucket/notes.txt"
+        );
+        let err = client
+            .sign_download_url("notes.txt", Duration::from_secs(60), None)
+            .await
+            .unwrap_err();
+        assert_eq!(err.code(), SIGNER_MISSING);
+    }
+
+    #[tokio::test]
+    async fn anonymous_connect_succeeds_when_the_project_is_set() {
+        let _lock = ENV_LOCK.lock().await;
+        let _credentials = EnvRestore::remove("GOOGLE_APPLICATION_CREDENTIALS");
+        let _project = EnvRestore::set("GOOGLE_CLOUD_PROJECT", "test-project");
+        timeout(
+            Duration::from_secs(5),
+            GcsClient::connect_anonymous("my-bucket"),
+        )
+        .await
+        .expect("anonymous connect must not wait for the metadata server")
+        .unwrap();
+    }
+
+    #[tokio::test]
+    async fn anonymous_connect_refuses_an_invalid_bucket_name() {
+        for bad in ["", "a/b", "a b", "a\\b", "b\u{fc}cket"] {
+            let err = GcsClient::connect_anonymous(bad).await.unwrap_err();
+            assert_eq!(err.code(), BUCKET_NAME_INVALID);
+        }
+    }
+
+    #[tokio::test]
+    async fn anonymous_connect_with_endpoint_sends_the_read_to_that_endpoint() {
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let addr = listener.local_addr().unwrap();
+        let server = thread::spawn(move || {
+            let (mut stream, _) = listener.accept().unwrap();
+            let mut buf = [0_u8; 1024];
+            let _ = stream.read(&mut buf);
+            stream
+                .write_all(b"HTTP/1.1 404 Not Found\r\ncontent-length: 0\r\n\r\n")
+                .unwrap();
+        });
+        let client =
+            GcsClient::connect_anonymous_with_endpoint("my-bucket", format!("http://{addr}"))
+                .await
+                .unwrap();
+        let _ = timeout(Duration::from_secs(5), client.read_object("notes.txt"))
+            .await
+            .expect("the read must use the given endpoint");
+        timeout(
+            Duration::from_secs(5),
+            task::spawn_blocking(move || server.join().unwrap()),
+        )
+        .await
+        .expect("the local endpoint must receive the read")
+        .unwrap();
+    }
+
+    struct EnvRestore {
+        name: &'static str,
+        value: Option<OsString>,
+    }
+
+    impl EnvRestore {
+        fn remove(name: &'static str) -> Self {
+            let value = env::var_os(name);
+            unsafe {
+                env::remove_var(name);
+            }
+            Self { name, value }
+        }
+
+        fn set(name: &'static str, value: &str) -> Self {
+            let previous = env::var_os(name);
+            unsafe {
+                env::set_var(name, value);
+            }
+            Self {
+                name,
+                value: previous,
+            }
+        }
+    }
+
+    impl Drop for EnvRestore {
+        fn drop(&mut self) {
+            unsafe {
+                match &self.value {
+                    Some(value) => env::set_var(self.name, value),
+                    None => env::remove_var(self.name),
+                }
+            }
+        }
     }
 }
