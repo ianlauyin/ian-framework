@@ -1,4 +1,4 @@
-The folders agree with the crates of `lint/`. A file with rules of two crates is in the folder of the crate that has most of its rules.
+The folders agree with the crates of `lint/`. `core/shared_rules` is a module of `core`. A file with rules of two crates is in the folder of the crate that has most of its rules.
 
 | File | Scope |
 |---|---|
@@ -20,16 +20,16 @@ The folders agree with the crates of `lint/`. A file with rules of two crates is
 
 | File | Scope |
 |---|---|
-| `shared_rules/class-and-declaration-order.md` | `declaration-order`, `override-method-order`, and `private-method-last` |
-| `shared_rules/comments.md` | `no-comment` and the comments that it permits |
-| `shared_rules/file-place-and-test-files.md` | The place of a file, the test files, the test items, and `file-name` |
-| `shared_rules/rust-env-and-config.md` | `env-name`, `std-env`, and `config-import` |
-| `shared_rules/rust-errors.md` | `result-type`, `exception-code`, and `no-panic` |
-| `shared_rules/rust-imports.md` | `import-order`, `no-framework-alias`, `ops-import`, and `single-import` |
-| `shared_rules/rust-items.md` | `impl-order`, `inherent-impl`, `private-static`, and `cfg-on-mod` |
-| `shared_rules/tests.md` | `test-location` and `test-mod` |
-| `shared_rules/typescript-declarations.md` | The top-level constants and `function-form` |
-| `shared_rules/typescript-style-rules.md` | `const-name`, the class and object forms, `round-scale`, `effect-explicit-dependencies`, `image-bytes`, and `log-secret-param` |
+| `core/shared_rules/class-and-declaration-order.md` | `declaration-order`, `override-method-order`, and `private-method-last` |
+| `core/shared_rules/comments.md` | `no-comment` and the comments that it permits |
+| `core/shared_rules/file-place-and-test-files.md` | The place of a file, the test files, the test items, and `file-name` |
+| `core/shared_rules/rust-env-and-config.md` | `env-name`, `std-env`, and `config-import` |
+| `core/shared_rules/rust-errors.md` | `result-type`, `exception-code`, and `no-panic` |
+| `core/shared_rules/rust-imports.md` | `import-order`, `no-framework-alias`, `ops-import`, and `single-import` |
+| `core/shared_rules/rust-items.md` | `impl-order`, `inherent-impl`, `private-static`, and `cfg-on-mod` |
+| `core/shared_rules/tests.md` | `test-location` and `test-mod` |
+| `core/shared_rules/typescript-declarations.md` | The top-level constants and `function-form` |
+| `core/shared_rules/typescript-style-rules.md` | `const-name`, the class and object forms, `round-scale`, `effect-explicit-dependencies`, `image-bytes`, and `log-secret-param` |
 
 ## Project
 

@@ -1,9 +1,9 @@
 # Source layout
 
-`lint/` is a cargo workspace with five crates.
+`lint/` is a cargo workspace with four crates.
 
-- `core` (`ian-lint-core`) has the core logic: the file data of each language, the file tree, the walk, the diagnostic, the ignore comment, the program of a linter, and the code that starts Biome and Stylelint. It has no rule.
-- `shared_rules` (`ian-lint-shared-rules`) has the rules that the framework linters and the project linter run. A shared rule does not read the structure of a project, such as `module`, `page`, or `router/api`.
+- `core` (`ian-lint-core`) has the core logic: the file data of each language, the file tree, the walk, the diagnostic, the ignore comment, the program of a linter, and the code that starts Biome and Stylelint. It also has the shared rules.
+- `core/src/shared_rules` is the module of `core` that has the rules that the framework linters and the project linter run. A shared rule does not read the structure of a project, such as `module`, `page`, or `router/api`. It is not a crate of its own, because the ignore comment of `core` reads the id of `no-comment` from its rule.
 - `linter/framework_fe`, `linter/framework_rs`, and `linter/project` are the three linters (`linters-and-rule-lists.md`). `linter/project` also has the rules that read the structure of a project.
 - A linter is a library with a `main.rs`. The library has `RULES` and `check`. `main.rs` only calls `ian_lint_core::main(check)`.
 - The rules are in groups by the data that they read: `asset`, `css`, `rs`, `ts`, `folder`, and `cross` (only in `linter/project`). Each group has one module file with the module declarations. There is no rule struct and no file that lists all the rules of the workspace.
@@ -18,4 +18,4 @@
 - The rule code does not index a slice and does not use a `_` arm for an enum, because the clippy list of the workspace does not permit them.
 - `linter/project/src/cross/ajax_pair.rs` is not a rule. It gives each service file with its handler file to the rules `ajax-handler`, `ajax-path`, and `ajax-type`.
 - A rule id can have a file rule and a folder rule: `component-folder`, `module-shape`, and `json-camel-case`.
-- The tests of a rule that came from the newer linter are in `tests/<group>/<rule>.rs` of its crate, with the helpers in `tests/<group>/support.rs`. The tests of each other rule are in `#[cfg(test)] mod tests` at the end of the rule file, with the helpers in the `tests` module of the group module file. The tests of `core` are in the source files.
+- The tests of a rule that came from the newer linter are in `tests/<group>/<rule>.rs` of its crate, with the helpers in `tests/<group>/support.rs`. The tests of each other rule are in `#[cfg(test)] mod tests` at the end of the rule file, with the helpers in the `tests` module of the group module file. The tests of the other code of `core` are in the source files.

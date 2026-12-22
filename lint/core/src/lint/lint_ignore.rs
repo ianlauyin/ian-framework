@@ -1,7 +1,5 @@
 use crate::diagnostic::Diagnostic;
-
-/// The id of the rule that checks the comments. An ignore comment cannot stop it.
-pub const NO_COMMENT: &str = "no-comment";
+use crate::shared_rules::ts::no_comment;
 
 /// The form of a comment that a language permits for a lint ignore comment.
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -69,6 +67,7 @@ impl<'a> LintIgnore<'a> {
 /// The diagnostics that no `--rule` ignore comment in `source` stops.
 ///
 /// A comment after code stops the rule on its own line. A comment that is alone on its line stops it on the next line.
+/// No comment stops `no-comment`.
 pub fn filter_diagnostics(diagnostics: Vec<Diagnostic>, source: &str) -> Vec<Diagnostic> {
     if !source.contains(LintIgnore::MARKER) {
         return diagnostics;
@@ -88,7 +87,7 @@ pub fn filter_diagnostics(diagnostics: Vec<Diagnostic>, source: &str) -> Vec<Dia
     }
     diagnostics
         .into_iter()
-        .filter(|diagnostic| diagnostic.rule.id == NO_COMMENT || !ignores.iter().any(|&(line, rule_id)| line == diagnostic.line && rule_id == diagnostic.rule.id))
+        .filter(|diagnostic| diagnostic.rule.id == no_comment::RULE.id || !ignores.iter().any(|&(line, rule_id)| line == diagnostic.line && rule_id == diagnostic.rule.id))
         .collect()
 }
 

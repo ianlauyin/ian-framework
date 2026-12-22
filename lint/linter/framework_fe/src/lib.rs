@@ -5,8 +5,8 @@ use std::path::Path;
 use ian_lint_core::file_tree::FileTree;
 use ian_lint_core::lint::check_code_style;
 use ian_lint_core::lint::rule::Rules;
+use ian_lint_core::shared_rules::{asset, css, folder, ts};
 use ian_lint_core::tool::LinterResult;
-use ian_lint_shared_rules::{asset, css, folder, ts};
 
 pub const RULES: Rules = Rules {
     folder: &[folder::test_location::diagnose],

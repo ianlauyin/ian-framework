@@ -154,7 +154,6 @@ name = "ian-lint"
 version = "0.1.0"
 dependencies = [
  "ian-lint-core",
- "ian-lint-shared-rules",
  "oxc_ast",
  "oxc_semantic",
  "oxc_span",
@@ -183,7 +182,6 @@ name = "ian-lint-framework-fe"
 version = "0.1.0"
 dependencies = [
  "ian-lint-core",
- "ian-lint-shared-rules",
 ]
 
 [[package]]
@@ -191,19 +189,6 @@ name = "ian-lint-framework-rs"
 version = "0.1.0"
 dependencies = [
  "ian-lint-core",
- "ian-lint-shared-rules",
-]
-
-[[package]]
-name = "ian-lint-shared-rules"
-version = "0.1.0"
-dependencies = [
- "ian-lint-core",
- "oxc_ast",
- "oxc_semantic",
- "oxc_span",
- "proc-macro2",
- "syn 3.0.10",
 ]
 
 [[package]]

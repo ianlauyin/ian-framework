@@ -11,8 +11,8 @@ use std::path::{Path, PathBuf};
 use ian_lint_core::file_tree::FileTree;
 use ian_lint_core::lint::check_code_style;
 use ian_lint_core::lint::rule::Rules;
+use ian_lint_core::shared_rules::{asset, css as shared_css, folder as shared_folder, rs as shared_rs, ts as shared_ts};
 use ian_lint_core::tool::LinterResult;
-use ian_lint_shared_rules::{asset, css as shared_css, folder as shared_folder, rs as shared_rs, ts as shared_ts};
 
 /// The folder of the frontend package and the folder of the backend crate. The two folders have the same parent.
 const FRONTEND: &str = "frontend";

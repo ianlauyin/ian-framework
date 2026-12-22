@@ -3,7 +3,7 @@ use std::path::Path;
 
 use ian_lint_core::diagnostic::Diagnostic;
 use ian_lint_core::file::ts::TsFile;
-use ian_lint_shared_rules::ts::file_name;
+use ian_lint_core::shared_rules::ts::file_name;
 
 /// The shared rule, with the names that the structure of a project gives:
 ///
