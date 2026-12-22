@@ -17,31 +17,37 @@ use crate::tool::LinterResult;
 
 /// Runs the shared rules and the `extended` rules, which are the rules that the linter adds.
 ///
-/// Biome and Stylelint run only when the root is a frontend package: a folder with a `package.json`.
-///
-/// Returns at the first linter error and does not wait for the other linter: its child process continues to its end.
-#[expect(clippy::unwrap_in_result, reason = "A linter thread panics only on a bug in this program.")]
+/// The root is a frontend package when it has a `package.json`. If not, it is a backend crate.
 pub fn lint(root: &Path, extended: &Rules) -> LinterResult {
     let root = fs::canonicalize(root).map_err(|error| format!("{}: {error}", root.display()))?;
     let files = FileTree::walk(&root, &root)?;
-    let is_frontend = root.join("package.json").is_file();
+    if root.join("package.json").is_file() {
+        lint_fe(&root, &files, extended)
+    } else {
+        Ok(check_lint(&root, &files, &[&SHARED_RULES, extended]))
+    }
+}
 
+/// Runs Biome and Stylelint at the same time as the rules.
+///
+/// Returns at the first linter error and does not wait for the other linter: its child process continues to its end.
+#[expect(clippy::unwrap_in_result, reason = "A linter thread panics only on a bug in this program.")]
+fn lint_fe(root: &Path, files: &FileTree, extended: &Rules) -> LinterResult {
     let (sender, results) = mpsc::channel();
     thread::spawn({
         let sender = sender.clone();
-        let root = root.clone();
-        move || sender.send(if is_frontend { tool::biome::run(&root) } else { Ok(Vec::new()) })
+        let root = root.to_path_buf();
+        move || sender.send(tool::biome::run(&root))
     });
     thread::spawn({
-        let has_css = is_frontend && tool::stylelint::has_input(&files);
-        let root = root.clone();
+        let has_css = tool::stylelint::has_input(files);
+        let root = root.to_path_buf();
         move || sender.send(if has_css { tool::stylelint::run(&root) } else { Ok(Vec::new()) })
     });
 
-    let mut diagnostics = check_lint(&root, &files, &[&SHARED_RULES, extended]);
+    let mut diagnostics = check_lint(root, files, &[&SHARED_RULES, extended]);
     diagnostics.extend(results.recv().expect("a linter thread panicked")?);
     diagnostics.extend(results.recv().expect("a linter thread panicked")?);
-    diagnostics.sort_by_key(|diagnostic| diagnostic.linter);
     Ok(diagnostics)
 }
 
