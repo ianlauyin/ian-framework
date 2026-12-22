@@ -20,7 +20,7 @@ use crate::tool::LinterResult;
 /// The root is a frontend package when it has a `package.json`. If not, it is a backend crate.
 pub fn lint(root: &Path, extended: &Rules) -> LinterResult {
     let root = fs::canonicalize(root).map_err(|error| format!("{}: {error}", root.display()))?;
-    let files = FileTree::walk(&root, &root)?;
+    let files = FileTree::walk(&root)?;
     if root.join("package.json").is_file() {
         lint_with_tools(&root, &files, extended)
     } else {

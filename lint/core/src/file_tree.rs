@@ -15,9 +15,9 @@ pub struct FileTree {
 
 impl FileTree {
     #[allow(clippy::filetype_is_file, reason = "A symbolic link is not a file of the project, and the walk does not follow it.")]
-    pub fn walk(root: &Path, folder: &Path) -> Result<Self, String> {
+    pub fn walk(root: &Path) -> Result<Self, String> {
         let mut tree = Self::default();
-        let walk = WalkBuilder::new(folder).require_git(false).build();
+        let walk = WalkBuilder::new(root).require_git(false).build();
         for entry in walk {
             let entry = entry.map_err(|error| error.to_string())?;
             if !entry.file_type().is_some_and(|kind| kind.is_file()) {
@@ -94,7 +94,7 @@ mod tests {
     #[expect(clippy::unwrap_in_result, reason = "The helper panics when it cannot remove its folder.")]
     fn walk(name: &str, files: &[(&str, &str)]) -> Result<Vec<PathBuf>, String> {
         let root = temp_root(name, files);
-        let tree = FileTree::walk(&root, &root);
+        let tree = FileTree::walk(&root);
         fs::remove_dir_all(root).unwrap();
         tree.map(|tree| tree.files.into_keys().collect())
     }
@@ -119,19 +119,9 @@ mod tests {
     }
 
     #[test]
-    fn walk_of_a_folder_next_to_the_root_keeps_the_paths_from_the_root() {
-        let root = temp_root("sibling", &[("frontend/src/a.ts", ""), ("backend/Cargo.toml", ""), ("backend/src/lib.rs", "")]);
-        let frontend = root.join("frontend");
-        let tree = FileTree::walk(&frontend, &frontend.join("../backend"));
-        fs::remove_dir_all(root).unwrap();
-        let paths: Vec<PathBuf> = tree.unwrap().files.into_keys().collect();
-        assert_eq!(paths, ["../backend/Cargo.toml", "../backend/src/lib.rs"].map(Path::new));
-    }
-
-    #[test]
     fn walk_of_a_root_that_it_cannot_read_is_an_error() {
         let root = env::temp_dir().join("ian-lint-file-tree-does-not-exist");
-        assert!(FileTree::walk(&root, &root).is_err());
+        assert!(FileTree::walk(&root).is_err());
     }
 
     #[test]

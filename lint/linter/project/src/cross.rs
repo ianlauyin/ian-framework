@@ -44,7 +44,7 @@ pub fn diagnose(root: &Path, files: &FileTree) -> Vec<Diagnostic> {
     if !other_side.is_dir() {
         return Vec::new();
     }
-    let other_files = match FileTree::walk(root, &other_side) {
+    let other_files = match FileTree::walk(&other_side) {
         Ok(other_files) => other_files,
         Err(error) => {
             let fix = "Correct the file, then run the command again.";
@@ -52,7 +52,7 @@ pub fn diagnose(root: &Path, files: &FileTree) -> Vec<Diagnostic> {
         }
     };
     let mut both = files.clone();
-    both.files.extend(other_files.files);
+    both.files.extend(other_files.files.into_iter().map(|(path, file)| (other.join(path), file)));
     let src = PathBuf::from("src");
     let other_src = other.join("src");
     let srcs = if is_frontend { [src, other_src] } else { [other_src, src] };
@@ -77,7 +77,7 @@ mod tests {
             fs::write(path, text).unwrap();
         }
         let root = project.join(side);
-        let diagnostics = diagnose(&root, &FileTree::walk(&root, &root).unwrap());
+        let diagnostics = diagnose(&root, &FileTree::walk(&root).unwrap());
         fs::remove_dir_all(project).unwrap();
         diagnostics.into_iter().map(|diagnostic| (diagnostic.path.display().to_string(), diagnostic.rule.id)).collect()
     }
