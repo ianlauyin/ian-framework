@@ -13,18 +13,21 @@ pub struct Rule {
     pub reason: Option<&'static str>,
 }
 
-/// A rule that needs more than one file. It loops over the file tree itself.
-pub type FolderDiagnose = fn(&FileTree) -> Vec<Diagnostic>;
+/// A rule that needs more than one file. It loops over the file tree itself. The root is an absolute path: a rule can
+/// use it to read a folder that is not in the tree.
+pub type FeDiagnose = fn(&Path, &FileTree) -> Vec<Diagnostic>;
 /// The arguments are the path and the size in bytes of an image.
 pub type AssetDiagnose = fn(&Path, u64) -> Vec<Diagnostic>;
 pub type CssDiagnose = fn(&Path, &CssFile) -> Vec<Diagnostic>;
 pub type RsDiagnose = fn(&Path, &RsFile) -> Vec<Diagnostic>;
 pub type TsDiagnose = fn(&Path, &TsFile) -> Vec<Diagnostic>;
 
-/// The rules of one linter. Each path that a rule gets is relative to the root: the package folder or the crate folder.
+/// A set of rules: the shared rules, or the rules that one linter adds to them.
+///
+/// Each path that a rule gets is relative to the root: the package folder or the crate folder.
 #[derive(Default)]
 pub struct Rules<'a> {
-    pub folder: &'a [FolderDiagnose],
+    pub fe: &'a [FeDiagnose],
     pub asset: &'a [AssetDiagnose],
     pub css: &'a [CssDiagnose],
     pub rs: &'a [RsDiagnose],

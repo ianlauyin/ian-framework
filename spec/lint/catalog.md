@@ -1,4 +1,4 @@
-The folders agree with the crates of `lint/`. `core/shared_rules` is a module of `core`. A file with rules of two crates is in the folder of the crate that has most of its rules.
+The folders agree with the crates of `lint/`. `core/shared_rules` is the module `core/src/lint/shared_rules`. It also has the spec of the four rules that two linters have in different forms (`linters-and-rule-lists.md`). A file with rules of two crates is in the folder of the crate that has most of its rules.
 
 | File | Scope |
 |---|---|

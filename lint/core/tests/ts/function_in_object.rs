@@ -1,4 +1,4 @@
-use ian_lint_core::shared_rules::ts::function_in_object;
+use ian_lint_core::lint::shared_rules::ts::function_in_object;
 
 use crate::support::{COMPONENT, check};
 

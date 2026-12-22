@@ -3,7 +3,7 @@ pub mod diagnostic;
 pub mod file;
 pub mod file_tree;
 pub mod lint;
-pub mod shared_rules;
+pub mod run;
 pub mod tool;
 
-pub use lint::main;
+pub use run::run;

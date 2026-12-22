@@ -1,15 +1,15 @@
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::{env, fs, process};
 
 use ian_lint_core::diagnostic::Diagnostic;
 use ian_lint_core::file::File;
 use ian_lint_core::file_tree::FileTree;
-use ian_lint_core::lint::check_code_style;
+use ian_lint_core::lint::check_lint;
 use ian_lint_core::lint::rule::Rules;
-use ian_lint_core::shared_rules::asset::image_bytes::{self, MAX_BYTES};
+use ian_lint_core::lint::shared_rules::asset::image_bytes::{self, MAX_BYTES};
 
 const RULES: Rules = Rules {
-    folder: &[],
+    fe: &[],
     asset: &[image_bytes::diagnose],
     css: &[],
     rs: &[],
@@ -18,9 +18,9 @@ const RULES: Rules = Rules {
 
 fn check(path: &str, bytes: u64) -> Vec<Diagnostic> {
     let files = FileTree {
-        files: [(PathBuf::from(path), File::Image { bytes })].into(),
+        files: [(PathBuf::from(path), File::Image { bytes }.into())].into(),
     };
-    check_code_style(&files, &RULES)
+    check_lint(Path::new(""), &files, &[&RULES])
 }
 
 #[test]
@@ -52,7 +52,7 @@ fn size_is_read_from_the_file() {
         fs::create_dir_all(path.parent().unwrap()).unwrap();
         fs::write(path, vec![0_u8; usize::try_from(bytes).unwrap()]).unwrap();
     }
-    let errors = check_code_style(&FileTree::walk(&root, &root).unwrap(), &RULES);
+    let errors = check_lint(Path::new(""), &FileTree::walk(&root, &root).unwrap(), &[&RULES]);
     let big_errors: Vec<_> = errors.iter().filter(|diagnostic| diagnostic.path == big).cloned().collect();
     fs::remove_dir_all(&root).unwrap();
     assert_eq!(big_errors.len(), 1);

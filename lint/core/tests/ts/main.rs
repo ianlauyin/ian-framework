@@ -3,8 +3,6 @@
 mod all_static_class_private_helper;
 mod const_name;
 mod effect_explicit_dependencies;
-mod file_name;
-mod function_form;
 mod function_in_object;
 mod image_import_name;
 mod no_comment;

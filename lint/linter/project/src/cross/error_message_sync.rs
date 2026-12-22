@@ -93,7 +93,7 @@ mod tests {
     use std::path::PathBuf;
 
     use super::diagnose;
-    use crate::folder::tests::tree_of;
+    use crate::fe::tests::tree_of;
 
     const CONSTANTS: &str = "pub(crate) const NOT_FOUND: &str = \"not_found\";\npub(crate) const LOGIN_FAILED: &str = \"login_failed\";\nconst LIMIT: u32 = 3;\n";
 

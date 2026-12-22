@@ -182,6 +182,7 @@ name = "ian-lint-framework-fe"
 version = "0.1.0"
 dependencies = [
  "ian-lint-core",
+ "oxc_ast",
 ]
 
 [[package]]
@@ -189,6 +190,8 @@ name = "ian-lint-framework-rs"
 version = "0.1.0"
 dependencies = [
  "ian-lint-core",
+ "proc-macro2",
+ "syn 3.0.10",
 ]
 
 [[package]]

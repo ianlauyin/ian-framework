@@ -1,4 +1,4 @@
-use ian_lint_core::shared_rules::ts::const_name;
+use ian_lint_core::lint::shared_rules::ts::const_name;
 
 use crate::support::{COMPONENT, check};
 

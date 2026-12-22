@@ -57,7 +57,7 @@ mod tests {
     use ian_lint_core::file::File;
 
     use super::diagnose;
-    use crate::folder::tests::tree;
+    use crate::fe::tests::tree;
 
     fn srcs() -> Vec<PathBuf> {
         vec![PathBuf::from("web/src"), PathBuf::from("api/src")]
@@ -122,13 +122,13 @@ mod tests {
             "api/src/view/client_view.rs",
             "api/src/view/account_view.rs",
         ]);
-        files.files.insert(Path::new("api/src/view/account_view/README.md").to_path_buf(), File::Other);
+        files.files.insert(Path::new("api/src/view/account_view/README.md").to_path_buf(), File::Other.into());
         let found = diagnose(&files, &srcs());
         let paths: Vec<_> = found.iter().map(|item| item.path.to_str()).collect();
         assert_eq!(paths, [Some("api/src/view/account_view.rs")]);
 
         let mut one_tree = tree(&["web/src/util/ajax/view/client_view.ts", "api/src/lib.rs"]);
-        one_tree.files.insert(Path::new("api/src/view/README.md").to_path_buf(), File::Other);
+        one_tree.files.insert(Path::new("api/src/view/README.md").to_path_buf(), File::Other.into());
         assert!(diagnose(&one_tree, &srcs()).is_empty());
     }
 }

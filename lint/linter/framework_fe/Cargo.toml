@@ -6,6 +6,7 @@ publish.workspace = true
 
 [dependencies]
 ian-lint-core.workspace = true
+oxc_ast.workspace = true
 
 [lints]
 workspace = true

@@ -1,19 +1,19 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::ops::Bound;
 use std::path::{Path, PathBuf};
+use std::rc::Rc;
 
 use ignore::WalkBuilder;
 
 use crate::file::File;
 
-#[derive(Default)]
+/// A clone does not copy the files.
+#[derive(Default, Clone)]
 pub struct FileTree {
-    pub files: BTreeMap<PathBuf, File>,
+    pub files: BTreeMap<PathBuf, Rc<File>>,
 }
 
 impl FileTree {
-    /// The files below `folder`. Each path is relative to `root`, so a folder next to the root gives paths that start
-    /// with `..`. The walk obeys the ignore files.
     #[allow(clippy::filetype_is_file, reason = "A symbolic link is not a file of the project, and the walk does not follow it.")]
     pub fn walk(root: &Path, folder: &Path) -> Result<Self, String> {
         let mut tree = Self::default();
@@ -25,17 +25,17 @@ impl FileTree {
             }
             let full = entry.path();
             let path = full.strip_prefix(root).unwrap_or(full);
-            tree.files.insert(path.to_path_buf(), File::read(full, path)?);
+            tree.files.insert(path.to_path_buf(), File::read(full, path)?.into());
         }
         Ok(tree)
     }
 
     pub fn files(&self) -> impl Iterator<Item = (&Path, &File)> {
-        self.files.iter().map(|(path, file)| (path.as_path(), file))
+        self.files.iter().map(|(path, file)| (path.as_path(), &**file))
     }
 
     pub fn get(&self, path: &Path) -> Option<&File> {
-        self.files.get(path)
+        self.files.get(path).map(|file| &**file)
     }
 
     /// Each folder that has a file below it.
@@ -144,7 +144,7 @@ mod tests {
     fn files_below_gives_only_the_files_in_the_folder() {
         let paths = ["src/util/a.png", "src/util/deep/b.png", "src/util-x/c.png", "src/v.png"];
         let tree = FileTree {
-            files: paths.iter().map(|path| (PathBuf::from(path), File::Image { bytes: 0 })).collect(),
+            files: paths.iter().map(|path| (PathBuf::from(path), File::Image { bytes: 0 }.into())).collect(),
         };
         assert_eq!(tree.files_below(Path::new("src/util")), [Path::new("src/util/a.png"), Path::new("src/util/deep/b.png")]);
         assert_eq!(tree.files_below(Path::new("src")).len(), 4);

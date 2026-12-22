@@ -1,4 +1,4 @@
-use ian_lint_core::shared_rules::ts::private_method_last;
+use ian_lint_core::lint::shared_rules::ts::private_method_last;
 
 use crate::support::{UTIL, check};
 

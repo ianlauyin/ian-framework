@@ -1,4 +1,4 @@
-use ian_lint_core::shared_rules::ts::round_scale;
+use ian_lint_core::lint::shared_rules::ts::round_scale;
 
 use crate::support::{COMPONENT, UTIL, check};
 

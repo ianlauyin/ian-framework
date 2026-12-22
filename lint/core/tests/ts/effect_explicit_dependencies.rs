@@ -1,4 +1,4 @@
-use ian_lint_core::shared_rules::ts::effect_explicit_dependencies;
+use ian_lint_core::lint::shared_rules::ts::effect_explicit_dependencies;
 
 use crate::support::{COMPONENT, check};
 

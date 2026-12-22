@@ -1,4 +1,4 @@
-use ian_lint_core::shared_rules::ts::no_import_meta_glob;
+use ian_lint_core::lint::shared_rules::ts::no_import_meta_glob;
 
 use crate::support::{COMPONENT, UTIL, check};
 

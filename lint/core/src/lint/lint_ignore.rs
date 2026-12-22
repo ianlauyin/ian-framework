@@ -1,7 +1,6 @@
 use crate::diagnostic::Diagnostic;
-use crate::shared_rules::ts::no_comment;
+use crate::lint::shared_rules::ts::no_comment;
 
-/// The form of a comment that a language permits for a lint ignore comment.
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum Form {
     /// `// text` in TypeScript and in Rust.

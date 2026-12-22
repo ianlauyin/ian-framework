@@ -1,9 +1,9 @@
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use ian_lint_core::file::File;
 use ian_lint_core::file::css::CssFile;
 use ian_lint_core::file_tree::FileTree;
-use ian_lint_core::lint::check_code_style;
+use ian_lint_core::lint::check_lint;
 use ian_lint_core::lint::rule::{CssDiagnose, Rules};
 
 pub(crate) const FOOTER: &str = "src/component/Footer/index.css";
@@ -15,8 +15,8 @@ pub(crate) fn check(path: &str, diagnose: CssDiagnose, css: &str) -> Vec<String>
         source: css.to_owned(),
         css: CssFile::parse(css).expect("the source is parsed"),
     };
-    let files = FileTree { files: [(path, file)].into() };
-    check_code_style(&files, &Rules { css: &[diagnose], ..Rules::default() })
+    let files = FileTree { files: [(path, file.into())].into() };
+    check_lint(Path::new(""), &files, &[&Rules { css: &[diagnose], ..Rules::default() }])
         .into_iter()
         .map(|diagnostic| format!("{}:{} {} | {}", diagnostic.path.display(), diagnostic.line, diagnostic.problem, diagnostic.fix.unwrap_or_default()))
         .collect()

@@ -1,4 +1,4 @@
-use ian_lint_core::shared_rules::ts::all_static_class_private_helper;
+use ian_lint_core::lint::shared_rules::ts::all_static_class_private_helper;
 
 use crate::support::{UTIL, check};
 

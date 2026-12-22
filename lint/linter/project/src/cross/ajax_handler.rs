@@ -67,7 +67,7 @@ mod tests {
     use std::path::PathBuf;
 
     use super::diagnose;
-    use crate::folder::tests::tree_of;
+    use crate::fe::tests::tree_of;
 
     const HANDLERS: &str = "async fn list() {}\nasync fn logo_upload() {}\nfn helper() {}\nasync fn client() {}\n";
 

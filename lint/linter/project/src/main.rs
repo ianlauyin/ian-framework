@@ -1,5 +1,5 @@
 use std::process::ExitCode;
 
 fn main() -> ExitCode {
-    ian_lint_core::main(ian_lint::check)
+    ian_lint_core::run(&ian_lint::RULES)
 }

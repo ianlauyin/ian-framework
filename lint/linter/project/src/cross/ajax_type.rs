@@ -68,7 +68,7 @@ mod tests {
     use std::path::PathBuf;
 
     use super::diagnose;
-    use crate::folder::tests::tree_of;
+    use crate::fe::tests::tree_of;
 
     const HANDLERS: &str = "struct ClientFormRequest {}\nenum ClientKind { One }\nstruct Other;\n";
 

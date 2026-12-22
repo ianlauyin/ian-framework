@@ -1,71 +1,27 @@
 pub mod lint_ignore;
 pub mod rule;
+pub mod shared_rules;
 
-use std::collections::BTreeMap;
-use std::env;
 use std::fs;
-use std::io::{IsTerminal as _, stderr, stdout};
-use std::path::{Path, PathBuf};
-use std::process::ExitCode;
+use std::path::Path;
 use std::sync::mpsc;
 use std::thread;
 
-use crate::color::{GREEN, RED, paint};
 use crate::diagnostic::Diagnostic;
 use crate::file::File;
 use crate::file_tree::FileTree;
 use crate::lint::rule::Rules;
+use crate::lint::shared_rules::SHARED_RULES;
 use crate::tool;
 use crate::tool::LinterResult;
 
-/// The rules of a linter. It gets the root, as an absolute path, and the files below the root.
-pub type Check = fn(&Path, FileTree) -> LinterResult;
-
-/// The program of a linter.
+/// Runs the shared rules and the `extended` rules, which are the rules that the linter adds.
 ///
-/// Usage: `<linter> [root]`. The root is a package folder or a crate folder. The default root is the current folder.
-/// Exit code: 0 for no errors, 1 for lint errors, 2 when a linter did not run correctly or this program cannot read or parse a file.
-/// The output is text, not JSON: its reader is an AI agent, and text costs fewer tokens.
-#[allow(clippy::print_stdout, clippy::print_stderr, reason = "This program writes the lint report to the terminal.")]
-pub fn main(check: Check) -> ExitCode {
-    let root = env::args_os().nth(1).map_or_else(|| PathBuf::from("."), PathBuf::from);
-    let out_color = stdout().is_terminal();
-    let err_color = stderr().is_terminal();
-
-    let diagnostics = match lint(&root, check) {
-        Ok(diagnostics) => diagnostics,
-        Err(error) => {
-            eprintln!("{error}");
-            return ExitCode::from(2);
-        }
-    };
-    for diagnostic in &diagnostics {
-        println!("{}", diagnostic.render(out_color));
-    }
-    let mut reason_by_rule = BTreeMap::new();
-    for diagnostic in &diagnostics {
-        if let Some(reason) = diagnostic.rule.reason {
-            reason_by_rule.insert(diagnostic.rule.id, (diagnostic.linter, reason));
-        }
-    }
-    if !reason_by_rule.is_empty() {
-        println!("\n{}", paint("why each rule exists:", out_color.then_some(GREEN)));
-    }
-    for (id, (linter, reason)) in reason_by_rule {
-        println!("{} {reason}", paint(&format!("{linter}/{id}:"), out_color.then_some(RED)));
-    }
-    if diagnostics.is_empty() {
-        return ExitCode::SUCCESS;
-    }
-    eprintln!("{}", paint("lint failed. Correct each error, then run the command again.", err_color.then_some(RED)));
-    ExitCode::FAILURE
-}
-
 /// Biome and Stylelint run only when the root is a frontend package: a folder with a `package.json`.
 ///
 /// Returns at the first linter error and does not wait for the other linter: its child process continues to its end.
 #[expect(clippy::unwrap_in_result, reason = "A linter thread panics only on a bug in this program.")]
-pub fn lint(root: &Path, check: Check) -> LinterResult {
+pub fn lint(root: &Path, extended: &Rules) -> LinterResult {
     let root = fs::canonicalize(root).map_err(|error| format!("{}: {error}", root.display()))?;
     let files = FileTree::walk(&root, &root)?;
     let is_frontend = root.join("package.json").is_file();
@@ -82,44 +38,43 @@ pub fn lint(root: &Path, check: Check) -> LinterResult {
         move || sender.send(if has_css { tool::stylelint::run(&root) } else { Ok(Vec::new()) })
     });
 
-    let mut diagnostics = check(&root, files)?;
+    let mut diagnostics = check_lint(&root, &files, &[&SHARED_RULES, extended]);
     diagnostics.extend(results.recv().expect("a linter thread panicked")?);
     diagnostics.extend(results.recv().expect("a linter thread panicked")?);
     diagnostics.sort_by_key(|diagnostic| diagnostic.linter);
     Ok(diagnostics)
 }
 
-/// Runs the folder rules on the tree, and the rules of each file on that file. A file with a path that starts with
-/// `..` is not in the package of the root, so the file rules do not check it.
-pub fn check_code_style(files: &FileTree, rules: &Rules) -> Vec<Diagnostic> {
+/// Runs the `fe` rules of each set on the tree, and the file rules on each file.
+pub fn check_lint(root: &Path, files: &FileTree, rule_sets: &[&Rules]) -> Vec<Diagnostic> {
     let mut diagnostics = Vec::new();
-    for diagnose in rules.folder {
-        diagnostics.extend(diagnose(files));
+    for diagnose in rule_sets.iter().flat_map(|rules| rules.fe) {
+        diagnostics.extend(diagnose(root, files));
     }
     for (path, file) in files.files() {
         match file {
             File::Image { bytes } => {
-                for diagnose in rules.asset {
+                for diagnose in rule_sets.iter().flat_map(|rules| rules.asset) {
                     diagnostics.extend(diagnose(path, *bytes));
                 }
             }
             File::Css { source, css } => {
                 let mut found = Vec::new();
-                for diagnose in rules.css {
+                for diagnose in rule_sets.iter().flat_map(|rules| rules.css) {
                     found.extend(diagnose(path, css));
                 }
                 diagnostics.extend(lint_ignore::filter_diagnostics(found, source));
             }
             File::Rs { source, rs } => {
                 let mut found = Vec::new();
-                for diagnose in rules.rs {
+                for diagnose in rule_sets.iter().flat_map(|rules| rules.rs) {
                     found.extend(diagnose(path, rs));
                 }
                 diagnostics.extend(lint_ignore::filter_diagnostics(found, source));
             }
             File::Ts { ts } => {
                 let mut found = Vec::new();
-                for diagnose in rules.ts {
+                for diagnose in rule_sets.iter().flat_map(|rules| rules.ts) {
                     found.extend(diagnose(path, ts));
                 }
                 diagnostics.extend(lint_ignore::filter_diagnostics(found, ts.semantic.source_text()));
@@ -134,7 +89,7 @@ pub fn check_code_style(files: &FileTree, rules: &Rules) -> Vec<Diagnostic> {
 mod tests {
     use std::path::{Path, PathBuf};
 
-    use super::{check_code_style, lint};
+    use super::{check_lint, lint};
     use crate::diagnostic::Diagnostic;
     use crate::file::File;
     use crate::file::css::CssFile;
@@ -148,7 +103,7 @@ mod tests {
     }
 
     const RULES: Rules = Rules {
-        folder: &[|files| report(Path::new(""), if files.has_dir(Path::new("src")) { "folder" } else { "no-src" })],
+        fe: &[|_, files| report(Path::new(""), if files.has_dir(Path::new("src")) { "folder" } else { "no-src" })],
         asset: &[|path, _| report(path, "asset")],
         css: &[|path, _| report(path, "css")],
         rs: &[|path, _| report(path, "rs"), |path, _| report(path, "rs-two")],
@@ -156,43 +111,46 @@ mod tests {
     };
 
     #[test]
-    fn code_style_check_runs_the_folder_rules_and_the_rules_of_each_file() {
+    fn check_lint_runs_the_fe_rules_and_the_rules_of_each_file() {
         let css_source = ".a {} /* ian-lint-ignore --rule css: the reason */";
         let rs_source = "fn a() {} // ian-lint-ignore --rule rs: the reason\n";
         let files = FileTree {
             files: [
-                (PathBuf::from("src/a.png"), File::Image { bytes: 1 }),
+                (PathBuf::from("src/a.png"), File::Image { bytes: 1 }.into()),
                 (
                     PathBuf::from("src/a.css"),
                     File::Css {
                         source: css_source.to_owned(),
                         css: CssFile::parse(css_source).unwrap(),
-                    },
+                    }
+                    .into(),
                 ),
                 (
                     PathBuf::from("src/a.rs"),
                     File::Rs {
                         source: rs_source.to_owned(),
                         rs: RsFile::parse(rs_source).unwrap(),
-                    },
+                    }
+                    .into(),
                 ),
                 (
                     PathBuf::from("src/a.ts"),
                     File::Ts {
                         ts: Box::new(TsFile::parse(Path::new("src/a.ts"), "const a = 1;").unwrap()),
-                    },
+                    }
+                    .into(),
                 ),
-                (PathBuf::from("src/a.md"), File::Other),
+                (PathBuf::from("src/a.md"), File::Other.into()),
             ]
             .into(),
         };
 
-        let rules: Vec<_> = check_code_style(&files, &RULES).into_iter().map(|diagnostic| diagnostic.rule.id).collect();
+        let rules: Vec<_> = check_lint(Path::new(""), &files, &[&RULES]).into_iter().map(|diagnostic| diagnostic.rule.id).collect();
         assert_eq!(rules, ["folder", "asset", "rs-two", "ts"]);
     }
 
     #[test]
     fn root_that_does_not_exist_is_an_error() {
-        assert!(lint(Path::new("does-not-exist"), |_, _| Ok(Vec::new())).unwrap_err().starts_with("does-not-exist: "));
+        assert!(lint(Path::new("does-not-exist"), &RULES).unwrap_err().starts_with("does-not-exist: "));
     }
 }

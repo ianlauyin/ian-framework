@@ -1,4 +1,4 @@
-use ian_lint_core::shared_rules::ts::image_import_name;
+use ian_lint_core::lint::shared_rules::ts::image_import_name;
 
 use crate::support::{COMPONENT, UTIL, check};
 

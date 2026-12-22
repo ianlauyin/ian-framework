@@ -2,5 +2,6 @@
 
 mod component_signature;
 mod file_name;
+mod function_form;
 mod jsx_prop_read;
 pub(crate) mod support;

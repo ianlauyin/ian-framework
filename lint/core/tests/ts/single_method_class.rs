@@ -1,4 +1,4 @@
-use ian_lint_core::shared_rules::ts::single_method_class;
+use ian_lint_core::lint::shared_rules::ts::single_method_class;
 
 use crate::support::{UTIL, check};
 

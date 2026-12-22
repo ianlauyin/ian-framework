@@ -1,4 +1,4 @@
-use ian_lint_core::shared_rules::rs::no_comment;
+use ian_lint_core::lint::shared_rules::rs::no_comment;
 
 use crate::support::check;
 

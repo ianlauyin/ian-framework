@@ -57,7 +57,7 @@ mod tests {
     use ian_lint_core::file::File;
 
     use super::diagnose;
-    use crate::folder::tests::tree;
+    use crate::fe::tests::tree;
 
     fn srcs() -> Vec<PathBuf> {
         vec![PathBuf::from("web/src"), PathBuf::from("api/src")]
@@ -139,11 +139,11 @@ mod tests {
     #[test]
     fn a_file_that_no_rule_reads_is_not_checked() {
         let mut files = tree(&["web/src/util/ajax/api/client/create.ts", "web/src/util/ajax/api/global.d.ts", "api/src/router/api/client.rs"]);
-        files.files.insert(Path::new("api/src/router/api/client/README.md").to_path_buf(), File::Other);
+        files.files.insert(Path::new("api/src/router/api/client/README.md").to_path_buf(), File::Other.into());
         assert!(diagnose(&files, &srcs()).is_empty());
 
         let mut no_router = tree(&["web/src/util/ajax/api/account/login.ts", "api/src/lib.rs"]);
-        no_router.files.insert(Path::new("api/src/router/api/README.md").to_path_buf(), File::Other);
+        no_router.files.insert(Path::new("api/src/router/api/README.md").to_path_buf(), File::Other.into());
         assert!(diagnose(&no_router, &srcs()).is_empty());
     }
 }

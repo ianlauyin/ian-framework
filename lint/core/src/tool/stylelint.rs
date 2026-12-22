@@ -149,7 +149,7 @@ mod tests {
                 } else {
                     File::Image { bytes: 0 }
                 };
-                (PathBuf::from(path), file)
+                (PathBuf::from(path), file.into())
             };
             FileTree {
                 files: paths.iter().map(file).collect(),

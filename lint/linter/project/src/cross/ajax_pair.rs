@@ -73,12 +73,12 @@ mod tests {
     use ian_lint_core::file::File;
 
     use super::ajax_pairs;
-    use crate::folder::tests::tree;
+    use crate::fe::tests::tree;
 
     fn pairs(paths: &[&str], others: &[&str], srcs: &[&str]) -> Vec<(String, String, Vec<String>)> {
         let mut files = tree(paths);
         for other in others {
-            files.files.insert(Path::new(other).to_path_buf(), File::Other);
+            files.files.insert(Path::new(other).to_path_buf(), File::Other.into());
         }
         let srcs: Vec<PathBuf> = srcs.iter().map(PathBuf::from).collect();
         let pairs = ajax_pairs(&files, &srcs);

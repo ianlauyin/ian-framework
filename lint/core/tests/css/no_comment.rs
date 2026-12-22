@@ -1,4 +1,4 @@
-use ian_lint_core::shared_rules::css::no_comment;
+use ian_lint_core::lint::shared_rules::css::no_comment;
 
 use crate::support::{FOOTER, check};
 

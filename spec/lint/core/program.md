@@ -1,6 +1,6 @@
 # Program
 
-Each linter (`../linters-and-rule-lists.md`) is a program with the same arguments and the same output. The code is `main` in `core/src/lint.rs`.
+Each linter (`../linters-and-rule-lists.md`) is a program with the same arguments and the same output. The code is `run` in `core/src/run.rs`.
 
 - The only argument is the root: a package folder or a crate folder. The root is the current folder when it is omitted. A linter always runs for one package or one crate.
 - Each diagnostic shows the linter before the rule id: `ian-lint/<rule>`, `biome/<rule>`, or `stylelint/<rule>`. A diagnostic of `ian-lint` has a `fix` line. The three linter programs print `ian-lint` for their own rules.

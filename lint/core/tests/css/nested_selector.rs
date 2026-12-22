@@ -1,4 +1,4 @@
-use ian_lint_core::shared_rules::css::nested_selector;
+use ian_lint_core::lint::shared_rules::css::nested_selector;
 
 use crate::support::{FOOTER, check};
 
