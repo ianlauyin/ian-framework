@@ -22,7 +22,7 @@ pub fn lint(root: &Path, extended: &Rules) -> LinterResult {
     let root = fs::canonicalize(root).map_err(|error| format!("{}: {error}", root.display()))?;
     let files = FileTree::walk(&root, &root)?;
     if root.join("package.json").is_file() {
-        lint_fe(&root, &files, extended)
+        lint_with_tools(&root, &files, extended)
     } else {
         Ok(check_lint(&root, &files, &[&SHARED_RULES, extended]))
     }
@@ -32,7 +32,7 @@ pub fn lint(root: &Path, extended: &Rules) -> LinterResult {
 ///
 /// Returns at the first linter error and does not wait for the other linter: its child process continues to its end.
 #[expect(clippy::unwrap_in_result, reason = "A linter thread panics only on a bug in this program.")]
-fn lint_fe(root: &Path, files: &FileTree, extended: &Rules) -> LinterResult {
+fn lint_with_tools(root: &Path, files: &FileTree, extended: &Rules) -> LinterResult {
     let (sender, results) = mpsc::channel();
     thread::spawn({
         let sender = sender.clone();

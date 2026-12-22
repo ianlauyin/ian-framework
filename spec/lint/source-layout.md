@@ -4,7 +4,7 @@
 
 - `core` (`ian-lint-core`) has the core logic: the file data of each language, the file tree, the walk, the diagnostic, the ignore comment, the program of a linter, and the code that starts Biome and Stylelint. It also has the shared rules.
 - `core/src/run.rs` has `run`, which gets the rules that a linter adds, prints the report, and gives the exit code. It is not in the `lint` module, because it has no lint logic.
-- `core/src/lint.rs` has `lint`, which reads the files and runs the shared rules and the rules that the linter adds. For a root with a `package.json`, it calls `lint_fe`, which also runs Biome and Stylelint. `check_lint` runs the rules on the file tree.
+- `core/src/lint.rs` has `lint`, which reads the files and runs the shared rules and the rules that the linter adds. For a root with a `package.json`, it calls `lint_with_tools`, which also runs Biome and Stylelint. `check_lint` runs the rules on the file tree.
 - `core/src/lint/shared_rules` is the module of `core` that has the rules that the framework linters and the project linter run. A shared rule does not read the structure of a project, such as `module`, `page`, or `router/api`. It is not a crate of its own, because the ignore comment of `core` reads the id of `no-comment` from its rule.
 - `linter/framework_fe`, `linter/framework_rs`, and `linter/project` are the three linters (`linters-and-rule-lists.md`). `linter/project` also has the rules that read the structure of a project.
 - A linter is a library with a `main.rs`. The library only declares the rules that it adds to the shared rules: `RULES`, and the rule files of the linter. `main.rs` only calls `ian_lint_core::run(&RULES)`. The logic that runs the rules is in `core`.
