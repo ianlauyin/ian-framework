@@ -6,10 +6,6 @@ use ignore::WalkBuilder;
 
 use crate::file::File;
 
-const IGNORED: &str = "node_modules";
-/// A folder with one of these files is a package or a crate.
-const PACKAGE_FILES: [&str; 2] = ["package.json", "Cargo.toml"];
-
 #[derive(Default)]
 pub struct FileTree {
     pub files: BTreeMap<PathBuf, File>,
@@ -17,15 +13,11 @@ pub struct FileTree {
 
 impl FileTree {
     /// The files below `folder`. Each path is relative to `root`, so a folder next to the root gives paths that start
-    /// with `..`. The walk obeys the ignore files. It skips each `node_modules` folder, and each folder below `folder`
-    /// that is a package or a crate of its own.
+    /// with `..`. The walk obeys the ignore files.
     #[allow(clippy::filetype_is_file, reason = "A symbolic link is not a file of the project, and the walk does not follow it.")]
     pub fn walk(root: &Path, folder: &Path) -> Result<Self, String> {
         let mut tree = Self::default();
-        let walk = WalkBuilder::new(folder)
-            .require_git(false)
-            .filter_entry(|entry| entry.file_name() != IGNORED && (entry.depth() == 0 || !PACKAGE_FILES.iter().any(|file| entry.path().join(file).is_file())))
-            .build();
+        let walk = WalkBuilder::new(folder).require_git(false).build();
         for entry in walk {
             let entry = entry.map_err(|error| error.to_string())?;
             if !entry.file_type().is_some_and(|kind| kind.is_file()) {
@@ -115,28 +107,15 @@ mod tests {
 
     #[test]
     fn walk_obeys_gitignore_without_a_git_folder() {
-        let paths = walk("gitignore", &[(".gitignore", "node_modules/\n"), ("node_modules/pkg/src/a.ts", ""), ("src/util/x.ts", "")]).unwrap();
-        assert_eq!(paths, [Path::new("src/util/x.ts")]);
-    }
-
-    #[test]
-    fn walk_skips_each_node_modules_folder() {
-        let paths = walk("node-modules", &[("node_modules/pkg/a.ts", ""), ("src/node_modules/pkg/a.ts", ""), ("src/util/x.ts", "")]).unwrap();
-        assert_eq!(paths, [Path::new("src/util/x.ts")]);
-    }
-
-    #[test]
-    fn walk_skips_a_package_and_a_crate_below_the_root() {
         let files = [
-            ("Cargo.toml", ""),
-            ("src/lib.rs", ""),
-            ("macros/Cargo.toml", ""),
-            ("macros/src/lib.rs", ""),
-            ("demo/package.json", "{}"),
-            ("demo/src/a.ts", ""),
+            (".gitignore", "node_modules/\ntarget/\n"),
+            ("node_modules/pkg/a.ts", ""),
+            ("src/node_modules/pkg/a.ts", ""),
+            ("target/debug/a.ts", ""),
+            ("src/util/x.ts", ""),
         ];
-        let paths = walk("nested", &files).unwrap();
-        assert_eq!(paths, ["Cargo.toml", "src/lib.rs"].map(Path::new));
+        let paths = walk("gitignore", &files).unwrap();
+        assert_eq!(paths, [Path::new("src/util/x.ts")]);
     }
 
     #[test]

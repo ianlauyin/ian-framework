@@ -34,28 +34,26 @@ impl File {
     /// `path` is relative to the package folder, and `full` is the path that the program can open.
     pub fn read(full: &Path, path: &Path) -> Result<Self, String> {
         let extension = path.extension().and_then(|extension| extension.to_str()).unwrap_or_default();
+        let source = || fs::read_to_string(full).map_err(|error| error.to_string());
         let file = match extension {
             "png" | "jpg" | "jpeg" | "gif" | "webp" | "avif" | "svg" => fs::metadata(full).map(|metadata| Self::Image { bytes: metadata.len() }).map_err(|error| error.to_string()),
             // A Rust file that is not in `src` or `tests`, such as `build.rs`, is not checked.
             "rs" if !path.iter().any(|part| part == "src" || part == "tests") => Ok(Self::Other),
-            "css" | "rs" | "ts" | "tsx" => fs::read_to_string(full).map_err(|error| error.to_string()).and_then(|source| Self::parse(path, source)),
+            "css" => source().and_then(|source| {
+                let css = CssFile::parse(&source)?;
+                Ok(Self::Css { source, css })
+            }),
+            "rs" => source().and_then(|source| {
+                let rs = RsFile::parse(&source)?;
+                Ok(Self::Rs { source, rs })
+            }),
+            "ts" | "tsx" => source().and_then(|source| {
+                let ts = TsFile::parse(path, &source)?;
+                Ok(Self::Ts { ts: Box::new(ts) })
+            }),
             _ => Ok(Self::Other),
         };
         file.map_err(|error| format!("{}: {error}", path.display()))
-    }
-
-    /// The file of a `.css`, `.rs`, `.ts` or `.tsx` source.
-    pub fn parse(path: &Path, source: String) -> Result<Self, String> {
-        if path.extension().is_some_and(|extension| extension == "css") {
-            let css = CssFile::parse(&source)?;
-            return Ok(Self::Css { source, css });
-        }
-        if path.extension().is_some_and(|extension| extension == "rs") {
-            let rs = RsFile::parse(&source)?;
-            return Ok(Self::Rs { source, rs });
-        }
-        let ts = TsFile::parse(path, &source)?;
-        Ok(Self::Ts { ts: Box::new(ts) })
     }
 }
 

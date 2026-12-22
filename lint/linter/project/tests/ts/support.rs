@@ -1,6 +1,7 @@
 use std::path::PathBuf;
 
 use ian_lint_core::file::File;
+use ian_lint_core::file::ts::TsFile;
 use ian_lint_core::file_tree::FileTree;
 use ian_lint_core::lint::check_code_style;
 use ian_lint_core::lint::rule::{Rules, TsDiagnose};
@@ -11,7 +12,8 @@ pub(crate) const UTIL: &str = "src/util/clone.ts";
 /// The errors of one rule for one file, as `<line> <problem> | <fix>`. An ignore comment in the source is obeyed.
 pub(crate) fn check(path: &str, diagnose: TsDiagnose, source: &str) -> Vec<String> {
     let path = PathBuf::from(path);
-    let file = File::parse(&path, source.to_owned()).expect("the source is parsed");
+    let ts = TsFile::parse(&path, source).expect("the source is parsed");
+    let file = File::Ts { ts: Box::new(ts) };
     let files = FileTree { files: [(path, file)].into() };
     let mut diagnostics = check_code_style(&files, &Rules { ts: &[diagnose], ..Rules::default() });
     diagnostics.sort();

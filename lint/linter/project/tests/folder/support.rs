@@ -1,16 +1,24 @@
 use std::path::{Path, PathBuf};
 
 use ian_lint_core::file::File;
+use ian_lint_core::file::css::CssFile;
+use ian_lint_core::file::ts::TsFile;
 use ian_lint_core::file_tree::FileTree;
 use ian_lint_core::lint::rule::FolderDiagnose;
 
 pub(crate) const FOOTER: &str = "src/component/Footer/index.css";
 
-/// The errors of one rule for a tree with each `(path, source)` file, as `<path>:<line> <problem> | <fix>`.
+/// The errors of one rule for a tree with each `(path, source)` CSS or TypeScript file, as `<path>:<line> <problem> | <fix>`.
 pub(crate) fn check_sources(diagnose: FolderDiagnose, sources: &[(&str, &str)]) -> Vec<String> {
     let files = sources.iter().map(|(path, source)| {
         let path = PathBuf::from(path);
-        let file = File::parse(&path, (*source).to_owned()).expect("the source is parsed");
+        let file = if path.extension().is_some_and(|extension| extension == "css") {
+            let css = CssFile::parse(source).expect("the source is parsed");
+            File::Css { source: (*source).to_owned(), css }
+        } else {
+            let ts = TsFile::parse(&path, source).expect("the source is parsed");
+            File::Ts { ts: Box::new(ts) }
+        };
         (path, file)
     });
     diagnose(&FileTree { files: files.collect() })
