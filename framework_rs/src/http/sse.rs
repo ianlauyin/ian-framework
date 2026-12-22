@@ -12,7 +12,7 @@ use tokio::sync::broadcast::error::RecvError;
 
 use crate::shutdown::ShutdownReceiver;
 
-// ian-lint-ignore result-type: the `Sse` of axum takes a stream of `Result`
+// ian-lint-ignore --rule result-type: the `Sse` of axum takes a stream of `Result`
 pub fn broadcast_sse<T>(
     receiver: broadcast::Receiver<T>,
     shutdown: ShutdownReceiver,

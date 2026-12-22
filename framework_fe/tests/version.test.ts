@@ -26,8 +26,8 @@ async function flush(): Promise<void> {
     });
 }
 
-async function loadChecker(): Promise<typeof import("../src/version").VersionChecker> {
-    const {VersionChecker} = await import("../src/version");
+async function loadChecker(): Promise<typeof import("../src/VersionChecker").VersionChecker> {
+    const {VersionChecker} = await import("../src/VersionChecker");
     return VersionChecker;
 }
 

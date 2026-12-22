@@ -29,7 +29,7 @@ function setup(): void {
 describe("ErrorBoundary", () => {
     it("shows the fallback and logs the error", async () => {
         setup();
-        const [{ErrorBoundary}, {Logger}] = await Promise.all([import("../../src/solid/ErrorBoundary"), import("../../src/logger/logger")]);
+        const [{ErrorBoundary}, {Logger}] = await Promise.all([import("../../src/solid/ErrorBoundary"), import("../../src/logger/Logger")]);
         Logger.init({maskPatterns: []});
         const root = document.createElement("div");
         let props: {reset: () => void} | undefined;

@@ -1,4 +1,4 @@
-import type {Mask} from "./mask";
+import type {Mask} from "./Mask";
 import type {ClientLogEvent, LogFields, LogLevel} from "./types";
 
 const UNKNOWN_ERROR = "unknown error";

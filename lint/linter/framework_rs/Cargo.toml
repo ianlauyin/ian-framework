@@ -1,0 +1,12 @@
+[package]
+name = "ian-lint-framework-rs"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[dependencies]
+ian-lint-core.workspace = true
+ian-lint-shared-rules.workspace = true
+
+[lints]
+workspace = true

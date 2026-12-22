@@ -1,6 +1,6 @@
 import {describe, expect, it, vi} from "vitest";
 import {type ApiError, NetworkConnectionException} from "../../src/http/network";
-import {rawSend} from "../../src/http/raw-send";
+import {rawSend} from "../../src/http/rawSend";
 
 describe(rawSend, () => {
     it("throws ApiError when the response is not ok", async () => {

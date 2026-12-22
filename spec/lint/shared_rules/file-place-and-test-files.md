@@ -1,0 +1,8 @@
+# File place and test files
+
+- The place of a file is its path below `src`. Each other file keeps its path, so a file in `tests` adjacent to the src folder has a place in the `tests` folder and is a test file.
+- The module file of a folder directly in the src folder is in that folder. That module file is adjacent to the folder and has the name of the folder, so `tests.rs` is a test file.
+- A Rust file that is not a test file can contain test items. A test item is an item at the top level or in an inline module with a `cfg` that names `test` or with an attribute that has the last segment `test`, `rstest`, or `test_case`. A `test` in `not(...)` is not a test. No Rust rule checks a test item in a file that is not a test file, other than `no-comment`.
+- `file-name` (shared): It checks the files in `src`. The name of a file is the text before its first `.`. For an `index` file, the rule checks the name of its folder. A file that exports only one class or one function has the name of that export. A `.tsx` file that exports only one component has the name of the component. Each other file has a name in `kebab-case`. An export of a type is not counted.
+- `file-name` in the project linter: A `.ts` file below `util/ajax/api` or `util/ajax/view` has a name in `snake_case`, because it has the name of a Rust file. The rule does not check a name that a different rule gives: `module/{module}/index.ts` (`module-shape`), an `index.tsx` in `Main` or directly in a page (`component-folder`), and `i18n/{locale}/index.ts`, where the folder has the name of a locale such as `zh-Hans`.
+- A rule for the source code checks only a path that starts with `src`, so it does not check a test file.

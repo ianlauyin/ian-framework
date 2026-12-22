@@ -152,7 +152,7 @@ pub fn limit_key(ip: &str) -> Option<IpAddr> {
     match ip.parse::<IpAddr>().ok()? {
         IpAddr::V6(v6) => {
             let mut octets = v6.octets();
-            // ian-lint-ignore no-panic: `octets` has 16 bytes
+            // ian-lint-ignore --rule no-panic: `octets` has 16 bytes
             octets[8..].fill(0);
             Some(IpAddr::V6(Ipv6Addr::from(octets)))
         }

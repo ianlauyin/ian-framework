@@ -1,6 +1,6 @@
 import {describe, expect, it, onTestFinished, vi} from "vitest";
 import {buildEvent, errorWithoutStack, toError} from "../../src/logger/event";
-import {Mask} from "../../src/logger/mask";
+import {Mask} from "../../src/logger/Mask";
 
 function setup(): void {
     vi.useFakeTimers();

@@ -34,10 +34,11 @@ When you fix a bug or find the cause of an error, give evidence for each claim.
 - After a refactor:
   1. Go to `framework_rs/`.
   2. Run `cargo fmt`, `cargo clippy -- -D warnings`, and `cargo test`. Correct all the errors that they show.
-  3. Run `cargo run --manifest-path ../lint/Cargo.toml --quiet -- be ..`. Correct all the errors that it shows.
+  3. Run `cargo run --manifest-path ../lint/Cargo.toml --quiet --bin ian-lint-framework-rs`. Correct all the errors that it shows.
+  4. For a change in `framework_rs/macros/`, go to that folder and run `cargo run --manifest-path ../../lint/Cargo.toml --quiet --bin ian-lint-framework-rs`.
 
 ### lint
 
 - After a refactor:
   1. Go to `lint/`.
-  2. Run `cargo fmt`, `cargo clippy -- -D warnings`, and `cargo test`. Correct all the errors that they show.
+  2. Run `cargo fmt`, `cargo clippy --all-targets -- -D warnings`, and `cargo test`. Correct all the errors that they show.

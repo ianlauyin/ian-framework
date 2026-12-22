@@ -150,9 +150,9 @@ fn encode(segment: &str, keep_slash: bool) -> String {
             b'/' if keep_slash => out.push('/'),
             _ => {
                 out.push('%');
-                // ian-lint-ignore no-panic: a value of 4 bits is an index of the 16 bytes of `HEX`
+                // ian-lint-ignore --rule no-panic: a value of 4 bits is an index of the 16 bytes of `HEX`
                 out.push(HEX[(byte >> 4) as usize] as char);
-                // ian-lint-ignore no-panic: a value of 4 bits is an index of the 16 bytes of `HEX`
+                // ian-lint-ignore --rule no-panic: a value of 4 bits is an index of the 16 bytes of `HEX`
                 out.push(HEX[(byte & 0x0f) as usize] as char);
             }
         }

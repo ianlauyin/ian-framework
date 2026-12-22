@@ -1,0 +1,15 @@
+# TypeScript style rules
+
+These rules are shared rules, and the project linter has `log-secret-param`. They check the files in `src`.
+
+- `const-name`: The case of a top-level `const` tells its kind. A value is `ALL_UPPER`. The result of `createContext`, `lazy`, or `async`, and a `.Provider` member, is `PascalCase`. The result of `registerPage` is `camelCase`, also when the file imports `registerPage` with an alias. A name that starts with `use` is `camelCase`. A `const` function is not checked: `function-form` reports it.
+- `function-in-object`: A top-level `const` object with a method or with a function value is an error. A group of functions is a class with `static` members.
+- `single-method-class`: An exported class with only `static` members that has one public member, a method, is an error. The fix is an exported function.
+- `all-static-class-private-helper`: In a file with an exported class with only `static` members, a top-level function or variable that only that class uses is an error. The fix is a `private static` member.
+- `type-assertion`: `<Type>value` is an error. The form is `value as Type`.
+- `image-import-name`: The default import of an image file (`png`, `jpg`, `jpeg`, `svg`, `webp`, `gif`) has a name in `PascalCase`.
+- `no-import-meta-glob`: `import.meta.glob` is an error. The dependency scan of Vite fails on a `.tsx` file with it, and a missing file does not fail the build.
+- `round-scale`: `Math.round(value * scale) / scale`, also with `floor` or `trunc`, is an error: `1.13 * 100` is `112.99999999999999` in floating point. A project rounds in one function that removes this error first.
+- `effect-explicit-dependencies`: Solid 2 has `createEffect(compute, effect)`: the first function tracks each signal that it reads, and the second function does not. A first function that sets state is an error, because it runs again when the user types and overwrites the input. State is set by the setter of a `createSignal` or a `createStore` of the file. A call that sets `null`, `undefined`, or a boolean is not an error. The rule also follows the functions of the same file that the first function calls, up to their first `await`. A nested function counts as code that runs immediately, unless `DEFER_FUNCTIONS` in the rule has the function that receives it.
+- `image-bytes` (asset rule): An image in `src` or in `public` is not larger than 200 KB. There is no list of permitted images.
+- `log-secret-param` (project, folder rule): The log masks a value only by its key in an object, so a secret parameter of a `@Log` method goes to the log as plain text. The secrets are the RegExp literals of `maskPatterns` in `src/index.tsx`: an array, or the name of a top-level `const` with an array. A plain parameter of a `@Log` method in `src` with a name that one of the patterns matches is an error. A destructured parameter is not checked. A project with no `maskPatterns` is not checked. Trade-off: the Rust `regex` crate reads the patterns, and a pattern that it cannot read, such as one with a look-behind, is not used. An ignore comment does not stop the rule.

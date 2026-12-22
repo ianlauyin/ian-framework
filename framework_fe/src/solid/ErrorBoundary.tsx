@@ -1,5 +1,5 @@
 import {type Accessor, type Component, Errored} from "solid-js";
-import {Logger} from "../logger/logger";
+import {Logger} from "../logger/Logger";
 import type {JSX} from "@solidjs/web";
 
 export interface ErrorBoundaryProps {

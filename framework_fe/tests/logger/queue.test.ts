@@ -1,5 +1,5 @@
 import {describe, expect, it, vi} from "vitest";
-import {Queue} from "../../src/logger/queue";
+import {Queue} from "../../src/logger/Queue";
 import type {ClientLogEvent} from "../../src/logger/types";
 
 let sendBeacon: ReturnType<typeof vi.fn>;

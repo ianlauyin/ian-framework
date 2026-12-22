@@ -1,5 +1,5 @@
 import {describe, expect, it, vi} from "vitest";
-import {createStorage} from "../src/storage";
+import {createStorage} from "../src/createStorage";
 
 interface Schema {
     user: {name: string};

@@ -1,5 +1,5 @@
 name: Install ian-lint
-description: Install the ian-lint binary from ian-framework. The runner needs cargo.
+description: Install ian-lint, the linter of a project, from ian-framework. The runner needs cargo.
 
 inputs:
   ref:

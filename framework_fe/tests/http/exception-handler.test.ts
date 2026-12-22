@@ -3,7 +3,7 @@ import {describe, expect, it, vi} from "vitest";
 let listeners: Record<string, (event: any) => void>;
 
 async function setup(handler: (error: unknown) => void | Promise<void>): Promise<typeof import("../../src/http/network")> {
-    const {setupExceptionHandler} = await import("../../src/http/exception-handler");
+    const {setupExceptionHandler} = await import("../../src/http/setupExceptionHandler");
     setupExceptionHandler(handler);
     return import("../../src/http/network");
 }

@@ -1,0 +1,9 @@
+# Checked files
+
+- The root is the package folder or the crate folder. Each path that a rule gets is relative to the root, such as `src/module/user/index.ts`.
+- The walk reads each file below the root. It obeys the ignore files. It skips each `node_modules` folder, also when no ignore file names it. It skips each folder below the root that has a `package.json` or a `Cargo.toml`, because that folder is a different package: `framework_rs/macros` is not checked in the run for `framework_rs`.
+- The file tree holds each file of the walk. A `.ts`, `.tsx`, or `.css` file is parsed. A `.rs` file is parsed only when it is in a `src` or a `tests` folder: `build.rs` is not checked. An image has only its size. Each other file has no data: it is in the tree so that a folder rule can see that the file is there.
+- Trade-off: the walk parses each TypeScript and CSS file of the package, also a config file at the root and a `.d.ts` file. Most rules check only the files in `src`, so this costs parse time for files that no rule checks.
+- A rule decides which paths it checks. A rule for the source code checks only a path that starts with `src`.
+- A file that the linter cannot read or parse stops the run. The run prints only the first of these files, and no rule runs. The exit code is 2.
+- For the cross rules, the project linter adds the files of the other side to the tree. Their paths start with `..`. The file rules and the folder rules do not check these files: they run before the files are added.

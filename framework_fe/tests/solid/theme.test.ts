@@ -1,5 +1,5 @@
 import {describe, expect, it, vi} from "vitest";
-import {createTheme} from "../../src/solid/theme";
+import {createTheme} from "../../src/solid/createTheme";
 
 describe(createTheme, () => {
     it("starts with the initial theme", () => {

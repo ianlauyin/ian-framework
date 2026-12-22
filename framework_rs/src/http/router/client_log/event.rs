@@ -78,7 +78,7 @@ pub fn snake_case(key: &str) -> String {
     let mut result = String::with_capacity(key.len() + 4);
     for (index, &ch) in chars.iter().enumerate() {
         if ch.is_ascii_uppercase() && index > 0 {
-            // ian-lint-ignore no-panic: `index` is more than 0 and less than the length
+            // ian-lint-ignore --rule no-panic: `index` is more than 0 and less than the length
             let previous = chars[index - 1];
             let next_is_lower = chars.get(index + 1).is_some_and(char::is_ascii_lowercase);
             if previous.is_ascii_lowercase()

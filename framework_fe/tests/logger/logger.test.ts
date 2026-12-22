@@ -26,7 +26,7 @@ function fetchedEvents(call: number): any {
 }
 
 async function loadLogger(): Promise<typeof import("../../src").Logger> {
-    const {Logger} = await import("../../src/logger/logger");
+    const {Logger} = await import("../../src/logger/Logger");
     return Logger;
 }
 

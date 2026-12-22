@@ -1,12 +1,17 @@
-[package]
-name = "ian-lint"
+[workspace]
+resolver = "3"
+members = ["core", "shared_rules", "linter/framework_fe", "linter/framework_rs", "linter/project"]
+
+[workspace.package]
 version = "0.1.0"
 edition = "2024"
 publish = false
 
 # The parser crates are before version 1.0 and their API changes: keep the exact versions. `oxc_semantic` stays on
 # the version of `oxc_parser`. oxc is here for its typed AST and its node list with parents, not for its speed.
-[dependencies]
+[workspace.dependencies]
+ian-lint-core = { path = "core" }
+ian-lint-shared-rules = { path = "shared_rules" }
 ignore = "0.4.34"
 oxc_allocator = "=0.163.0"
 oxc_ast = "=0.163.0"
@@ -14,14 +19,9 @@ oxc_parser = "=0.163.0"
 oxc_semantic = "=0.163.0"
 oxc_span = "=0.163.0"
 proc-macro2 = { version = "1.0.107", features = ["span-locations"] }
-serde = { version = "1.0.229", features = ["derive"] }
+regex = "1.13.2"
 serde_json = "1.0.154"
 syn = { version = "3.0.10", features = ["full", "visit"] }
-
-[lints]
-workspace = true
-
-[workspace]
 
 [workspace.lints.clippy]
 # restriction

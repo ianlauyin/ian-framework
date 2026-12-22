@@ -1,5 +1,5 @@
 import {describe, expect, it} from "vitest";
-import {hktIsoString} from "../../src/util/time";
+import {hktIsoString} from "../../src/util/hktIsoString";
 
 describe(hktIsoString, () => {
     it("gives the HKT time with the +08:00 offset", () => {

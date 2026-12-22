@@ -500,7 +500,7 @@
             }
         },
         {
-            "includes": ["src/solid/module.ts", "src/solid/PageContext.tsx"],
+            "includes": ["src/solid/module.ts", "src/solid/page-context.tsx"],
             "linter": {
                 "rules": {
                     "complexity": {

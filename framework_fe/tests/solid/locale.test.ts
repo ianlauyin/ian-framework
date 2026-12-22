@@ -1,5 +1,5 @@
 import {describe, expect, it} from "vitest";
-import {createLocale, type Locales} from "../../src/solid/locale";
+import {createLocale, type Locales} from "../../src/solid/createLocale";
 
 interface TestDictionary {
     action: {save: string; cancel: string};

@@ -2,8 +2,8 @@ import {createRouter, type Params, type RouteSectionProps, useNavigate} from "@s
 import {type JSX, render} from "@solidjs/web";
 import {flush} from "solid-js";
 import {describe, expect, expectTypeOf, it, onTestFinished, vi} from "vitest";
-import {Logger} from "../../src/logger/logger";
-import {type PageAction, PageContext, type PageState, registerPage} from "../../src/solid/PageContext";
+import {Logger} from "../../src/logger/Logger";
+import {type PageAction, PageContext, type PageState, registerPage} from "../../src/solid/page-context";
 
 class TestPage extends PageContext<{name: string}> {
     protected readonly name = "test";

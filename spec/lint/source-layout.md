@@ -1,24 +1,21 @@
 # Source layout
 
-- The rules are in `rule/shared` or `rule/project`, by the ruleset that runs them (`configuration-and-rulesets.md`). `rule/shared` has the rules that the two rulesets run, also the rules that have a framework form (`env-name`, `std-env`). `rule/project` has the rules that only the `project` ruleset runs. There is no `rule/framework` folder, because no rule is only for the `framework` ruleset: add it when such a rule is necessary.
-- Each rule group (`shared/css`, `shared/ts`, `shared/rs`, `shared/folder`, `project/ts`) has one module file that holds the module declarations, the `Diagnose` function type, and the rule lists (`configuration-and-rulesets.md`). `project/ts` uses the `Diagnose` type of `shared/ts`. There is no rule struct and no file that lists all the rules.
-- Each rule file has a `diagnose` function. A file rule gets the path, the file data, and the src folders of its side. A folder rule gets the file tree and the src folders.
-- A rule examines the path first: a rule that does not check a test file returns for a path in `tests`.
+`lint/` is a cargo workspace with five crates.
+
+- `core` (`ian-lint-core`) has the core logic: the file data of each language, the file tree, the walk, the diagnostic, the ignore comment, the program of a linter, and the code that starts Biome and Stylelint. It has no rule.
+- `shared_rules` (`ian-lint-shared-rules`) has the rules that the framework linters and the project linter run. A shared rule does not read the structure of a project, such as `module`, `page`, or `router/api`.
+- `linter/framework_fe`, `linter/framework_rs`, and `linter/project` are the three linters (`linters-and-rule-lists.md`). `linter/project` also has the rules that read the structure of a project.
+- A linter is a library with a `main.rs`. The library has `RULES` and `check`. `main.rs` only calls `ian_lint_core::main(check)`.
+- The rules are in groups by the data that they read: `asset`, `css`, `rs`, `ts`, `folder`, and `cross` (only in `linter/project`). Each group has one module file with the module declarations. There is no rule struct and no file that lists all the rules of the workspace.
+- Each rule file has a `diagnose` function and a `RULE` with the rule id and the reason. The reason tells why the rule exists. The types of `diagnose` are in `core/src/lint/rule.rs`: a file rule gets the path and the file data, an asset rule gets the path and the size, and a folder rule gets the file tree.
+- A rule examines the path first: each path is relative to the root, so a rule for the source code returns for a path that does not start with `src`.
+- A shared rule that has a setting of a project has `diagnose` and `diagnose_with`. The project linter has a rule file with the same name that calls `diagnose_with` with its setting: `function-form`. `file-name` of the project linter calls the shared rule for each file that has no project name rule. `env-name` and `std-env` have `diagnose` and `diagnose_framework`.
 - A rule builds each diagnostic with `Diagnostic::ian_lint` and the line and the column. There is no report helper.
-- The rules that check one file and the rules that need the file tree are in different folders. A folder rule loops over the tree itself, and it reads the parsed files of the tree. CSS has no folder rule.
-- The file data of each language is in the `file` module. There is no `support` folder. The file data has no path and no src folders. `file/place.rs` has the path helpers.
-- `file.rs` has the `File` enum: a parsed CSS, Rust, or TypeScript file with its source. `file_tree.rs` walks the root and holds each parsed file.
-- `lint.rs` loads the configuration, walks the tree, starts Biome and Stylelint, runs the folder rules, and calls `rule/check.rs` for each file of the selected side.
-- `rule/check.rs` runs the rules of the language of one parsed file, and applies the ignore comments.
-- `tool.rs` and the `tool` folder start Biome and Stylelint and read their output.
-- Each rule file has a `RULE` with the rule id and the reason. The reason tells why the rule exists.
-- Only the `file` module and `file_tree.rs` use a parser crate or the walk crate. A CSS rule, a TypeScript rule, and a folder rule read only the file data. A Rust rule reads the syntax tree of `syn`.
-- A TypeScript file gives a flat list of nodes with parents, in the order of the source. Each node has a line, a column, and a kind that holds only the data that a rule reads. When a rule needs more data, add it to the kind. The kind owns its text, because the file tree holds the parsed file. Trade-off: this needs more allocations than text that borrows from the source.
-- The TypeScript file data has no tree helper: a rule that needs the children or the ancestors of a node has its own private function. This duplication is accepted. `TsFile::kind` gives the kind of a node index.
-- The rule code does not index a slice and does not use a `_` arm for an enum, because the clippy list of the crate does not permit them.
-- A CSS file gives a flat list of its selectors. Each selector has its line and its column.
-- A Rust file gives the syntax tree and a flat list of its comments. `file/rs.rs` gives the line and the column of a span.
-- The unit tests of a source file are in `#[cfg(test)] mod tests` at the end of that file. The helpers of the tests of a rule group are in the `tests` module of the module file of the group.
-- A test that needs the file system is in `tests/framework`. Its helpers are in `support.rs`.
-- `shared/folder/ajax_pair.rs` is not a rule. It gives each service file with its handler file to the rules `ajax-handler`, `ajax-path`, and `ajax-type`.
+- A folder rule loops over the tree itself, and it reads the parsed files of the tree. The tree holds each file of the package, so a folder rule filters by the extension or by the `File` variant.
+- A cross rule checks the frontend package against the backend crate. It gets one tree with the files of the two sides and the two src folders.
+- Only `core` uses the walk crate. `core/src/file` parses each file. A TypeScript rule reads the oxc syntax tree and the semantic data of `TsFile`. A Rust rule reads the syntax tree of `syn`. A CSS rule reads the selector list.
+- `TsFile` has helpers for the data that many rules read: the top-level declarations, functions, and constants, the imports, the exported classes with only `static` members, the exported components, the text and the position of a node. A rule that needs more has its own private function. There is no generic node layer.
+- The rule code does not index a slice and does not use a `_` arm for an enum, because the clippy list of the workspace does not permit them.
+- `linter/project/src/cross/ajax_pair.rs` is not a rule. It gives each service file with its handler file to the rules `ajax-handler`, `ajax-path`, and `ajax-type`.
 - A rule id can have a file rule and a folder rule: `component-folder`, `module-shape`, and `json-camel-case`.
+- The tests of a rule that came from the newer linter are in `tests/<group>/<rule>.rs` of its crate, with the helpers in `tests/<group>/support.rs`. The tests of each other rule are in `#[cfg(test)] mod tests` at the end of the rule file, with the helpers in the `tests` module of the group module file. The tests of `core` are in the source files.

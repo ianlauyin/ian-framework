@@ -1,4 +1,4 @@
-import {rawSend} from "./raw-send";
+import {rawSend} from "./rawSend";
 
 type PathParams = Record<string, any> | null;
 type AJAXRequest = Record<string, any> | null;

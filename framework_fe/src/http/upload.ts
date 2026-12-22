@@ -1,4 +1,4 @@
-import {rawSend} from "./raw-send";
+import {rawSend} from "./rawSend";
 
 export function upload<Res>(url: string, formField: string, file: File): Promise<Res> {
     const body = new FormData();

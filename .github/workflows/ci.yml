@@ -54,9 +54,15 @@ jobs:
       - name: lint crate test
         working-directory: lint
         run: cargo test
-      - name: lint be
+      - name: lint crate clippy
+        working-directory: lint
+        run: cargo clippy --all-targets -- -D warnings
+      - name: lint framework_rs
         working-directory: framework_rs
-        run: cargo run --manifest-path ../lint/Cargo.toml --quiet -- be ..
+        run: cargo run --manifest-path ../lint/Cargo.toml --quiet --bin ian-lint-framework-rs
+      - name: lint framework_rs macros
+        working-directory: framework_rs/macros
+        run: cargo run --manifest-path ../../lint/Cargo.toml --quiet --bin ian-lint-framework-rs
 
   frontend:
     runs-on: ubuntu-latest

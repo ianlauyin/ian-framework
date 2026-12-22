@@ -7,7 +7,7 @@ use syn::Fields;
 use syn::LitStr;
 use syn::Result;
 
-// ian-lint-ignore result-type: a derive macro gives a `syn::Error` to the compiler
+// ian-lint-ignore --rule result-type: a derive macro gives a `syn::Error` to the compiler
 pub(crate) fn expand_config(input: &DeriveInput) -> Result<TokenStream> {
     let struct_ident = &input.ident;
     let Data::Struct(data_struct) = &input.data else {
