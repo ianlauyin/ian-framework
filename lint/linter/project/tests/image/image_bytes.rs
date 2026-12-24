@@ -43,8 +43,9 @@ fn image_over_the_limit_fails() {
 }
 
 #[test]
-fn image_not_below_src_or_public_passes() {
-    assert!(check("tests/fixture/a.png", MAX_BYTES + 1).is_empty());
+fn image_in_each_folder_is_checked() {
+    assert_eq!(check("a.png", MAX_BYTES + 1).len(), 1);
+    assert_eq!(check("tests/fixture/a.png", MAX_BYTES + 1).len(), 1);
     assert_eq!(check("public/manifest-icon/icon-512.png", MAX_BYTES + 1).len(), 1);
 }
 

@@ -14,9 +14,6 @@ pub const MAX_BYTES: u64 = 200 * 1024;
 const EXCEPTION_FOLDER: &str = "large-asset";
 
 pub fn diagnose(path: &Path, bytes: u64) -> Vec<Diagnostic> {
-    if !path.starts_with("src") && !path.starts_with("public") {
-        return Vec::new();
-    }
     if bytes <= MAX_BYTES || path.iter().any(|part| part == EXCEPTION_FOLDER) {
         return Vec::new();
     }
