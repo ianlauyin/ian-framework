@@ -6,4 +6,4 @@
 - Trade-off: the walk parses each TypeScript and CSS file of the package, also a config file at the root and a `.d.ts` file. Most rules check only the files in `src`, so this costs parse time for files that no rule checks.
 - A rule decides which paths it checks. A rule for the source code checks only a path that starts with `src`.
 - A file that the linter cannot read or parse stops the run. The run prints only the first of these files, and no rule runs. The exit code is 2.
-- For the cross rules, `cross::diagnose` of the project linter makes a second tree with the files of the two sides. The paths of the other side start with `..`. The file rules and the other structure rules do not get this tree. The second tree shares the parsed files of the first tree.
+- For a frontend package, the tree also has the Rust files of the folder `backend` next to the package, for the cross rules. The paths of these files start with `../backend`. Only the cross rules read them. The other files of the backend are not in the tree.

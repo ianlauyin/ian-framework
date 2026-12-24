@@ -8,7 +8,7 @@ use ian_lint_core::lint::rule::Rule;
 
 pub const RULE: Rule = Rule {
     id: "ajax-call-place",
-    reason: Some("Each request to the API is in a service file, so the rules for the two sides can check its path and its types."),
+    reason: Some("Each request to the API is in a service file, so the cross rules can check its path and its types."),
 };
 
 const PACKAGE: &str = "ian-framework-fe";

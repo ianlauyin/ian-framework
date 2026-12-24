@@ -16,5 +16,5 @@
 - `ops-import` is a project rule: the `ops` module is a module of an app.
 - `image-bytes` is a project rule, and there is no shared image rule.
 - `no-comment` is a project rule: the code of the framework can have comments (`project/comments.md`).
-- The project linter also checks the two sides of a project against each other. The frontend package is the folder `frontend` and the backend crate is the folder `backend`, and the two folders have the same parent. When the root is one of them and the other folder exists, the linter reads the other folder and runs the cross rules. A file of the other folder that the linter cannot read gives one `other-side` diagnostic, and the cross rules do not run. A root with a `package.json` is the frontend.
-- A cross rule runs in the run of each side, so a cross error shows in the two runs. The path of a file of the other side starts with `..`.
+- The project linter also checks the frontend package against the backend crate. These are the cross rules, and they are `fe_structure` rules. The backend crate is the folder `backend` next to the frontend package. When this folder does not exist, the cross rules find no error. Trade-off: a file of the backend that the linter cannot read or parse stops the run on the frontend, and the exit code is 2.
+- The backend is only the reference: each diagnostic of a cross rule is in the frontend. Trade-off: a run on the backend does not show a cross error, so a change of a route, a view, or an error message needs a run on the frontend.

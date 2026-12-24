@@ -2,7 +2,7 @@ The folders agree with the crates of `lint/`. `core/shared_rules` is the module 
 
 | File | Scope |
 |---|---|
-| `linters-and-rule-lists.md` | The three linters, their rule lists, and the two sides of a project |
+| `linters-and-rule-lists.md` | The three linters, their rule lists, and the check of the frontend against the backend |
 | `source-layout.md` | The crates of `lint/`, the layout of the rules, and the abstraction layer of the files |
 
 ## Core

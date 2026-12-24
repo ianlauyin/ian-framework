@@ -1,9 +1,9 @@
-use std::collections::BTreeMap;
-use std::path::PathBuf;
+use std::path::Path;
 
 use oxc_ast::AstKind;
 use oxc_ast::ast::Argument;
 use oxc_ast::ast::Expression;
+use std::collections::BTreeMap;
 use syn::Expr;
 use syn::ExprLit;
 use syn::Lit;
@@ -15,7 +15,7 @@ use ian_lint_core::file_tree::FileTree;
 use ian_lint_core::lint::lint_ignore::filter_diagnostics;
 use ian_lint_core::lint::rule::Rule;
 
-use crate::cross::ajax_pair::ajax_pairs;
+use crate::fe_structure::ajax_pair::ajax_pairs;
 
 pub const RULE: Rule = Rule {
     id: "ajax-path",
@@ -28,9 +28,9 @@ const UPLOAD: &str = "upload";
 const UPLOAD_PREFIX: &str = "/api";
 const METHODS: &[&str] = &["get", "post", "put", "delete", "patch"];
 
-pub fn diagnose(files: &FileTree, srcs: &[PathBuf]) -> Vec<Diagnostic> {
+pub fn diagnose(_root: &Path, files: &FileTree) -> Vec<Diagnostic> {
     let mut diagnostics = Vec::new();
-    for pair in ajax_pairs(files, srcs) {
+    for pair in ajax_pairs(files) {
         let routes = routes(pair.rs);
         let handler_file = pair.rs_path.display();
         let mut found = Vec::new();
@@ -119,7 +119,7 @@ fn routes(file: &RsFile) -> BTreeMap<String, Vec<String>> {
 
 #[cfg(test)]
 mod tests {
-    use std::path::PathBuf;
+    use std::path::Path;
 
     use super::diagnose;
 
@@ -135,8 +135,8 @@ fn client() -> Router {
 ";
 
     fn problems(service: &str) -> Vec<(u32, String)> {
-        let files = [("web/src/util/ajax/api/client.ts", service), ("api/src/router/api/client.rs", HANDLERS)];
-        let found = diagnose(&tree_of(&files), &[PathBuf::from("web/src"), PathBuf::from("api/src")]);
+        let files = [("src/util/ajax/api/client.ts", service), ("../backend/src/router/api/client.rs", HANDLERS)];
+        let found = diagnose(Path::new(""), &tree_of(&files));
         found.into_iter().map(|item| (item.line, item.problem)).collect()
     }
 
@@ -177,11 +177,11 @@ export function clientListAjax(path) {
         assert_eq!(
             problems(service),
             [
-                (2, "The path `/client` is not a route in `api/src/router/api/client.rs`.".to_owned()),
-                (3, "The route `/clients` in `api/src/router/api/client.rs` has no `DELETE` handler.".to_owned()),
+                (2, "The path `/client` is not a route in `../backend/src/router/api/client.rs`.".to_owned()),
+                (3, "The route `/clients` in `../backend/src/router/api/client.rs` has no `DELETE` handler.".to_owned()),
                 (4, "The path of `ajax` is not a string literal.".to_owned()),
                 (5, "The path of `ajax` is not a string literal.".to_owned()),
-                (7, "The route `/clients/{id}` in `api/src/router/api/client.rs` has no `POST` handler.".to_owned()),
+                (7, "The route `/clients/{id}` in `../backend/src/router/api/client.rs` has no `POST` handler.".to_owned()),
             ]
         );
     }
@@ -190,7 +190,7 @@ export function clientListAjax(path) {
     fn the_diagnostic_is_at_the_call() {
         let service = "export function clientListAjax() {\n    return ajax(\"/client\", \"GET\");\n}\n";
         let files = [("src/util/ajax/api/client.ts", service), ("../backend/src/router/api/client.rs", HANDLERS)];
-        let found = diagnose(&tree_of(&files), &[PathBuf::from("src"), PathBuf::from("../backend/src")]);
+        let found = diagnose(Path::new(""), &tree_of(&files));
         let places: Vec<_> = found.iter().map(|item| (item.path.to_str(), item.line, item.column, item.problem.as_str())).collect();
         assert_eq!(
             places,

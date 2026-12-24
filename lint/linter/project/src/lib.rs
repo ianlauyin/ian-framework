@@ -1,6 +1,5 @@
 //! The linter of a project: a frontend package or a backend crate that uses the framework.
 
-pub mod cross;
 pub mod css;
 pub mod fe_structure;
 pub mod image;
@@ -13,15 +12,20 @@ use ian_lint_core::lint::rule::Rules;
 /// The rules that this linter adds to the shared rules.
 pub const RULES: Rules = Rules {
     fe_structure: &[
+        fe_structure::ajax_handler::diagnose,
+        fe_structure::ajax_path::diagnose,
+        fe_structure::ajax_tree::diagnose,
+        fe_structure::ajax_type::diagnose,
+        fe_structure::ajax_view_tree::diagnose,
         fe_structure::component_folder::diagnose,
         fe_structure::component_root_tag::diagnose,
         fe_structure::css_import::diagnose,
+        fe_structure::error_message_sync::diagnose,
         fe_structure::log_secret_param::diagnose,
         fe_structure::module_folder::diagnose,
         fe_structure::page_import::diagnose,
-        cross::diagnose,
     ],
-    rs_structure: &[rs_structure::json_camel_case::diagnose, rs_structure::router_folder::diagnose, cross::diagnose],
+    rs_structure: &[rs_structure::json_camel_case::diagnose, rs_structure::router_folder::diagnose],
     image: &[image::image_bytes::diagnose],
     css: &[
         css::global_prefix::diagnose,

@@ -19,37 +19,33 @@ pub(crate) struct AjaxPair<'a> {
 
 /// The handler file has the path of the service file, or the path of a folder that the service file is in. A service
 /// file with no handler file is not in the list: `ajax-tree` reports it.
-pub(crate) fn ajax_pairs<'a>(files: &'a FileTree, srcs: &[PathBuf]) -> Vec<AjaxPair<'a>> {
-    let routers: Vec<PathBuf> = srcs.iter().map(|src| src.join("router/api")).filter(|router| has_source(files, router)).collect();
+pub(crate) fn ajax_pairs(files: &FileTree) -> Vec<AjaxPair<'_>> {
+    let router = Path::new("../backend/src/router/api");
+    let api = Path::new("src/util/ajax/api");
     let mut pairs = Vec::new();
-    for src in srcs {
-        let api = src.join("util/ajax/api");
-        for path in files.files_below(&api) {
-            let Some(File::Ts { ts }) = files.get(path) else { continue };
-            let Ok(relative) = path.strip_prefix(&api) else { continue };
-            if !is_source(path) || !path.name().is_some_and(|name| name.ends_with(".ts")) {
-                continue;
+    for path in files.files_below(api) {
+        let Some(File::Ts { ts }) = files.get(path) else { continue };
+        let Ok(relative) = path.strip_prefix(api) else { continue };
+        if !is_source(path) || !path.name().is_some_and(|name| name.ends_with(".ts")) {
+            continue;
+        }
+        let handler = relative.ancestors().find_map(|place| {
+            let rs_path = router.join(place.with_extension("rs"));
+            // A file with a folder of the same name adjacent to it is a module file.
+            if has_source(files, &router.join(place.with_extension(""))) {
+                return None;
             }
-            let handler = relative.ancestors().find_map(|place| {
-                routers.iter().find_map(|router| {
-                    let rs_path = router.join(place.with_extension("rs"));
-                    // A file with a folder of the same name adjacent to it is a module file.
-                    if has_source(files, &router.join(place.with_extension(""))) {
-                        return None;
-                    }
-                    let File::Rs { rs, .. } = files.get(&rs_path)? else { return None };
-                    Some((place.with_extension(""), rs_path, rs))
-                })
+            let File::Rs { rs, .. } = files.get(&rs_path)? else { return None };
+            Some((place.with_extension(""), rs_path, rs))
+        });
+        if let Some((place, rs_path, rs)) = handler {
+            pairs.push(AjaxPair {
+                ts_path: path,
+                ts,
+                rs_path,
+                rs,
+                handler_parts: place.iter().filter_map(|part| part.to_str().map(str::to_owned)).collect(),
             });
-            if let Some((place, rs_path, rs)) = handler {
-                pairs.push(AjaxPair {
-                    ts_path: path,
-                    ts,
-                    rs_path,
-                    rs,
-                    handler_parts: place.iter().filter_map(|part| part.to_str().map(str::to_owned)).collect(),
-                });
-            }
         }
     }
     pairs
@@ -70,7 +66,6 @@ pub(crate) fn has_source(files: &FileTree, dir: &Path) -> bool {
 #[cfg(test)]
 mod tests {
     use std::path::Path;
-    use std::path::PathBuf;
 
     use ian_lint_core::file::File;
 
@@ -78,13 +73,12 @@ mod tests {
 
     use crate::tests::tree;
 
-    fn pairs(paths: &[&str], others: &[&str], srcs: &[&str]) -> Vec<(String, String, Vec<String>)> {
+    fn pairs(paths: &[&str], others: &[&str]) -> Vec<(String, String, Vec<String>)> {
         let mut files = tree(paths);
         for other in others {
             files.files.insert(Path::new(other).to_path_buf(), File::Other.into());
         }
-        let srcs: Vec<PathBuf> = srcs.iter().map(PathBuf::from).collect();
-        let pairs = ajax_pairs(&files, &srcs);
+        let pairs = ajax_pairs(&files);
         pairs
             .into_iter()
             .map(|pair| (pair.ts_path.display().to_string(), pair.rs_path.display().to_string(), pair.handler_parts))
@@ -105,7 +99,7 @@ mod tests {
             "../backend/src/router/api/Form.rs",
         ];
         assert_eq!(
-            pairs(&paths, &[], &["src", "../backend/src"]),
+            pairs(&paths, &[]),
             [
                 (
                     "src/util/ajax/api/account/login.ts".to_owned(),
@@ -126,7 +120,7 @@ mod tests {
         let paths = ["src/util/ajax/api/client.ts", "src/util/ajax/api/client/global.d.ts", "../backend/src/router/api/client.rs"];
         let others = ["../backend/src/router/api/client/README.md", "src/util/ajax/api/client/README.md"];
         assert_eq!(
-            pairs(&paths, &others, &["src", "../backend/src"]),
+            pairs(&paths, &others),
             [("src/util/ajax/api/client.ts".to_owned(), "../backend/src/router/api/client.rs".to_owned(), vec!["client".to_owned()])]
         );
     }
