@@ -33,6 +33,7 @@ pub const RULES: Rules = Rules {
     css: &[
         css::global_prefix::diagnose,
         css::nested_selector::diagnose,
+        css::no_root_is_where::diagnose,
         css::page_css::diagnose,
         css::single_root_selector::diagnose,
     ],

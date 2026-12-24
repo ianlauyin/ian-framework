@@ -19,7 +19,7 @@ pub fn diagnose(path: &Path, file: &CssFile) -> Vec<Diagnostic> {
             Head::Parent(Some(AfterParent::Same)) => ("`&:where(&)` is the same as `&`.", "Write `&`."),
             Head::Parent(Some(AfterParent::DescendantName)) => ("`& ` is not necessary before a descendant.", "Remove `& `."),
             Head::Parent(Some(AfterParent::DescendantTag)) => ("`& ` selects each descendant tag.", "Change `& ` to `> ` for a child, or give the tag a class name."),
-            Head::Pseudo => ("A bare `:` selector selects the descendants, not the parent.", "Add `&` before the `:`."),
+            Head::SelectorList | Head::Pseudo => ("A bare `:` selector selects the descendants, not the parent.", "Add `&` before the `:`."),
             Head::Tag => (
                 "A bare tag or attribute selector selects each descendant that matches.",
                 "Add `> ` before it for a child, or give the tag a class name.",

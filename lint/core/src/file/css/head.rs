@@ -8,6 +8,8 @@ pub enum Head {
     Combinator,
     /// `None` for `&`.
     Parent(Option<AfterParent>),
+    /// `:is(.a, .b)`, `:where(.a)`.
+    SelectorList,
     /// `:hover`, `::before`.
     Pseudo,
     /// `div`, `*`, `[attr]`.
@@ -35,6 +37,7 @@ impl fmt::Display for Head {
             Self::Class(name) => write!(formatter, "`.{name}`"),
             Self::Combinator => formatter.write_str("a combinator selector"),
             Self::Parent(_) => formatter.write_str("an `&` selector"),
+            Self::SelectorList => formatter.write_str("an `:is()` or `:where()` selector"),
             Self::Pseudo => formatter.write_str("a pseudo-class selector"),
             Self::Tag => formatter.write_str("a tag selector"),
         }
@@ -51,6 +54,8 @@ impl Head {
             Self::Parent(after_parent(rest))
         } else if selector.starts_with(['>', '+', '~']) {
             Self::Combinator
+        } else if selector.starts_with(":is(") || selector.starts_with(":where(") {
+            Self::SelectorList
         } else if selector.starts_with(':') {
             Self::Pseudo
         } else {
@@ -95,6 +100,8 @@ mod tests {
             ("> .a", Head::Combinator),
             ("+ .a", Head::Combinator),
             ("~ .a", Head::Combinator),
+            (":is(.a, .b)", Head::SelectorList),
+            (":where(.a) .b", Head::SelectorList),
             (":hover", Head::Pseudo),
             ("::before", Head::Pseudo),
             ("div", Head::Tag),

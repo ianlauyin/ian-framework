@@ -11,8 +11,7 @@ pub const RULE: Rule = Rule {
 
 pub fn diagnose(path: &Path, file: &CssFile) -> Vec<Diagnostic> {
     let mut diagnostics = Vec::new();
-    let is_checked = path.starts_with("src/page") || (path.ends_with("index.css") && (path.starts_with("src/component") || path.starts_with("src/module")));
-    if !is_checked {
+    if path == Path::new("src/index.css") {
         return diagnostics;
     }
     let Some(root) = file.root() else {

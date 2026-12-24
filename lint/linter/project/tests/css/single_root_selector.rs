@@ -107,3 +107,10 @@ fn different_selector_in_media_block_fails() {
     assert_eq!(errors.len(), 1);
     assert_eq!(errors[0].0, 7);
 }
+
+#[test]
+fn global_css_is_not_checked() {
+    let source = "html { margin: 0; } body { margin: 0; }";
+    assert!(check_file("src/index.css", single_root_selector::diagnose, source).is_empty());
+    assert_eq!(check_file("src/style/global.css", single_root_selector::diagnose, source).len(), 1);
+}
