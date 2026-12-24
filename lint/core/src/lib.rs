@@ -6,4 +6,5 @@ pub mod lint;
 pub mod run;
 pub mod tool;
 
+pub use lint::config::LintConfig;
 pub use run::run;

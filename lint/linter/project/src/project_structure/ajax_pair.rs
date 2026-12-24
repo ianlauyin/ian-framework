@@ -11,6 +11,7 @@ use ian_lint_core::file_tree::FileTree;
 pub(crate) struct AjaxPair<'a> {
     pub(crate) ts_path: &'a Path,
     pub(crate) ts: &'a TsFile,
+    /// The path from the root of the project, for the text of a diagnostic.
     pub(crate) rs_path: PathBuf,
     pub(crate) rs: &'a RsFile,
     /// The parts of the path of the handler file after `router/api`, without the extension.
@@ -19,12 +20,12 @@ pub(crate) struct AjaxPair<'a> {
 
 /// The handler file has the path of the service file, or the path of a folder that the service file is in. A service
 /// file with no handler file is not in the list: `ajax-tree` reports it.
-pub(crate) fn ajax_pairs(files: &FileTree) -> Vec<AjaxPair<'_>> {
-    let router = Path::new("../backend/src/router/api");
+pub(crate) fn ajax_pairs<'a>(frontend: &'a FileTree, backend: &'a FileTree) -> Vec<AjaxPair<'a>> {
+    let router = Path::new("src/router/api");
     let api = Path::new("src/util/ajax/api");
     let mut pairs = Vec::new();
-    for path in files.files_below(api) {
-        let Some(File::Ts { ts }) = files.get(path) else { continue };
+    for path in frontend.files_below(api) {
+        let Some(File::Ts { ts }) = frontend.get(path) else { continue };
         let Ok(relative) = path.strip_prefix(api) else { continue };
         if !is_source(path) || !path.name().is_some_and(|name| name.ends_with(".ts")) {
             continue;
@@ -32,11 +33,11 @@ pub(crate) fn ajax_pairs(files: &FileTree) -> Vec<AjaxPair<'_>> {
         let handler = relative.ancestors().find_map(|place| {
             let rs_path = router.join(place.with_extension("rs"));
             // A file with a folder of the same name adjacent to it is a module file.
-            if has_source(files, &router.join(place.with_extension(""))) {
+            if has_source(backend, &router.join(place.with_extension(""))) {
                 return None;
             }
-            let File::Rs { rs, .. } = files.get(&rs_path)? else { return None };
-            Some((place.with_extension(""), rs_path, rs))
+            let File::Rs { rs, .. } = backend.get(&rs_path)? else { return None };
+            Some((place.with_extension(""), Path::new("backend").join(rs_path), rs))
         });
         if let Some((place, rs_path, rs)) = handler {
             pairs.push(AjaxPair {
@@ -71,6 +72,7 @@ mod tests {
 
     use super::ajax_pairs;
 
+    use crate::project_structure::tests::sides;
     use crate::tests::tree;
 
     fn pairs(paths: &[&str], others: &[&str]) -> Vec<(String, String, Vec<String>)> {
@@ -78,7 +80,8 @@ mod tests {
         for other in others {
             files.files.insert(Path::new(other).to_path_buf(), File::Other.into());
         }
-        let pairs = ajax_pairs(&files);
+        let (frontend, backend) = sides(&files);
+        let pairs = ajax_pairs(&frontend, &backend);
         pairs
             .into_iter()
             .map(|pair| (pair.ts_path.display().to_string(), pair.rs_path.display().to_string(), pair.handler_parts))
@@ -92,23 +95,23 @@ mod tests {
             "src/util/ajax/api/client/policy/list.ts",
             "src/util/ajax/api/team.ts",
             "src/util/ajax/api/Form.tsx",
-            "../backend/src/router/api.rs",
-            "../backend/src/router/api/account.rs",
-            "../backend/src/router/api/account/login.rs",
-            "../backend/src/router/api/client.rs",
-            "../backend/src/router/api/Form.rs",
+            "backend/src/router/api.rs",
+            "backend/src/router/api/account.rs",
+            "backend/src/router/api/account/login.rs",
+            "backend/src/router/api/client.rs",
+            "backend/src/router/api/Form.rs",
         ];
         assert_eq!(
             pairs(&paths, &[]),
             [
                 (
                     "src/util/ajax/api/account/login.ts".to_owned(),
-                    "../backend/src/router/api/account/login.rs".to_owned(),
+                    "backend/src/router/api/account/login.rs".to_owned(),
                     vec!["account".to_owned(), "login".to_owned()]
                 ),
                 (
                     "src/util/ajax/api/client/policy/list.ts".to_owned(),
-                    "../backend/src/router/api/client.rs".to_owned(),
+                    "backend/src/router/api/client.rs".to_owned(),
                     vec!["client".to_owned()]
                 ),
             ]
@@ -117,11 +120,11 @@ mod tests {
 
     #[test]
     fn a_file_that_no_rule_reads_is_not_in_a_pair() {
-        let paths = ["src/util/ajax/api/client.ts", "src/util/ajax/api/client/global.d.ts", "../backend/src/router/api/client.rs"];
-        let others = ["../backend/src/router/api/client/README.md", "src/util/ajax/api/client/README.md"];
+        let paths = ["src/util/ajax/api/client.ts", "src/util/ajax/api/client/global.d.ts", "backend/src/router/api/client.rs"];
+        let others = ["backend/src/router/api/client/README.md", "src/util/ajax/api/client/README.md"];
         assert_eq!(
             pairs(&paths, &others),
-            [("src/util/ajax/api/client.ts".to_owned(), "../backend/src/router/api/client.rs".to_owned(), vec!["client".to_owned()])]
+            [("src/util/ajax/api/client.ts".to_owned(), "backend/src/router/api/client.rs".to_owned(), vec!["client".to_owned()])]
         );
     }
 }

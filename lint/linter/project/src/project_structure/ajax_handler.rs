@@ -10,7 +10,7 @@ use ian_lint_core::file_tree::FileTree;
 use ian_lint_core::lint::lint_ignore::filter_diagnostics;
 use ian_lint_core::lint::rule::Rule;
 
-use crate::fe_structure::ajax_pair::ajax_pairs;
+use crate::project_structure::ajax_pair::ajax_pairs;
 
 pub const RULE: Rule = Rule {
     id: "ajax-handler",
@@ -19,9 +19,9 @@ pub const RULE: Rule = Rule {
 
 const SUFFIX: &str = "Ajax";
 
-pub fn diagnose(_root: &Path, files: &FileTree) -> Vec<Diagnostic> {
+pub fn diagnose(_root: &Path, frontend: &FileTree, backend: &FileTree) -> Vec<Diagnostic> {
     let mut diagnostics = Vec::new();
-    for pair in ajax_pairs(files) {
+    for pair in ajax_pairs(frontend, backend) {
         let prefix = Case::Camel.convert(&pair.handler_parts.join("-"));
         let handlers: Vec<String> = pair
             .rs
@@ -64,27 +64,26 @@ pub fn diagnose(_root: &Path, files: &FileTree) -> Vec<Diagnostic> {
 
 #[cfg(test)]
 mod tests {
-    use std::path::Path;
-
     use super::diagnose;
 
+    use crate::project_structure::tests::check;
     use crate::tests::tree_of;
 
     const HANDLERS: &str = "async fn list() {}\nasync fn logo_upload() {}\nfn helper() {}\nasync fn client() {}\n";
 
     fn problems(files: &[(&str, &str)]) -> Vec<(u32, String)> {
-        let found = diagnose(Path::new(""), &tree_of(files));
+        let found = check(diagnose, &tree_of(files));
         found.into_iter().map(|item| (item.line, item.problem)).collect()
     }
 
     #[test]
     fn a_function_with_a_handler_passes() {
         let service = "export function clientListAjax() {}\nexport function clientLogoUploadAjax() {}\nexport function clientAjax() {}\nfunction local() {}\n";
-        let files = [("src/util/ajax/api/client.ts", service), ("../backend/src/router/api/client.rs", HANDLERS)];
+        let files = [("src/util/ajax/api/client.ts", service), ("backend/src/router/api/client.rs", HANDLERS)];
         assert!(problems(&files).is_empty());
         let nested = [
             ("src/util/ajax/api/client/logo.ts", "export function clientLogoUploadAjax() {}\n"),
-            ("../backend/src/router/api/client.rs", HANDLERS),
+            ("backend/src/router/api/client.rs", HANDLERS),
         ];
         assert!(problems(&nested).is_empty());
     }
@@ -98,30 +97,27 @@ export function clientHelperAjax() {}
 export function clientDeleteAjax() {}
 export function otherAjax() {}
 ";
-        let files = [("src/util/ajax/api/client.ts", service), ("../backend/src/router/api/client.rs", HANDLERS)];
+        let files = [("src/util/ajax/api/client.ts", service), ("backend/src/router/api/client.rs", HANDLERS)];
         assert_eq!(
             problems(&files),
             [
-                (1, "The function `clientCreateAjax` has no handler `create` in `../backend/src/router/api/client.rs`.".to_owned()),
-                (2, "The function `clientHelperAjax` has no handler `helper` in `../backend/src/router/api/client.rs`.".to_owned()),
+                (1, "The function `clientCreateAjax` has no handler `create` in `backend/src/router/api/client.rs`.".to_owned()),
+                (2, "The function `clientHelperAjax` has no handler `helper` in `backend/src/router/api/client.rs`.".to_owned()),
             ]
         );
     }
 
     #[test]
     fn a_service_file_with_no_handler_file_is_not_checked() {
-        let files = [
-            ("src/util/ajax/api/client.ts", "export function clientCreateAjax() {}\n"),
-            ("../backend/src/router/api/team.rs", HANDLERS),
-        ];
+        let files = [("src/util/ajax/api/client.ts", "export function clientCreateAjax() {}\n"), ("backend/src/router/api/team.rs", HANDLERS)];
         assert!(problems(&files).is_empty());
     }
 
     #[test]
     fn the_diagnostic_is_at_the_export_of_the_function() {
         let service = "const local = 1;\n  export function clientCreateAjax() {}\nexport const clientDeleteAjax = () => {};\n";
-        let files = [("src/util/ajax/api/client.ts", service), ("../backend/src/router/api/client.rs", HANDLERS)];
-        let found = diagnose(Path::new(""), &tree_of(&files));
+        let files = [("src/util/ajax/api/client.ts", service), ("backend/src/router/api/client.rs", HANDLERS)];
+        let found = check(diagnose, &tree_of(&files));
         let places: Vec<_> = found.iter().map(|item| (item.path.to_str(), item.line, item.column)).collect();
         assert_eq!(places, [(Some("src/util/ajax/api/client.ts"), 2, 3)]);
     }

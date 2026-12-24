@@ -1,13 +1,6 @@
-pub mod ajax_handler;
-pub(crate) mod ajax_pair;
-pub mod ajax_path;
-pub mod ajax_tree;
-pub mod ajax_type;
-pub mod ajax_view_tree;
 pub mod component_folder;
 pub mod component_root_tag;
 pub mod css_import;
-pub mod error_message_sync;
 pub mod log_secret_param;
 pub mod module_folder;
 pub mod page_import;

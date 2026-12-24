@@ -9,6 +9,7 @@ use crate::lint::rule::Rules;
 
 /// Each linter runs these rules. A rule runs only on the files of its language.
 pub const SHARED_RULES: Rules = Rules {
+    project_structure: &[],
     fe_structure: fe_structure::RULES,
     rs_structure: rs_structure::RULES,
     image: &[],

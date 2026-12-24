@@ -1,8 +1,8 @@
 # Biome and Stylelint
 
 - A linter runs its own rules, Biome and Stylelint together, and prints one list of errors. Biome and Stylelint run as child processes, at the same time as its own rules.
-- The two tools run only when the root is a frontend package: a folder with a `package.json`. They run in the root.
-- Each tool is the program in `node_modules/.bin` of the root or of a folder above it. A tool that does not start is a failure.
+- The two tools run only when the root has a frontend package. They run in the folder of that package, so a run on a project needs its `node_modules`.
+- Each tool is the program in `node_modules/.bin` of the package or of a folder above it. A tool that does not start is a failure.
 - Biome runs `check` with the formatter off, and it reads the `biome.json` of the project. Each item of its output is an error, also a warning or an info.
 - Stylelint checks `src/**/*.css` of the package with the Stylelint configuration of the project. Each item of its output is an error.
 - Stylelint starts slowly, so it runs only when the package has a `.css` file below `src`.

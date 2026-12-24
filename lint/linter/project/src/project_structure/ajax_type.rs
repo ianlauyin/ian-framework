@@ -9,16 +9,16 @@ use ian_lint_core::file_tree::FileTree;
 use ian_lint_core::lint::lint_ignore::filter_diagnostics;
 use ian_lint_core::lint::rule::Rule;
 
-use crate::fe_structure::ajax_pair::ajax_pairs;
+use crate::project_structure::ajax_pair::ajax_pairs;
 
 pub const RULE: Rule = Rule {
     id: "ajax-type",
     reason: Some("A service file has only the request and response types of its handler file, with the same names."),
 };
 
-pub fn diagnose(_root: &Path, files: &FileTree) -> Vec<Diagnostic> {
+pub fn diagnose(_root: &Path, frontend: &FileTree, backend: &FileTree) -> Vec<Diagnostic> {
     let mut diagnostics = Vec::new();
-    for pair in ajax_pairs(files) {
+    for pair in ajax_pairs(frontend, backend) {
         let types: Vec<String> = pair
             .rs
             .items()
@@ -65,17 +65,16 @@ pub fn diagnose(_root: &Path, files: &FileTree) -> Vec<Diagnostic> {
 
 #[cfg(test)]
 mod tests {
-    use std::path::Path;
-
     use super::diagnose;
 
+    use crate::project_structure::tests::check;
     use crate::tests::tree_of;
 
     const HANDLERS: &str = "struct ClientFormRequest {}\nenum ClientKind { One }\nstruct Other;\n";
 
     fn problems(service: &str) -> Vec<(u32, String)> {
-        let files = [("src/util/ajax/api/client.ts", service), ("../backend/src/router/api/client.rs", HANDLERS)];
-        let found = diagnose(Path::new(""), &tree_of(&files));
+        let files = [("src/util/ajax/api/client.ts", service), ("backend/src/router/api/client.rs", HANDLERS)];
+        let found = check(diagnose, &tree_of(&files));
         found.into_iter().map(|item| (item.line, item.problem)).collect()
     }
 
@@ -91,9 +90,9 @@ mod tests {
         assert_eq!(
             problems(service),
             [
-                (1, "The type `ClientRequest` is not a struct or an enum in `../backend/src/router/api/client.rs`.".to_owned()),
-                (2, "The type `Kind` is not a struct or an enum in `../backend/src/router/api/client.rs`.".to_owned()),
-                (3, "The type `Id` is not a struct or an enum in `../backend/src/router/api/client.rs`.".to_owned()),
+                (1, "The type `ClientRequest` is not a struct or an enum in `backend/src/router/api/client.rs`.".to_owned()),
+                (2, "The type `Kind` is not a struct or an enum in `backend/src/router/api/client.rs`.".to_owned()),
+                (3, "The type `Id` is not a struct or an enum in `backend/src/router/api/client.rs`.".to_owned()),
             ]
         );
     }
@@ -101,8 +100,8 @@ mod tests {
     #[test]
     fn an_ignore_comment_stops_the_rule_and_the_diagnostic_is_at_the_export() {
         let service = "// ian-lint-ignore --rule ajax-type: the type comes later\nexport type Id = string;\n  export interface ClientRequest {}\n";
-        let files = [("src/util/ajax/api/client.ts", service), ("../backend/src/router/api/client.rs", HANDLERS)];
-        let found = diagnose(Path::new(""), &tree_of(&files));
+        let files = [("src/util/ajax/api/client.ts", service), ("backend/src/router/api/client.rs", HANDLERS)];
+        let found = check(diagnose, &tree_of(&files));
         let places: Vec<_> = found.iter().map(|item| (item.path.to_str(), item.line, item.column)).collect();
         assert_eq!(places, [(Some("src/util/ajax/api/client.ts"), 3, 3)]);
     }

@@ -1,6 +1,6 @@
 # Ajax tree and API router
 
-The ajax tree is `util/ajax/api` directly in a src folder. The API router is `router/api` directly in a src folder. A cross rule is an `fe_structure` rule that checks the frontend against the backend (`../linters-and-rule-lists.md`): the src folders are `src` of the frontend package and `src` of the backend crate.
+The ajax tree is `util/ajax/api` directly in a src folder. The API router is `router/api` directly in a src folder. A cross rule is a `project_structure` rule that checks the frontend against the backend (`../linters-and-rule-lists.md`): the src folders are `src` of the frontend package and `src` of the backend crate.
 
 - `ajax-tree` is a cross rule. Each `.ts` file in the ajax tree has a handler file in the router tree.
 - The handler file is a `.rs` file with the same path as the `.ts` file, or with the path of a folder that the `.ts` file is in. So one handler file can hold all the handlers of a feature.

@@ -15,8 +15,6 @@ pub struct FileTree {
     pub files: BTreeMap<PathBuf, Rc<File>>,
 }
 
-const BACKEND: &str = "../backend";
-
 impl FileTree {
     #[allow(clippy::filetype_is_file, reason = "A symbolic link is not a file of the project, and the walk does not follow it.")]
     pub fn walk(root: &Path) -> Result<Self, String> {
@@ -32,18 +30,6 @@ impl FileTree {
             tree.files.insert(path.to_path_buf(), File::read(full, path)?.into());
         }
         Ok(tree)
-    }
-
-    /// Adds the Rust files of the backend crate next to a frontend package, so a `fe_structure` rule can use them as the
-    /// reference. No other rule of a frontend package reads a Rust file.
-    pub fn add_backend(&mut self, root: &Path) -> Result<(), String> {
-        let folder = root.join(BACKEND);
-        if folder.is_dir() {
-            let backend = Self::walk(&folder).map_err(|error| format!("{BACKEND}: {error}"))?;
-            let rust = backend.files.into_iter().filter(|(_, file)| matches!(**file, File::Rs { .. }));
-            self.files.extend(rust.map(|(path, file)| (Path::new(BACKEND).join(path), file)));
-        }
-        Ok(())
     }
 
     pub fn files(&self) -> impl Iterator<Item = (&Path, &File)> {
@@ -148,29 +134,6 @@ mod tests {
     fn file_that_the_parser_cannot_read_stops_the_walk() {
         let error = walk("parse-error", &[("src/util/x.ts", "const a = (;"), ("src/util/y.ts", "")]).err();
         assert_eq!(error.as_deref(), Some("src/util/x.ts: The parser cannot read this file."));
-    }
-
-    #[expect(clippy::unwrap_in_result, reason = "The helper panics when it cannot remove its folder.")]
-    fn frontend(name: &str, files: &[(&str, &str)]) -> Result<Vec<PathBuf>, String> {
-        let project = temp_root(name, files);
-        let root = project.join("frontend");
-        let mut tree = FileTree::walk(&root).unwrap();
-        let added = tree.add_backend(&root);
-        fs::remove_dir_all(project).unwrap();
-        added.map(|()| tree.files.into_keys().collect())
-    }
-
-    #[test]
-    fn add_backend_adds_only_the_rust_files() {
-        let files = [("frontend/src/a.ts", ""), ("backend/src/lib.rs", ""), ("backend/src/b.ts", ""), ("backend/Cargo.toml", "")];
-        assert_eq!(frontend("backend", &files).unwrap(), ["../backend/src/lib.rs", "src/a.ts"].map(Path::new));
-        assert_eq!(frontend("no-backend", &files[..1]).unwrap(), [Path::new("src/a.ts")]);
-    }
-
-    #[test]
-    fn a_backend_file_that_the_parser_cannot_read_is_an_error() {
-        let error = frontend("backend-error", &[("frontend/src/a.ts", ""), ("backend/src/lib.rs", "fn (")]).unwrap_err();
-        assert!(error.starts_with("../backend: src/lib.rs"), "{error}");
     }
 
     #[test]

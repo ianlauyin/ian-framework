@@ -1,3 +1,4 @@
+pub mod config;
 pub mod lint_ignore;
 pub mod rule;
 pub mod shared_rules;
@@ -10,24 +11,38 @@ use std::thread;
 use crate::diagnostic::Diagnostic;
 use crate::file::File;
 use crate::file_tree::FileTree;
+use crate::lint::config::LintConfig;
 use crate::lint::rule::Rules;
 use crate::lint::shared_rules::SHARED_RULES;
 use crate::tool;
 use crate::tool::LinterResult;
 
-/// Runs the shared rules and the `extended` rules, which are the rules that the linter adds.
-///
-/// The root is a frontend package when it has a `package.json`. If not, it is a backend crate.
-pub fn lint(root: &Path, extended: &Rules) -> LinterResult {
+/// Runs the shared rules and the `extended` rules, which are the rules that the linter adds, on each side of the root.
+pub fn lint(root: &Path, extended: &Rules, config: &LintConfig) -> LinterResult {
     let root = fs::canonicalize(root).map_err(|error| format!("{}: {error}", root.display()))?;
-    let mut files = FileTree::walk(&root)?;
+    let (fe, be) = config.read_sides(&root)?;
     let rule_sets = [&SHARED_RULES, extended];
-    if root.join("package.json").is_file() {
-        files.add_backend(&root)?;
-        check_fe(&root, &files, &rule_sets)
-    } else {
-        Ok(check_rs(&root, &files, &rule_sets))
+    let mut diagnostics = Vec::new();
+    if let (Some((folder, fe_files)), Some((_, be_files))) = (&fe, &be) {
+        for diagnose in rule_sets.iter().flat_map(|rules| rules.project_structure) {
+            diagnostics.extend(from_root(folder, diagnose(&root, fe_files, be_files)));
+        }
     }
+    if let Some((folder, files)) = fe {
+        diagnostics.extend(from_root(folder, check_fe(&root.join(folder), &files, &rule_sets)?));
+    }
+    if let Some((folder, files)) = be {
+        diagnostics.extend(from_root(folder, check_rs(&root.join(folder), &files, &rule_sets)));
+    }
+    Ok(diagnostics)
+}
+
+/// A rule gives a path relative to the folder of its side. The report gives a path relative to the root.
+fn from_root(folder: &Path, diagnostics: Vec<Diagnostic>) -> impl Iterator<Item = Diagnostic> {
+    diagnostics.into_iter().map(move |mut diagnostic| {
+        diagnostic.path = folder.join(diagnostic.path);
+        diagnostic
+    })
 }
 
 /// Checks a frontend package: runs Biome and Stylelint at the same time as the rules.
@@ -105,8 +120,11 @@ pub fn check_rs(root: &Path, files: &FileTree, rule_sets: &[&Rules]) -> Vec<Diag
 
 #[cfg(test)]
 mod tests {
+    use std::env;
+    use std::fs;
     use std::path::Path;
     use std::path::PathBuf;
+    use std::process;
 
     use super::check_fe_rules;
     use super::check_rs;
@@ -118,6 +136,7 @@ mod tests {
     use crate::file::rs::RsFile;
     use crate::file::ts::TsFile;
     use crate::file_tree::FileTree;
+    use crate::lint::config::LintConfig;
     use crate::lint::rule::Rule;
     use crate::lint::rule::Rules;
 
@@ -126,6 +145,7 @@ mod tests {
     }
 
     const RULES: Rules = Rules {
+        project_structure: &[],
         fe_structure: &[|_, files| report(Path::new(""), if files.has_dir(Path::new("src")) { "fe-folder" } else { "no-src" })],
         rs_structure: &[|_, files| report(Path::new(""), if files.has_dir(Path::new("src")) { "rs-folder" } else { "no-src" })],
         image: &[|path, _| report(path, "image")],
@@ -174,8 +194,50 @@ mod tests {
         assert_eq!(ids(check_rs(Path::new(""), &files, &[&RULES])), ["rs-folder", "rs-two"]);
     }
 
+    /// The result of `lint` for a root with these files.
+    #[expect(clippy::unwrap_in_result, reason = "The helper panics when it cannot use its folder.")]
+    fn lint_files(name: &str, be: &str, files: &[(&str, &str)]) -> Result<Vec<(String, &'static str)>, String> {
+        let root = env::temp_dir().join(format!("ian-lint-lint-{name}-{}", process::id()));
+        for (path, text) in files {
+            let path = root.join(path);
+            fs::create_dir_all(path.parent().unwrap()).unwrap();
+            fs::write(path, text).unwrap();
+        }
+        let result = lint(
+            &root,
+            &RULES,
+            &LintConfig {
+                fe: Some(Path::new("frontend")),
+                be: Some(Path::new(be)),
+            },
+        );
+        fs::remove_dir_all(root).unwrap();
+        result.map(|found| found.into_iter().map(|item| (item.path.display().to_string(), item.rule.id)).collect())
+    }
+
+    #[test]
+    fn a_path_is_relative_to_the_root_and_a_side_with_no_folder_is_not_checked() {
+        let files = [("backend/src/a.rs", "")];
+        let paths = |name, be| -> Vec<String> { lint_files(name, be, &files).unwrap().into_iter().filter(|(_, id)| *id == "rs").map(|(path, _)| path).collect() };
+        assert_eq!(paths("folder", "backend"), ["backend/src/a.rs"]);
+        assert_eq!(paths("root", "."), ["./backend/src/a.rs"]);
+    }
+
+    #[test]
+    fn a_root_with_no_side_is_an_error() {
+        let error = lint_files("no-side", "backend", &[("src/a.rs", "")]).unwrap_err();
+        assert!(error.ends_with("The root has no frontend folder and no backend folder."), "{error}");
+    }
+
+    #[test]
+    fn a_file_that_does_not_parse_is_an_error_with_the_folder_of_its_side() {
+        let error = lint_files("parse-error", "backend", &[("backend/src/a.rs", "fn (")]).unwrap_err();
+        assert!(error.starts_with("backend: src/a.rs: "), "{error}");
+    }
+
     #[test]
     fn root_that_does_not_exist_is_an_error() {
-        assert!(lint(Path::new("does-not-exist"), &RULES).unwrap_err().starts_with("does-not-exist: "));
+        let config = LintConfig { fe: None, be: Some(Path::new(".")) };
+        assert!(lint(Path::new("does-not-exist"), &RULES, &config).unwrap_err().starts_with("does-not-exist: "));
     }
 }

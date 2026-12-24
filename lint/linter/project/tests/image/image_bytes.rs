@@ -13,6 +13,7 @@ use ian_lint_core::lint::check_fe_rules;
 use ian_lint_core::lint::rule::Rules;
 
 const RULES: Rules = Rules {
+    project_structure: &[],
     fe_structure: &[],
     rs_structure: &[],
     image: &[image_bytes::diagnose],
