@@ -10,16 +10,8 @@ pub const OBJECT_NAME_INVALID: &str = "OBJECT_NAME_INVALID";
 pub const MAX_OBJECT_NAME_BYTES: usize = 1024;
 
 pub fn validate_object_name(name: &str) -> Result<(), Exception> {
-    if name.is_empty()
-        || name.len() > MAX_OBJECT_NAME_BYTES
-        || name == "."
-        || name == ".."
-        || name.contains(['\r', '\n'])
-    {
-        return Err(exception!(
-            code = OBJECT_NAME_INVALID,
-            "object name is empty, too long, `.`, `..` or contains a line break",
-        ));
+    if name.is_empty() || name.len() > MAX_OBJECT_NAME_BYTES || name == "." || name == ".." || name.contains(['\r', '\n']) {
+        return Err(exception!(code = OBJECT_NAME_INVALID, "object name is empty, too long, `.`, `..` or contains a line break",));
     }
     Ok(())
 }
@@ -27,24 +19,15 @@ pub fn validate_object_name(name: &str) -> Result<(), Exception> {
 pub fn validate_metadata(metadata: &BTreeMap<String, String>) -> Result<(), Exception> {
     for (key, value) in metadata {
         if key.is_empty() || key.contains(['\r', '\n']) || value.contains(['\r', '\n']) {
-            return Err(exception!(
-                code = METADATA_INVALID,
-                "metadata key is empty or metadata contains a line break",
-            ));
+            return Err(exception!(code = METADATA_INVALID, "metadata key is empty or metadata contains a line break",));
         }
     }
     Ok(())
 }
 
 pub fn validate_bucket(bucket_name: &str) -> Result<(), Exception> {
-    if bucket_name.is_empty()
-        || bucket_name.contains(['/', '\\', ' ', '\r', '\n'])
-        || !bucket_name.is_ascii()
-    {
-        return Err(exception!(
-            code = BUCKET_NAME_INVALID,
-            "bucket name is empty or contains a forbidden character",
-        ));
+    if bucket_name.is_empty() || bucket_name.contains(['/', '\\', ' ', '\r', '\n']) || !bucket_name.is_ascii() {
+        return Err(exception!(code = BUCKET_NAME_INVALID, "bucket name is empty or contains a forbidden character",));
     }
     Ok(())
 }

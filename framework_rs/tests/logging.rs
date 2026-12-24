@@ -3,7 +3,7 @@ mod logger;
 mod record;
 mod with_log;
 
-use std::net::TcpListener as StdTcpListener;
+use std::net;
 use std::sync::Mutex;
 use std::sync::Once;
 use std::thread;
@@ -37,10 +37,7 @@ pub(crate) fn default_shipper(app: &'static str) -> HttpLogShipper {
 }
 
 pub(crate) fn default_mask_patterns() -> Vec<String> {
-    DEFAULT_MASK_PATTERNS
-        .iter()
-        .map(|pattern| pattern.to_string())
-        .collect()
+    DEFAULT_MASK_PATTERNS.iter().map(ToString::to_string).collect()
 }
 
 pub(crate) fn logger(shipper: HttpLogShipper) -> Logger {
@@ -75,21 +72,12 @@ pub(crate) async fn wait_for(done: impl Fn() -> bool) {
 }
 
 pub(crate) fn shipped_batches(action: &str) -> Vec<Vec<LogEvent>> {
-    SHIPPED
-        .lock()
-        .unwrap()
-        .iter()
-        .filter(|batch| batch.iter().any(|event| event.action == action))
-        .cloned()
-        .collect()
+    SHIPPED.lock().unwrap().iter().filter(|batch| batch.iter().any(|event| event.action == action)).cloned().collect()
 }
 
-#[expect(
-    clippy::literal_string_with_formatting_args,
-    reason = "an axum route pattern"
-)]
+#[expect(clippy::literal_string_with_formatting_args, reason = "an axum route pattern")]
 fn start_log_server() -> String {
-    let listener = StdTcpListener::bind("127.0.0.1:0").unwrap();
+    let listener = net::TcpListener::bind("127.0.0.1:0").unwrap();
     listener.set_nonblocking(true).unwrap();
     let endpoint = format!("http://{}", listener.local_addr().unwrap());
     thread::spawn(move || {
@@ -103,18 +91,9 @@ fn start_log_server() -> String {
     endpoint
 }
 
-async fn receive_batch(
-    axum::Json(log): axum::Json<LogRequest>,
-) -> (StatusCode, [(HeaderName, &'static str); 1]) {
-    let refused = log
-        .events
-        .iter()
-        .any(|event| event.action == REFUSED_ACTION);
+async fn receive_batch(axum::Json(log): axum::Json<LogRequest>) -> (StatusCode, [(HeaderName, &'static str); 1]) {
+    let refused = log.events.iter().any(|event| event.action == REFUSED_ACTION);
     SHIPPED.lock().unwrap().push(log.events);
-    let status = if refused {
-        StatusCode::SERVICE_UNAVAILABLE
-    } else {
-        StatusCode::NO_CONTENT
-    };
+    let status = if refused { StatusCode::SERVICE_UNAVAILABLE } else { StatusCode::NO_CONTENT };
     (status, [(CONNECTION, "close")])
 }

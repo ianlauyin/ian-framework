@@ -37,10 +37,7 @@ pub struct RateLimiter {
 impl RateLimiter {
     pub fn new(capacity: u32, refill_per_sec: f64, prune_at: usize) -> Result<Self, Exception> {
         if prune_at == 0 {
-            return Err(exception!(
-                code = RATE_LIMIT_PRUNE_AT_INVALID,
-                "rate limiter prune_at must be above zero",
-            ));
+            return Err(exception!(code = RATE_LIMIT_PRUNE_AT_INVALID, "rate limiter prune_at must be above zero",));
         }
         Ok(Self {
             capacity: f64::from(capacity),
@@ -53,17 +50,11 @@ impl RateLimiter {
     pub fn check(&self, key: Option<IpAddr>, now: Instant) -> Result<(), Exception> {
         let mut buckets = self.buckets.lock().unwrap_or_else(PoisonError::into_inner);
         self.make_room(&mut buckets, key, now);
-        let bucket = buckets.entry(key).or_insert(Bucket {
-            tokens: self.capacity,
-            updated: now,
-        });
+        let bucket = buckets.entry(key).or_insert(Bucket { tokens: self.capacity, updated: now });
         bucket.tokens = self.refilled(bucket, now);
         bucket.updated = now;
         if bucket.tokens < 1.0 {
-            return Err(exception!(
-                code = error_code::TOO_MANY_REQUESTS,
-                "too many requests",
-            ));
+            return Err(exception!(code = error_code::TOO_MANY_REQUESTS, "too many requests",));
         }
         bucket.tokens -= 1.0;
         Ok(())
@@ -84,12 +75,7 @@ impl RateLimiter {
         Duration::try_from_secs_f64((1.0 - tokens) / self.refill_per_sec).unwrap_or(UNKNOWN_WAIT)
     }
 
-    fn make_room(
-        &self,
-        buckets: &mut HashMap<Option<IpAddr>, Bucket>,
-        key: Option<IpAddr>,
-        now: Instant,
-    ) {
+    fn make_room(&self, buckets: &mut HashMap<Option<IpAddr>, Bucket>, key: Option<IpAddr>, now: Instant) {
         if buckets.len() < self.prune_at || buckets.contains_key(&key) {
             return;
         }
@@ -97,14 +83,11 @@ impl RateLimiter {
         if buckets.len() < self.prune_at {
             return;
         }
-        let mut used: Vec<(Instant, Option<IpAddr>)> = buckets
-            .iter()
-            .map(|(key, bucket)| (bucket.updated, *key))
-            .collect();
+        let mut used: Vec<(Instant, Option<IpAddr>)> = buckets.iter().map(|(ip, bucket)| (bucket.updated, *ip)).collect();
         let count = self.evict_count().min(used.len());
         used.select_nth_unstable_by_key(count - 1, |(updated, _)| *updated);
-        for (_, key) in used.into_iter().take(count) {
-            buckets.remove(&key);
+        for (_, ip) in used.into_iter().take(count) {
+            buckets.remove(&ip);
         }
         record(
             LogEvent::warn("HTTP/rateLimitEvicted")
@@ -119,15 +102,11 @@ impl RateLimiter {
 
     fn refilled(&self, bucket: &Bucket, now: Instant) -> f64 {
         let elapsed = now.saturating_duration_since(bucket.updated).as_secs_f64();
-        (bucket.tokens + elapsed * self.refill_per_sec).min(self.capacity)
+        elapsed.mul_add(self.refill_per_sec, bucket.tokens).min(self.capacity)
     }
 }
 
-pub async fn rate_limit(
-    State(limiter): State<RateLimiter>,
-    request: Request,
-    next: Next,
-) -> Response {
+pub async fn rate_limit(State(limiter): State<RateLimiter>, request: Request, next: Next) -> Response {
     let key = limit_key(client_ip(request.headers()).unwrap_or_default());
     let now = Instant::now();
     match limiter.check(key, now) {
@@ -135,9 +114,7 @@ pub async fn rate_limit(
         Err(error) => {
             let seconds = limiter.retry_after(key, now).as_secs_f64().ceil().max(1.0) as u64;
             let mut response = error.into_response();
-            response
-                .headers_mut()
-                .insert(header::RETRY_AFTER, HeaderValue::from(seconds));
+            response.headers_mut().insert(header::RETRY_AFTER, HeaderValue::from(seconds));
             response
         }
     }
@@ -163,6 +140,7 @@ pub fn limit_key(ip: &str) -> Option<IpAddr> {
 #[cfg(test)]
 mod test {
     use super::*;
+
     use axum::Router;
     use axum::body::Body;
     use axum::body::to_bytes;
@@ -207,18 +185,9 @@ mod test {
         limiter.check(Some(key(1)), now).unwrap();
         let err = limiter.check(Some(key(1)), now).unwrap_err();
         assert_eq!(err.code(), "TOO_MANY_REQUESTS");
-        assert_eq!(
-            limiter.retry_after(Some(key(1)), now),
-            Duration::from_secs(2)
-        );
-        assert!(
-            limiter
-                .check(Some(key(1)), now + Duration::from_secs(1))
-                .is_err()
-        );
-        limiter
-            .check(Some(key(1)), now + Duration::from_secs(3))
-            .unwrap();
+        assert_eq!(limiter.retry_after(Some(key(1)), now), Duration::from_secs(2));
+        assert!(limiter.check(Some(key(1)), now + Duration::from_secs(1)).is_err());
+        limiter.check(Some(key(1)), now + Duration::from_secs(3)).unwrap();
     }
 
     #[test]
@@ -227,11 +196,7 @@ mod test {
         let now = Instant::now();
         limiter.check(Some(key(1)), now).unwrap();
         assert_eq!(limiter.retry_after(Some(key(1)), now), UNKNOWN_WAIT);
-        assert!(
-            limiter
-                .check(Some(key(1)), now + Duration::from_hours(24))
-                .is_err()
-        );
+        assert!(limiter.check(Some(key(1)), now + Duration::from_hours(24)).is_err());
     }
 
     #[test]
@@ -275,10 +240,7 @@ mod test {
 
     #[test]
     fn evict_count_is_a_tenth_of_prune_at_and_at_least_one() {
-        assert_eq!(
-            RateLimiter::new(1, 1.0, 10_000).unwrap().evict_count(),
-            1_000
-        );
+        assert_eq!(RateLimiter::new(1, 1.0, 10_000).unwrap().evict_count(), 1_000);
         assert_eq!(RateLimiter::new(1, 1.0, 9).unwrap().evict_count(), 1);
         assert_eq!(RateLimiter::new(1, 1.0, 1).unwrap().evict_count(), 1);
     }
@@ -302,11 +264,7 @@ mod test {
     }
 
     async fn send(router: &Router, forwarded: &str) -> Response {
-        let request = Request::builder()
-            .uri("/")
-            .header("cf-connecting-ip", forwarded)
-            .body(Body::empty())
-            .unwrap();
+        let request = Request::builder().uri("/").header("cf-connecting-ip", forwarded).body(Body::empty()).unwrap();
         router.clone().oneshot(request).await.unwrap()
     }
 
@@ -315,27 +273,18 @@ mod test {
         let router = Router::new()
             .route("/", get(|| async { StatusCode::NO_CONTENT }))
             .layer(from_fn_with_state(limiter(1, 0.1), rate_limit));
-        assert_eq!(
-            send(&router, "203.0.113.8").await.status(),
-            StatusCode::NO_CONTENT
-        );
+        assert_eq!(send(&router, "203.0.113.8").await.status(), StatusCode::NO_CONTENT);
         let refused = send(&router, "203.0.113.8").await;
         assert_eq!(refused.status(), StatusCode::TOO_MANY_REQUESTS);
         assert_eq!(refused.headers().get(header::RETRY_AFTER).unwrap(), "10");
         let body = to_bytes(refused.into_body(), usize::MAX).await.unwrap();
         assert_eq!(body, r#"{"message":"too many requests"}"#);
-        assert_eq!(
-            send(&router, "203.0.113.9").await.status(),
-            StatusCode::NO_CONTENT
-        );
+        assert_eq!(send(&router, "203.0.113.9").await.status(), StatusCode::NO_CONTENT);
     }
 
     #[test]
     fn an_ipv6_network_shares_one_key() {
-        assert_eq!(
-            limit_key("2001:db8:1:2:aaaa::1"),
-            limit_key("2001:db8:1:2:bbbb::2")
-        );
+        assert_eq!(limit_key("2001:db8:1:2:aaaa::1"), limit_key("2001:db8:1:2:bbbb::2"));
         assert_ne!(limit_key("2001:db8:1:2::1"), limit_key("2001:db8:1:3::1"));
         assert_eq!(limit_key("192.0.2.1"), "192.0.2.1".parse().ok());
         assert_eq!(limit_key(""), None);

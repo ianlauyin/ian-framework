@@ -17,10 +17,7 @@ pub struct Quarter {
 impl Quarter {
     pub fn new(year: i32, number: u32) -> Result<Self, Exception> {
         if !(1..=4).contains(&number) {
-            return Err(exception!(
-                code = QUARTER_NUMBER_INVALID,
-                "quarter number must be from 1 to 4"
-            ));
+            return Err(exception!(code = QUARTER_NUMBER_INVALID, "quarter number must be from 1 to 4"));
         }
         Ok(Self { year, number })
     }
@@ -41,12 +38,7 @@ impl Quarter {
             2 | 3 => 30,
             _ => 31,
         };
-        format!(
-            "{:04}-{:02}-{}",
-            self.year,
-            self.number * 3,
-            last_day_of_month
-        )
+        format!("{:04}-{:02}-{}", self.year, self.number * 3, last_day_of_month)
     }
 }
 
@@ -100,13 +92,8 @@ mod test {
 
     #[test]
     fn the_last_day_is_a_real_date_in_each_quarter() {
-        let last_days: Vec<String> = (1..=4)
-            .map(|number| quarter(2026, number).last_day())
-            .collect();
-        assert_eq!(
-            last_days,
-            ["2026-03-31", "2026-06-30", "2026-09-30", "2026-12-31"]
-        );
+        let last_days: Vec<String> = (1..=4).map(|number| quarter(2026, number).last_day()).collect();
+        assert_eq!(last_days, ["2026-03-31", "2026-06-30", "2026-09-30", "2026-12-31"]);
     }
 
     #[test]

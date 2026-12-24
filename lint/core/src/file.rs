@@ -59,8 +59,10 @@ impl File {
 
 #[cfg(test)]
 mod tests {
+    use std::env;
+    use std::fs;
     use std::path::Path;
-    use std::{env, fs, process};
+    use std::process;
 
     use super::File;
 
@@ -87,7 +89,7 @@ mod tests {
         assert!(matches!(read("a.png"), Ok(File::Image { bytes: 3 })));
         assert!(matches!(read("a.css"), Ok(File::Css { source, css }) if source == ".a {}" && css.selectors.len() == 1));
         assert!(matches!(read("a.tsx"), Ok(File::Ts { ts }) if ts.semantic.source_text() == "const a = <div />;"));
-        assert!(matches!(read("src/a.rs"), Ok(File::Rs { rs, .. }) if rs.ast.items.len() == 1));
+        assert!(matches!(read("src/a.rs"), Ok(File::Rs { rs, .. }) if rs.items().len() == 1));
         assert!(matches!(read("a.md"), Ok(File::Other)));
         assert_eq!(read("bad.css").err().as_deref(), Some("bad.css: a `{` is not closed"));
         assert_eq!(read("bad.ts").err().as_deref(), Some("bad.ts: The parser cannot read this file."));

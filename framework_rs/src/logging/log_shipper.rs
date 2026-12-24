@@ -12,8 +12,5 @@ pub use http_log_shipper::LOG_ENCODE_FAILED;
 pub use http_log_shipper::LOG_SHIP_FAILED;
 
 pub trait LogShipper: Send + Sync {
-    fn ship<'a>(
-        &'a self,
-        events: &'a [LogEvent],
-    ) -> Pin<Box<dyn Future<Output = Result<(), Exception>> + Send + 'a>>;
+    fn ship<'a>(&'a self, events: &'a [LogEvent]) -> Pin<Box<dyn Future<Output = Result<(), Exception>> + Send + 'a>>;
 }

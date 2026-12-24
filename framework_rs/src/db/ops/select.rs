@@ -1,5 +1,3 @@
-use super::push_where;
-use super::with_db_op;
 use crate::db::connection::executor::Executor;
 use crate::db::connection::tx::Tx;
 use crate::db::error::to_exception;
@@ -11,6 +9,9 @@ use crate::db::query::builder::PgQueryBuilder;
 use crate::db::query::builder::push_ident;
 use crate::db::query::returning::Returning;
 use crate::exception::Exception;
+
+use super::push_where;
+use super::with_db_op;
 
 #[macro_export]
 macro_rules! select_one {
@@ -192,11 +193,7 @@ macro_rules! select_all_for_update {
     };
 }
 
-pub fn select_one<'e, 'a, E, M, C, R>(
-    exec: E,
-    conditions: C,
-    returns: R,
-) -> impl Future<Output = Result<Option<R::Output>, Exception>> + Send + 'e
+pub fn select_one<'e, 'a, E, M, C, R>(exec: E, conditions: C, returns: R) -> impl Future<Output = Result<Option<R::Output>, Exception>> + Send + 'e
 where
     E: Executor<'e> + 'e,
     M: Model,
@@ -204,42 +201,25 @@ where
     R: Returning<M>,
     R::Output: 'e,
 {
-    let query = build_select::<M>(&returns, conditions.into_conditions(), &[], Some(1), false)
-        .build_query_as::<R::Output>();
+    let query = build_select::<M>(&returns, conditions.into_conditions(), &[], Some(1), false).build_query_as::<R::Output>();
     let (pg_exec, aborted) = exec.into_pg_executor();
     with_db_op("DB/select_one", Some(M::TABLE), aborted, async move {
-        query?
-            .fetch_optional(pg_exec)
-            .await
-            .map_err(|err| to_exception("select row failed", err))
+        query?.fetch_optional(pg_exec).await.map_err(|err| to_exception("select row failed", err))
     })
 }
 
-pub fn select_one_for_update<'e, 'a, M, C, R>(
-    tx: &'e mut Tx<'_>,
-    conditions: C,
-    returns: R,
-) -> impl Future<Output = Result<Option<R::Output>, Exception>> + Send + 'e
+pub fn select_one_for_update<'e, 'a, M, C, R>(tx: &'e mut Tx<'_>, conditions: C, returns: R) -> impl Future<Output = Result<Option<R::Output>, Exception>> + Send + 'e
 where
     M: Model,
     C: IntoConditions<'a, M>,
     R: Returning<M>,
     R::Output: 'e,
 {
-    let query = build_select::<M>(&returns, conditions.into_conditions(), &[], Some(1), true)
-        .build_query_as::<R::Output>();
+    let query = build_select::<M>(&returns, conditions.into_conditions(), &[], Some(1), true).build_query_as::<R::Output>();
     let (pg_exec, aborted) = tx.into_pg_executor();
-    with_db_op(
-        "DB/select_one_for_update",
-        Some(M::TABLE),
-        aborted,
-        async move {
-            query?
-                .fetch_optional(pg_exec)
-                .await
-                .map_err(|err| to_exception("select row failed", err))
-        },
-    )
+    with_db_op("DB/select_one_for_update", Some(M::TABLE), aborted, async move {
+        query?.fetch_optional(pg_exec).await.map_err(|err| to_exception("select row failed", err))
+    })
 }
 
 pub fn select_all<'e, 'a, E, M, C, R, const N: usize>(
@@ -256,20 +236,10 @@ where
     R: Returning<M>,
     R::Output: 'e,
 {
-    let query = build_select::<M>(
-        &returns,
-        conditions.into_conditions(),
-        &orders,
-        limit,
-        false,
-    )
-    .build_query_as::<R::Output>();
+    let query = build_select::<M>(&returns, conditions.into_conditions(), &orders, limit, false).build_query_as::<R::Output>();
     let (pg_exec, aborted) = exec.into_pg_executor();
     with_db_op("DB/select_all", Some(M::TABLE), aborted, async move {
-        query?
-            .fetch_all(pg_exec)
-            .await
-            .map_err(|err| to_exception("select rows failed", err))
+        query?.fetch_all(pg_exec).await.map_err(|err| to_exception("select rows failed", err))
     })
 }
 
@@ -286,29 +256,14 @@ where
     R: Returning<M>,
     R::Output: 'e,
 {
-    let query = build_select::<M>(&returns, conditions.into_conditions(), &orders, limit, true)
-        .build_query_as::<R::Output>();
+    let query = build_select::<M>(&returns, conditions.into_conditions(), &orders, limit, true).build_query_as::<R::Output>();
     let (pg_exec, aborted) = tx.into_pg_executor();
-    with_db_op(
-        "DB/select_all_for_update",
-        Some(M::TABLE),
-        aborted,
-        async move {
-            query?
-                .fetch_all(pg_exec)
-                .await
-                .map_err(|err| to_exception("select rows failed", err))
-        },
-    )
+    with_db_op("DB/select_all_for_update", Some(M::TABLE), aborted, async move {
+        query?.fetch_all(pg_exec).await.map_err(|err| to_exception("select rows failed", err))
+    })
 }
 
-fn build_select<M: Model>(
-    returns: &impl Returning<M>,
-    filters: Vec<Condition<'_, M>>,
-    orders: &[Order<M>],
-    limit: Option<i64>,
-    for_update: bool,
-) -> PgQueryBuilder {
+fn build_select<M: Model>(returns: &impl Returning<M>, filters: Vec<Condition<'_, M>>, orders: &[Order<M>], limit: Option<i64>, for_update: bool) -> PgQueryBuilder {
     let mut builder = PgQueryBuilder::new("SELECT ");
     returns.push_columns(&mut builder);
     builder.push(" FROM ");

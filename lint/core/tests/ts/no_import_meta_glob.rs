@@ -1,6 +1,8 @@
 use ian_lint_core::lint::shared_rules::ts::no_import_meta_glob;
 
-use crate::support::{COMPONENT, UTIL, check};
+use crate::support::COMPONENT;
+use crate::support::UTIL;
+use crate::support::check;
 
 #[test]
 fn import_meta_glob_fails() {

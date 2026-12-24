@@ -1,8 +1,10 @@
 use std::path::Path;
 
 use oxc_ast::AstKind;
-use oxc_ast::ast::{Expression, VariableDeclarationKind};
-use oxc_semantic::{AstNodes, NodeId};
+use oxc_ast::ast::Expression;
+use oxc_ast::ast::VariableDeclarationKind;
+use oxc_semantic::AstNodes;
+use oxc_semantic::NodeId;
 
 use ian_lint_core::diagnostic::Diagnostic;
 use ian_lint_core::file::ts::TsFile;
@@ -17,7 +19,7 @@ const PROPERTY: &str = "action";
 const SUFFIX: &str = "Page";
 
 pub fn diagnose(path: &Path, file: &TsFile) -> Vec<Diagnostic> {
-    if path.starts_with("tests") {
+    if path.starts_with("test") {
         return Vec::new();
     }
     let nodes = file.semantic.nodes();
@@ -56,6 +58,7 @@ mod tests {
     use ian_lint_core::diagnostic::Diagnostic;
 
     use super::diagnose;
+
     use crate::ts::tests::with_source;
 
     fn diagnostics(source: &str) -> Vec<Diagnostic> {

@@ -1,6 +1,8 @@
 use ian_lint::css::global_prefix;
 
-use crate::support::{BUTTON, FOOTER, check};
+use crate::support::BUTTON;
+use crate::support::FOOTER;
+use crate::support::check;
 
 #[test]
 fn global_prefix_applies_only_to_src_component() {

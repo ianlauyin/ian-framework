@@ -13,22 +13,17 @@ use crate::http::error_code;
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct RequestTimeout(pub Duration);
 
-pub async fn request_timeout(
-    State(RequestTimeout(limit)): State<RequestTimeout>,
-    request: Request,
-    next: Next,
-) -> Response {
+pub async fn request_timeout(State(RequestTimeout(limit)): State<RequestTimeout>, request: Request, next: Next) -> Response {
     match timeout(limit, next.run(request)).await {
         Ok(response) => response,
-        Err(_) => {
-            exception!(code = error_code::REQUEST_TIMEOUT, "request timed out").into_response()
-        }
+        Err(_) => exception!(code = error_code::REQUEST_TIMEOUT, "request timed out").into_response(),
     }
 }
 
 #[cfg(test)]
 mod test {
     use super::*;
+
     use axum::Router;
     use axum::body::Body;
     use axum::body::to_bytes;
@@ -47,10 +42,7 @@ mod test {
                     "done"
                 }),
             )
-            .layer(from_fn_with_state(
-                RequestTimeout(Duration::from_millis(50)),
-                request_timeout,
-            ));
+            .layer(from_fn_with_state(RequestTimeout(Duration::from_millis(50)), request_timeout));
         let request = Request::builder().uri("/").body(Body::empty()).unwrap();
         router.oneshot(request).await.unwrap()
     }

@@ -1,6 +1,8 @@
 use ian_lint::ts::function_form;
 
-use crate::support::{COMPONENT, UTIL, check};
+use crate::support::COMPONENT;
+use crate::support::UTIL;
+use crate::support::check;
 
 #[test]
 fn correct_names_pass() {

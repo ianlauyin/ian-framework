@@ -56,17 +56,12 @@ pub struct GcsClient {
 }
 
 impl GcsClient {
-    pub async fn connect_with_adc(
-        bucket_name: impl Into<String>,
-        signer_email: Option<&str>,
-    ) -> Result<Self, Exception> {
+    pub async fn connect_with_adc(bucket_name: impl Into<String>, signer_email: Option<&str>) -> Result<Self, Exception> {
         let signer = build_signer(signer_email)?;
         Self::connect(bucket_name.into(), Some(signer)).await
     }
 
-    pub async fn connect_public_with_adc(
-        bucket_name: impl Into<String>,
-    ) -> Result<Self, Exception> {
+    pub async fn connect_public_with_adc(bucket_name: impl Into<String>) -> Result<Self, Exception> {
         Self::connect(bucket_name.into(), None).await
     }
 
@@ -74,10 +69,7 @@ impl GcsClient {
         Self::connect_anonymous_to(bucket_name.into(), None).await
     }
 
-    pub async fn connect_anonymous_with_endpoint(
-        bucket_name: impl Into<String>,
-        endpoint: impl Into<String>,
-    ) -> Result<Self, Exception> {
+    pub async fn connect_anonymous_with_endpoint(bucket_name: impl Into<String>, endpoint: impl Into<String>) -> Result<Self, Exception> {
         Self::connect_anonymous_to(bucket_name.into(), Some(endpoint.into())).await
     }
 
@@ -121,8 +113,8 @@ impl GcsClient {
         let prefix = query.prefix.as_deref().unwrap_or_default();
         self.with_operation_log("list", prefix, async {
             let mut request = self.control.list_objects().set_parent(&self.bucket_path);
-            if let Some(prefix) = &query.prefix {
-                request = request.set_prefix(prefix);
+            if let Some(value) = &query.prefix {
+                request = request.set_prefix(value);
             }
             if let Some(delimiter) = &query.delimiter {
                 request = request.set_delimiter(delimiter);
@@ -133,10 +125,7 @@ impl GcsClient {
             if let Some(max) = query.max_results {
                 request = request.set_page_size(i32::try_from(max).unwrap_or(i32::MAX));
             }
-            let response = request
-                .send()
-                .await
-                .map_err(|err| to_exception("list objects failed", err))?;
+            let response = request.send().await.map_err(|err| to_exception("list objects failed", err))?;
             Ok(ListPage::from_response(response))
         })
         .await
@@ -198,40 +187,26 @@ impl GcsClient {
                     .await
                     .map_err(|err| to_exception("rewrite object failed", err))?;
                 if step.done {
-                    return step.resource.map(ObjectMeta::from).ok_or_else(|| {
-                        exception!(code = COPY_NO_OBJECT, "rewrite gave no object")
-                    });
+                    return step.resource.map(ObjectMeta::from).ok_or_else(|| exception!(code = COPY_NO_OBJECT, "rewrite gave no object"));
                 }
                 if step.rewrite_token == token {
-                    return Err(exception!(
-                        code = COPY_TOKEN_STUCK,
-                        "rewrite token did not change"
-                    ));
+                    return Err(exception!(code = COPY_TOKEN_STUCK, "rewrite token did not change"));
                 }
                 token = step.rewrite_token;
             }
-            Err(exception!(
-                code = COPY_STEP_LIMIT,
-                "rewrite did not finish within the step limit",
-            ))
+            Err(exception!(code = COPY_STEP_LIMIT, "rewrite did not finish within the step limit",))
         })
         .await
     }
 
-    pub async fn merge_object_metadata(
-        &self,
-        name: &str,
-        metadata: &BTreeMap<String, String>,
-    ) -> Result<ObjectMeta, Exception> {
+    pub async fn merge_object_metadata(&self, name: &str, metadata: &BTreeMap<String, String>) -> Result<ObjectMeta, Exception> {
         validate_object_name(name)?;
         validate_metadata(metadata)?;
         self.with_operation_log("merge_metadata", name, async {
             let mut attempt = 1;
             loop {
                 match self.merge_metadata_once(name, metadata).await {
-                    Err(err)
-                        if err.code() == PRECONDITION_FAILED && attempt < MAX_MERGE_ATTEMPTS =>
-                    {
+                    Err(err) if err.code() == PRECONDITION_FAILED && attempt < MAX_MERGE_ATTEMPTS => {
                         attempt += 1;
                     }
                     result => return result,
@@ -259,10 +234,7 @@ impl GcsClient {
 
     pub async fn move_object(&self, from: &str, to: &str) -> Result<ObjectMeta, Exception> {
         if from == to {
-            return Err(exception!(
-                code = MOVE_SAME_OBJECT,
-                "move source and destination are the same object",
-            ));
+            return Err(exception!(code = MOVE_SAME_OBJECT, "move source and destination are the same object",));
         }
         let meta = self.copy_object(from, to).await?;
         match self.delete_object(from).await {
@@ -271,12 +243,7 @@ impl GcsClient {
         }
     }
 
-    pub async fn sign_download_url(
-        &self,
-        name: &str,
-        expires_in: Duration,
-        attachment_filename: Option<&str>,
-    ) -> Result<String, Exception> {
+    pub async fn sign_download_url(&self, name: &str, expires_in: Duration, attachment_filename: Option<&str>) -> Result<String, Exception> {
         validate_object_name(name)?;
         let lifetime = validate_lifetime(expires_in)?;
         let disposition = match attachment_filename {
@@ -284,52 +251,25 @@ impl GcsClient {
             None => None,
         };
         let Some(signer) = &self.signer else {
-            return Err(exception!(
-                code = SIGNER_MISSING,
-                "a public bucket client has no URL signer"
-            ));
+            return Err(exception!(code = SIGNER_MISSING, "a public bucket client has no URL signer"));
         };
         self.with_operation_log("sign", name, async {
-            let email = signer.client_email().await.map_err(|err| {
-                exception!(code = SIGN_URL_FAILED, "sign URL failed", source = err)
-            })?;
-            let signed = signed_get(
-                &self.bucket,
-                name,
-                &email,
-                lifetime.as_secs(),
-                Utc::now(),
-                disposition.as_deref(),
-            );
+            let email = signer.client_email().await.map_err(|err| exception!(code = SIGN_URL_FAILED, "sign URL failed", source = err))?;
+            let signed = signed_get(&self.bucket, name, &email, lifetime.as_secs(), Utc::now(), disposition.as_deref());
             let raw = signer
                 .sign(signed.string_to_sign.as_str())
                 .await
-                .map_err(|err| {
-                    exception!(code = SIGN_URL_FAILED, "sign URL failed", source = err)
-                })?;
-            Ok(format!(
-                "{}&X-Goog-Signature={}",
-                signed.url,
-                hex::encode(raw)
-            ))
+                .map_err(|err| exception!(code = SIGN_URL_FAILED, "sign URL failed", source = err))?;
+            Ok(format!("{}&X-Goog-Signature={}", signed.url, hex::encode(raw)))
         })
         .await
     }
 
     async fn connect(bucket: String, signer: Option<Signer>) -> Result<Self, Exception> {
         validate_bucket(&bucket)?;
-        let build_failed = |err| {
-            exception!(
-                code = CLIENT_BUILD_FAILED,
-                "cannot build the client",
-                source = err
-            )
-        };
+        let build_failed = |err| exception!(code = CLIENT_BUILD_FAILED, "cannot build the client", source = err);
         let storage = Storage::builder().build().await.map_err(build_failed)?;
-        let control = StorageControl::builder()
-            .build()
-            .await
-            .map_err(build_failed)?;
+        let control = StorageControl::builder().build().await.map_err(build_failed)?;
         Ok(Self {
             bucket_path: format!("projects/_/buckets/{bucket}"),
             bucket,
@@ -339,18 +279,9 @@ impl GcsClient {
         })
     }
 
-    async fn connect_anonymous_to(
-        bucket: String,
-        endpoint: Option<String>,
-    ) -> Result<Self, Exception> {
+    async fn connect_anonymous_to(bucket: String, endpoint: Option<String>) -> Result<Self, Exception> {
         validate_bucket(&bucket)?;
-        let build_failed = |err| {
-            exception!(
-                code = CLIENT_BUILD_FAILED,
-                "cannot build the client",
-                source = err
-            )
-        };
+        let build_failed = |err| exception!(code = CLIENT_BUILD_FAILED, "cannot build the client", source = err);
         let credentials = anonymous::Builder::new().build();
         let mut storage = Storage::builder().with_credentials(credentials.clone());
         let mut control = StorageControl::builder().with_credentials(credentials);
@@ -369,11 +300,7 @@ impl GcsClient {
         })
     }
 
-    async fn merge_metadata_once(
-        &self,
-        name: &str,
-        metadata: &BTreeMap<String, String>,
-    ) -> Result<ObjectMeta, Exception> {
+    async fn merge_metadata_once(&self, name: &str, metadata: &BTreeMap<String, String>) -> Result<ObjectMeta, Exception> {
         let current = self
             .control
             .get_object()
@@ -385,10 +312,7 @@ impl GcsClient {
         let metageneration = current.metageneration;
         let mut merged = current.metadata;
         merged.extend(metadata.clone());
-        let object = Object::new()
-            .set_bucket(&self.bucket_path)
-            .set_name(name)
-            .set_metadata(merged);
+        let object = Object::new().set_bucket(&self.bucket_path).set_name(name).set_metadata(merged);
         let updated = self
             .control
             .update_object()
@@ -406,26 +330,15 @@ impl GcsClient {
         let message = match self.get_object_meta(from).await {
             Ok(Some(_)) => match self.delete_object(to).await {
                 Ok(()) => return delete_err,
-                Err(cleanup_err) => format!(
-                    "move left the object at both names after {}",
-                    cleanup_err.code()
-                ),
+                Err(cleanup_err) => format!("move left the object at both names after {}", cleanup_err.code()),
             },
             Ok(None) => "move left the object only at the destination".to_owned(),
-            Err(check_err) => format!(
-                "move may have left the object at both names after {}",
-                check_err.code()
-            ),
+            Err(check_err) => format!("move may have left the object at both names after {}", check_err.code()),
         };
         exception!(code = kind, message, source = delete_err)
     }
 
-    async fn with_operation_log<T>(
-        &self,
-        operation: &str,
-        object: &str,
-        work: impl Future<Output = Result<T, Exception>>,
-    ) -> Result<T, Exception> {
+    async fn with_operation_log<T>(&self, operation: &str, object: &str, work: impl Future<Output = Result<T, Exception>>) -> Result<T, Exception> {
         let started = Instant::now();
         let result = work.await;
         if let Err(err) = &result
@@ -439,25 +352,15 @@ impl GcsClient {
 
 impl fmt::Debug for GcsClient {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.debug_struct("GcsClient")
-            .field("bucket", &self.bucket)
-            .finish_non_exhaustive()
+        f.debug_struct("GcsClient").field("bucket", &self.bucket).finish_non_exhaustive()
     }
 }
 
-pub fn operation_log_event(
-    operation: &str,
-    object: &str,
-    bucket: &str,
-    err: &Exception,
-) -> Option<LogEvent> {
+pub fn operation_log_event(operation: &str, object: &str, bucket: &str, err: &Exception) -> Option<LogEvent> {
     if err.code() == RESOURCE_NOT_FOUND {
         return None;
     }
-    Some(
-        LogEvent::error(format!("GCS/{operation}:/{object}"), String::from(err))
-            .with_extra("bucket", bucket),
-    )
+    Some(LogEvent::error(format!("GCS/{operation}:/{object}"), String::from(err)).with_extra("bucket", bucket))
 }
 
 pub fn none_if_not_found<T>(result: Result<T, Exception>) -> Result<Option<T>, Exception> {
@@ -482,6 +385,7 @@ mod test {
     use tokio::time::timeout;
 
     use super::*;
+
     use crate::gcp::storage::BUCKET_NAME_INVALID;
     use crate::logging::LogLevel;
 
@@ -521,21 +425,12 @@ mod test {
         let _lock = ENV_LOCK.lock().await;
         let _credentials = EnvRestore::remove("GOOGLE_APPLICATION_CREDENTIALS");
         let _project = EnvRestore::remove("GOOGLE_CLOUD_PROJECT");
-        let client = timeout(
-            Duration::from_secs(5),
-            GcsClient::connect_anonymous("my-bucket"),
-        )
-        .await
-        .expect("anonymous connect must not wait for the metadata server")
-        .unwrap();
-        assert_eq!(
-            client.public_url("notes.txt").unwrap(),
-            "https://storage.googleapis.com/my-bucket/notes.txt"
-        );
-        let err = client
-            .sign_download_url("notes.txt", Duration::from_secs(60), None)
+        let client = timeout(Duration::from_secs(5), GcsClient::connect_anonymous("my-bucket"))
             .await
-            .unwrap_err();
+            .expect("anonymous connect must not wait for the metadata server")
+            .unwrap();
+        assert_eq!(client.public_url("notes.txt").unwrap(), "https://storage.googleapis.com/my-bucket/notes.txt");
+        let err = client.sign_download_url("notes.txt", Duration::from_secs(60), None).await.unwrap_err();
         assert_eq!(err.code(), SIGNER_MISSING);
     }
 
@@ -544,13 +439,10 @@ mod test {
         let _lock = ENV_LOCK.lock().await;
         let _credentials = EnvRestore::remove("GOOGLE_APPLICATION_CREDENTIALS");
         let _project = EnvRestore::set("GOOGLE_CLOUD_PROJECT", "test-project");
-        timeout(
-            Duration::from_secs(5),
-            GcsClient::connect_anonymous("my-bucket"),
-        )
-        .await
-        .expect("anonymous connect must not wait for the metadata server")
-        .unwrap();
+        timeout(Duration::from_secs(5), GcsClient::connect_anonymous("my-bucket"))
+            .await
+            .expect("anonymous connect must not wait for the metadata server")
+            .unwrap();
     }
 
     #[tokio::test]
@@ -568,25 +460,15 @@ mod test {
         let server = thread::spawn(move || {
             let (mut stream, _) = listener.accept().unwrap();
             let mut buf = [0_u8; 1024];
-            let _ = stream.read(&mut buf);
-            stream
-                .write_all(b"HTTP/1.1 404 Not Found\r\ncontent-length: 0\r\n\r\n")
-                .unwrap();
+            let _: Result<usize, _> = stream.read(&mut buf);
+            stream.write_all(b"HTTP/1.1 404 Not Found\r\ncontent-length: 0\r\n\r\n").unwrap();
         });
-        let client =
-            GcsClient::connect_anonymous_with_endpoint("my-bucket", format!("http://{addr}"))
-                .await
-                .unwrap();
-        let _ = timeout(Duration::from_secs(5), client.read_object("notes.txt"))
+        let client = GcsClient::connect_anonymous_with_endpoint("my-bucket", format!("http://{addr}")).await.unwrap();
+        let _: Result<_, _> = timeout(Duration::from_secs(5), client.read_object("notes.txt")).await.expect("the read must use the given endpoint");
+        timeout(Duration::from_secs(5), task::spawn_blocking(move || server.join().unwrap()))
             .await
-            .expect("the read must use the given endpoint");
-        timeout(
-            Duration::from_secs(5),
-            task::spawn_blocking(move || server.join().unwrap()),
-        )
-        .await
-        .expect("the local endpoint must receive the read")
-        .unwrap();
+            .expect("the local endpoint must receive the read")
+            .unwrap();
     }
 
     struct EnvRestore {
@@ -608,10 +490,7 @@ mod test {
             unsafe {
                 env::set_var(name, value);
             }
-            Self {
-                name,
-                value: previous,
-            }
+            Self { name, value: previous }
         }
     }
 

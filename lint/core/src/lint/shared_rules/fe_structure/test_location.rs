@@ -8,7 +8,7 @@ use crate::lint::rule::Rule;
 
 pub const RULE: Rule = Rule {
     id: "test-location",
-    reason: Some("A test is easy to match with its source only when its folder path in `tests/` is the same as in `src/`."),
+    reason: Some("A test is easy to match with its source only when its folder path in `test/` is the same as in `src/`."),
 };
 
 pub fn diagnose(_root: &Path, files: &FileTree) -> Vec<Diagnostic> {
@@ -30,11 +30,11 @@ fn diagnose_test(files: &FileTree, path: &Path) -> Option<Diagnostic> {
     let folder = path.parent()?;
     let test_root = folder
         .ancestors()
-        .find(|dir| dir.ends_with("tests") && dir.parent().is_some_and(|package| files.has_dir(&package.join("src"))));
+        .find(|dir| dir.ends_with("test") && dir.parent().is_some_and(|package| files.has_dir(&package.join("src"))));
 
     let Some(test_root) = test_root else {
-        let problem = "This test is not in the `tests/` folder next to `src/`.";
-        let fix = "Move it to `tests/`, with the folder path of its source: the test of `src/util/format.ts` is `tests/util/format.test.ts`.";
+        let problem = "This test is not in the `test/` folder next to `src/`.";
+        let fix = "Move it to `test/`, with the folder path of its source: the test of `src/util/format.ts` is `test/util/format.test.ts`.";
         return Some(Diagnostic::ian_lint(path, 1, 1, RULE, problem, fix));
     };
 
@@ -43,6 +43,6 @@ fn diagnose_test(files: &FileTree, path: &Path) -> Option<Diagnostic> {
         return None;
     }
     let problem = format!("This test has no source folder: `{}` does not exist.", src_folder.display());
-    let fix = "Move it to the folder in `tests/` that has the folder path of its source in `src/`.";
+    let fix = "Move it to the folder in `test/` that has the folder path of its source in `src/`.";
     Some(Diagnostic::ian_lint(path, 1, 1, RULE, problem, fix))
 }

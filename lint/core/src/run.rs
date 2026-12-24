@@ -1,10 +1,14 @@
 use std::collections::BTreeMap;
 use std::env;
-use std::io::{IsTerminal as _, stderr, stdout};
+use std::io::IsTerminal as _;
+use std::io::stderr;
+use std::io::stdout;
 use std::path::PathBuf;
 use std::process::ExitCode;
 
-use crate::color::{GREEN, RED, paint};
+use crate::color::GREEN;
+use crate::color::RED;
+use crate::color::paint;
 use crate::lint::lint;
 use crate::lint::rule::Rules;
 

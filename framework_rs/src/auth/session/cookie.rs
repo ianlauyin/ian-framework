@@ -13,10 +13,7 @@ pub struct SessionCookie {
 
 impl SessionCookie {
     pub fn new(name: impl Into<String>, ttl_secs: u64) -> Self {
-        Self {
-            name: name.into(),
-            ttl_secs,
-        }
+        Self { name: name.into(), ttl_secs }
     }
 
     pub fn name(&self) -> &str {
@@ -28,10 +25,7 @@ impl SessionCookie {
     }
 
     pub fn set(&self, token: &str) -> String {
-        format!(
-            "{}={token}; {ATTRIBUTES}; Max-Age={}",
-            self.name, self.ttl_secs
-        )
+        format!("{}={token}; {ATTRIBUTES}; Max-Age={}", self.name, self.ttl_secs)
     }
 
     pub fn clear(&self) -> String {
@@ -42,6 +36,7 @@ impl SessionCookie {
 #[cfg(test)]
 mod test {
     use super::*;
+
     use axum::http::header::COOKIE;
 
     fn headers(cookie: &str) -> HeaderMap {
@@ -54,24 +49,15 @@ mod test {
     fn set_and_clear_share_the_attributes() {
         let cookie = SessionCookie::new("sid", 3600);
         assert_eq!(cookie.name(), "sid");
-        assert_eq!(
-            cookie.set("abc"),
-            "sid=abc; HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age=3600"
-        );
-        assert_eq!(
-            cookie.clear(),
-            "sid=; HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age=0"
-        );
+        assert_eq!(cookie.set("abc"), "sid=abc; HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age=3600");
+        assert_eq!(cookie.clear(), "sid=; HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age=0");
     }
 
     #[test]
     fn read_gives_only_a_token_of_the_named_cookie() {
         let cookie = SessionCookie::new("sid", 3600);
         let token = "a".repeat(64);
-        assert_eq!(
-            cookie.read(&headers(&format!("theme=dark; sid={token}"))),
-            Some(token.as_str())
-        );
+        assert_eq!(cookie.read(&headers(&format!("theme=dark; sid={token}"))), Some(token.as_str()));
         assert_eq!(cookie.read(&headers(&format!("other={token}"))), None);
         assert_eq!(cookie.read(&headers("sid=missing")), None);
         assert_eq!(cookie.read(&HeaderMap::new()), None);

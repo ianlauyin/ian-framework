@@ -21,6 +21,7 @@ pub(crate) fn to_exception(message: &'static str, err: sqlx::Error) -> Exception
     exception!(code = error_code(&err), message, source = err)
 }
 
+#[allow(clippy::wildcard_enum_match_arm, reason = "`sqlx::Error` is non-exhaustive, and each other error is a failed query.")]
 fn error_code(err: &sqlx::Error) -> &'static str {
     match err {
         sqlx::Error::RowNotFound => DB_NOT_FOUND,
@@ -37,10 +38,7 @@ fn error_code(err: &sqlx::Error) -> &'static str {
         | sqlx::Error::ColumnNotFound(_)
         | sqlx::Error::ColumnIndexOutOfBounds { .. }
         | sqlx::Error::TypeNotFound { .. } => DB_INVALID_QUERY,
-        sqlx::Error::Io(_)
-        | sqlx::Error::Tls(_)
-        | sqlx::Error::PoolTimedOut
-        | sqlx::Error::PoolClosed => DB_CONNECT_FAILED,
+        sqlx::Error::Io(_) | sqlx::Error::Tls(_) | sqlx::Error::PoolTimedOut | sqlx::Error::PoolClosed => DB_CONNECT_FAILED,
         _ => DB_QUERY_FAILED,
     }
 }

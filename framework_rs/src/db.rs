@@ -13,6 +13,16 @@ pub use sqlx::postgres::PgPoolOptions;
 pub use sqlx::postgres::PgRow;
 pub use sqlx::types::Json;
 
+pub use crate::delete;
+pub use crate::insert;
+pub use crate::insert_batch;
+pub use crate::select_all;
+pub use crate::select_all_for_update;
+pub use crate::select_one;
+pub use crate::select_one_for_update;
+pub use crate::sql;
+pub use crate::update;
+
 pub use connection::executor::Executor;
 pub use connection::pool::Db;
 pub use connection::pool::parse_url;
@@ -33,16 +43,6 @@ pub use expr::condition::Condition;
 pub use expr::order::Order;
 pub use model::Model;
 pub use query::raw::RawQuery;
-
-pub use crate::delete;
-pub use crate::insert;
-pub use crate::insert_batch;
-pub use crate::select_all;
-pub use crate::select_all_for_update;
-pub use crate::select_one;
-pub use crate::select_one_for_update;
-pub use crate::sql;
-pub use crate::update;
 
 #[doc(hidden)]
 pub mod __private {

@@ -18,7 +18,9 @@ use tower::ServiceExt as _;
 use ian_framework_rs::exception;
 use ian_framework_rs::exception::Exception;
 use ian_framework_rs::http::error_code;
-use ian_framework_rs::http::middleware::access_log::*;
+use ian_framework_rs::http::middleware::access_log::AccessLog;
+use ian_framework_rs::http::middleware::access_log::CANCELLED;
+use ian_framework_rs::http::middleware::access_log::access_log;
 use ian_framework_rs::logging::LogEvent;
 use ian_framework_rs::logging::LogLevel;
 
@@ -43,11 +45,7 @@ async fn enrich(log: AccessLog) -> StatusCode {
 }
 
 async fn hidden_error() -> Result<(), Exception> {
-    Err(exception!(
-        code = "MY_CODE",
-        "db down",
-        source = exception!(code = "DB_ERROR", "secret detail"),
-    ))
+    Err(exception!(code = "MY_CODE", "db down", source = exception!(code = "DB_ERROR", "secret detail"),))
 }
 
 async fn client_error() -> Result<(), Exception> {
@@ -68,12 +66,7 @@ fn app() -> axum::Router {
 fn recorded(request_url: &str) -> LogEvent {
     let mut events: Vec<_> = buffered_events(global_logger())
         .into_iter()
-        .filter(|event| {
-            event
-                .context
-                .get("request_url")
-                .is_some_and(|url| *url == request_url)
-        })
+        .filter(|event| event.context.get("request_url").is_some_and(|url| *url == request_url))
         .collect();
     assert_eq!(events.len(), 1);
     events.remove(0)
@@ -103,21 +96,13 @@ async fn post_body(uri: &str, content_type: &str, body: String) -> (StatusCode, 
 }
 
 async fn send(app: axum::Router, uri: &str) -> Response {
-    app.oneshot(Request::builder().uri(uri).body(Body::empty()).unwrap())
-        .await
-        .unwrap()
+    app.oneshot(Request::builder().uri(uri).body(Body::empty()).unwrap()).await.unwrap()
 }
 
 #[tokio::test]
 async fn middleware_records_the_request_schema() {
     let response = app()
-        .oneshot(
-            Request::builder()
-                .uri("/status/204?token=secret")
-                .header("x-request-id", "req-1")
-                .body(Body::empty())
-                .unwrap(),
-        )
+        .oneshot(Request::builder().uri("/status/204?token=secret").header("x-request-id", "req-1").body(Body::empty()).unwrap())
         .await
         .unwrap();
     assert_eq!(response.status(), StatusCode::NO_CONTENT);
@@ -185,16 +170,8 @@ async fn middleware_masks_the_request_url() {
 #[tokio::test]
 async fn middleware_levels_follow_the_status() {
     let router = app();
-    assert_eq!(
-        send(router.clone(), "/status/404?case=levels")
-            .await
-            .status(),
-        StatusCode::NOT_FOUND
-    );
-    assert_eq!(
-        send(router, "/status/503?case=levels").await.status(),
-        StatusCode::SERVICE_UNAVAILABLE
-    );
+    assert_eq!(send(router.clone(), "/status/404?case=levels").await.status(), StatusCode::NOT_FOUND);
+    assert_eq!(send(router, "/status/503?case=levels").await.status(), StatusCode::SERVICE_UNAVAILABLE);
     assert_eq!(recorded("/status/404?case=levels").level, LogLevel::Warn);
     assert_eq!(recorded("/status/503?case=levels").level, LogLevel::Error);
 }
@@ -203,10 +180,7 @@ async fn middleware_levels_follow_the_status() {
 async fn a_hidden_exception_logs_its_trace_and_not_to_the_client() {
     let response = send(app(), "/hidden-error").await;
     assert_eq!(response.status(), StatusCode::INTERNAL_SERVER_ERROR);
-    assert_eq!(
-        body_text(response).await,
-        r#"{"message":"internal server error"}"#
-    );
+    assert_eq!(body_text(response).await, r#"{"message":"internal server error"}"#);
     let event = recorded("/hidden-error");
     assert_eq!(event.level, LogLevel::Error);
     let message = event.error_message.as_deref().unwrap();
@@ -323,9 +297,7 @@ async fn each_db_op_in_a_request_writes_a_linked_event_and_adds_to_the_totals() 
     }
 
     global_logger();
-    let pool = PgPoolOptions::new()
-        .connect_lazy("postgres://postgres:postgres@127.0.0.1:1/postgres")
-        .unwrap();
+    let pool = PgPoolOptions::new().connect_lazy("postgres://postgres:postgres@127.0.0.1:1/postgres").unwrap();
     let db = Db::from_pool(pool);
 
     let ok_db = db.clone();
@@ -361,53 +333,26 @@ async fn each_db_op_in_a_request_writes_a_linked_event_and_adds_to_the_totals() 
     assert!(ok_event.extra.contains_key("db_ms"));
     let ok_op_events: Vec<_> = buffered_events(global_logger())
         .into_iter()
-        .filter(|event| {
-            event
-                .context
-                .get("request_id")
-                .is_some_and(|id| *id == ok_event.id.as_str())
-        })
+        .filter(|event| event.context.get("request_id").is_some_and(|id| *id == ok_event.id.as_str()))
         .collect();
     assert_eq!(ok_op_events.len(), 1);
     assert_eq!(ok_op_events[0].action, "DB/insert_batch");
     assert_eq!(ok_op_events[0].level, LogLevel::Info);
-    assert_eq!(
-        ok_op_events[0].extra.get("table"),
-        Some(&LogValue::from("scope_test_rows"))
-    );
+    assert_eq!(ok_op_events[0].extra.get("table"), Some(&LogValue::from("scope_test_rows")));
 
     let response = send(app, "/db-err?case=scope-err").await;
     assert_eq!(response.status(), StatusCode::INTERNAL_SERVER_ERROR);
     let err_event = recorded("/db-err?case=scope-err");
-    assert_eq!(
-        err_event.extra.get("db_count"),
-        Some(&LogValue::from(1_u64))
-    );
+    assert_eq!(err_event.extra.get("db_count"), Some(&LogValue::from(1_u64)));
     assert!(err_event.extra.contains_key("db_ms"));
-    assert!(
-        err_event
-            .error_message
-            .as_deref()
-            .is_some_and(|msg| msg.contains(DB_INVALID_QUERY))
-    );
+    assert!(err_event.error_message.as_deref().is_some_and(|msg| msg.contains(DB_INVALID_QUERY)));
     let err_op_events: Vec<_> = buffered_events(global_logger())
         .into_iter()
-        .filter(|event| {
-            event
-                .context
-                .get("request_id")
-                .is_some_and(|id| *id == err_event.id.as_str())
-        })
+        .filter(|event| event.context.get("request_id").is_some_and(|id| *id == err_event.id.as_str()))
         .collect();
     assert_eq!(err_op_events.len(), 1);
     assert_eq!(err_op_events[0].action, "DB/delete");
     assert_eq!(err_op_events[0].level, LogLevel::Error);
-    assert_eq!(
-        err_op_events[0].error_message.as_deref(),
-        Some(DB_INVALID_QUERY)
-    );
-    assert_eq!(
-        err_op_events[0].extra.get("table"),
-        Some(&LogValue::from("scope_test_rows"))
-    );
+    assert_eq!(err_op_events[0].error_message.as_deref(), Some(DB_INVALID_QUERY));
+    assert_eq!(err_op_events[0].extra.get("table"), Some(&LogValue::from("scope_test_rows")));
 }

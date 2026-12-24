@@ -17,34 +17,19 @@ pub struct SessionConfig {
 impl SessionConfig {
     pub fn check(&self) -> Result<(), Exception> {
         if self.ttl_secs == 0 {
-            return Err(exception!(
-                code = SESSION_CONFIG_INVALID,
-                "session ttl is zero"
-            ));
+            return Err(exception!(code = SESSION_CONFIG_INVALID, "session ttl is zero"));
         }
         if self.ttl_secs > MAX_TTL_SECS {
-            return Err(exception!(
-                code = SESSION_CONFIG_INVALID,
-                "session ttl is more than 400 days"
-            ));
+            return Err(exception!(code = SESSION_CONFIG_INVALID, "session ttl is more than 400 days"));
         }
         if self.absolute_ttl_secs < self.ttl_secs {
-            return Err(exception!(
-                code = SESSION_CONFIG_INVALID,
-                "session absolute ttl is less than the session ttl"
-            ));
+            return Err(exception!(code = SESSION_CONFIG_INVALID, "session absolute ttl is less than the session ttl"));
         }
         if self.max_sessions_per_subject == 0 {
-            return Err(exception!(
-                code = SESSION_CONFIG_INVALID,
-                "session max sessions per subject is zero"
-            ));
+            return Err(exception!(code = SESSION_CONFIG_INVALID, "session max sessions per subject is zero"));
         }
         if !is_cookie_name(&self.cookie_name) {
-            return Err(exception!(
-                code = SESSION_CONFIG_INVALID,
-                "session cookie name is not valid"
-            ));
+            return Err(exception!(code = SESSION_CONFIG_INVALID, "session cookie name is not valid"));
         }
         Ok(())
     }
@@ -63,10 +48,7 @@ impl Default for SessionConfig {
 }
 
 fn is_cookie_name(name: &str) -> bool {
-    !name.is_empty()
-        && name
-            .bytes()
-            .all(|byte| byte.is_ascii_graphic() && !b"()<>@,;:\\\"/[]?={}".contains(&byte))
+    !name.is_empty() && name.bytes().all(|byte| byte.is_ascii_graphic() && !b"()<>@,;:\\\"/[]?={}".contains(&byte))
 }
 
 #[cfg(test)]

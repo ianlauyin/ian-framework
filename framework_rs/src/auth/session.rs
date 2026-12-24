@@ -28,9 +28,7 @@ pub struct Session<T = String> {
 
 impl<T: fmt::Debug> fmt::Debug for Session<T> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.debug_struct("Session")
-            .field("subject", &self.subject)
-            .finish_non_exhaustive()
+        f.debug_struct("Session").field("subject", &self.subject).finish_non_exhaustive()
     }
 }
 
@@ -38,8 +36,7 @@ impl<S: Send + Sync, T: Clone + Send + Sync + 'static> FromRequestParts<S> for S
     type Rejection = Exception;
 
     async fn from_request_parts(parts: &mut Parts, state: &S) -> Result<Self, Exception> {
-        let session =
-            <Self as OptionalFromRequestParts<S>>::from_request_parts(parts, state).await?;
+        let session = <Self as OptionalFromRequestParts<S>>::from_request_parts(parts, state).await?;
         session.ok_or_else(|| exception!(code = error_code::UNAUTHORIZED, "unauthorized"))
     }
 }
@@ -55,6 +52,7 @@ impl<S: Send + Sync, T: Clone + Send + Sync + 'static> OptionalFromRequestParts<
 #[cfg(test)]
 mod test {
     use super::*;
+
     use axum::http::Request;
 
     fn parts(change: impl FnOnce(&mut Parts)) -> Parts {
@@ -71,15 +69,11 @@ mod test {
     }
 
     async fn required(parts: &mut Parts) -> Result<Session, &'static str> {
-        <Session as FromRequestParts<()>>::from_request_parts(parts, &())
-            .await
-            .map_err(|err| err.code())
+        <Session as FromRequestParts<()>>::from_request_parts(parts, &()).await.map_err(|err| err.code())
     }
 
     async fn optional(parts: &mut Parts) -> Result<Option<Session>, &'static str> {
-        <Session as OptionalFromRequestParts<()>>::from_request_parts(parts, &())
-            .await
-            .map_err(|err| err.code())
+        <Session as OptionalFromRequestParts<()>>::from_request_parts(parts, &()).await.map_err(|err| err.code())
     }
 
     #[tokio::test]

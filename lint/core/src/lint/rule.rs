@@ -15,7 +15,7 @@ pub struct Rule {
 
 /// A rule that needs more than one file. It loops over the file tree itself. The root is an absolute path: a rule can
 /// use it to read a folder that is not in the tree.
-pub type FeDiagnose = fn(&Path, &FileTree) -> Vec<Diagnostic>;
+pub type StructureDiagnose = fn(&Path, &FileTree) -> Vec<Diagnostic>;
 /// The arguments are the path and the size in bytes of an image.
 pub type ImageDiagnose = fn(&Path, u64) -> Vec<Diagnostic>;
 pub type CssDiagnose = fn(&Path, &CssFile) -> Vec<Diagnostic>;
@@ -27,7 +27,10 @@ pub type TsDiagnose = fn(&Path, &TsFile) -> Vec<Diagnostic>;
 /// Each path that a rule gets is relative to the root: the package folder or the crate folder.
 #[derive(Default)]
 pub struct Rules<'a> {
-    pub fe: &'a [FeDiagnose],
+    /// Runs only on a frontend package.
+    pub fe_structure: &'a [StructureDiagnose],
+    /// Runs only on a backend crate.
+    pub rs_structure: &'a [StructureDiagnose],
     pub image: &'a [ImageDiagnose],
     pub css: &'a [CssDiagnose],
     pub rs: &'a [RsDiagnose],

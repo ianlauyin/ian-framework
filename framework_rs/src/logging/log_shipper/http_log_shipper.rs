@@ -27,28 +27,17 @@ pub struct HttpLogShipper {
 }
 
 impl HttpLogShipper {
+    #[allow(clippy::needless_pass_by_value, reason = "The callers pass an owned value, and a reference changes the public API.")]
     pub fn new(app: &'static str, endpoint: String, post_api_key: &str) -> Result<Self, Exception> {
         let mut post_api_key =
-            HeaderValue::from_str(&format!("Bearer {post_api_key}")).map_err(|err| {
-                exception!(
-                    code = API_KEY_HEADER_INVALID,
-                    "post API key is not a valid header value",
-                    source = err,
-                )
-            })?;
+            HeaderValue::from_str(&format!("Bearer {post_api_key}")).map_err(|err| exception!(code = API_KEY_HEADER_INVALID, "post API key is not a valid header value", source = err,))?;
         post_api_key.set_sensitive(true);
         let http = reqwest::Client::builder()
             .connect_timeout(SHIP_TIMEOUT)
             .timeout(SHIP_TIMEOUT)
             .redirect(Policy::none())
             .build()
-            .map_err(|err| {
-                exception!(
-                    code = HTTP_CLIENT_BUILD_FAILED,
-                    "log shipper HTTP client cannot be built",
-                    source = err.without_url(),
-                )
-            })?;
+            .map_err(|err| exception!(code = HTTP_CLIENT_BUILD_FAILED, "log shipper HTTP client cannot be built", source = err.without_url(),))?;
         tracing::info!(app = %app, "log shipping posts to the log server");
         Ok(Self {
             inner: Arc::new(Inner {
@@ -66,18 +55,9 @@ impl HttpLogShipper {
 }
 
 impl LogShipper for HttpLogShipper {
-    fn ship<'a>(
-        &'a self,
-        events: &'a [LogEvent],
-    ) -> Pin<Box<dyn Future<Output = Result<(), Exception>> + Send + 'a>> {
+    fn ship<'a>(&'a self, events: &'a [LogEvent]) -> Pin<Box<dyn Future<Output = Result<(), Exception>> + Send + 'a>> {
         Box::pin(async move {
-            let body = serde_json::to_string(&Batch { events }).map_err(|err| {
-                exception!(
-                    code = LOG_ENCODE_FAILED,
-                    "log batch is not json",
-                    source = err
-                )
-            })?;
+            let body = serde_json::to_string(&Batch { events }).map_err(|err| exception!(code = LOG_ENCODE_FAILED, "log batch is not json", source = err))?;
             let request = self
                 .inner
                 .http
@@ -87,15 +67,8 @@ impl LogShipper for HttpLogShipper {
                 .header(AUTHORIZATION, self.inner.post_api_key.clone());
             match request.body(body).send().await {
                 Ok(response) if response.status().is_success() => Ok(()),
-                Ok(_) => Err(exception!(
-                    code = LOG_SHIP_FAILED,
-                    "log server refused the batch"
-                )),
-                Err(err) => Err(exception!(
-                    code = LOG_SHIP_FAILED,
-                    "cannot reach the log server",
-                    source = err.without_url(),
-                )),
+                Ok(_) => Err(exception!(code = LOG_SHIP_FAILED, "log server refused the batch")),
+                Err(err) => Err(exception!(code = LOG_SHIP_FAILED, "cannot reach the log server", source = err.without_url(),)),
             }
         })
     }
@@ -129,9 +102,7 @@ mod test {
 
     #[test]
     fn invalid_post_api_key_returns_an_exception() {
-        let err = HttpLogShipper::new("api", "https://logs.example".to_owned(), "log\u{7f}key")
-            .err()
-            .unwrap();
+        let err = HttpLogShipper::new("api", "https://logs.example".to_owned(), "log\u{7f}key").err().unwrap();
         assert_eq!(err.code(), "API_KEY_HEADER_INVALID");
         assert!(err.message().contains("not a valid header value"));
         assert!(!format!("{err:?}").contains("log\u{7f}key"));
@@ -139,10 +110,7 @@ mod test {
 
     #[test]
     fn debug_hides_the_post_api_key() {
-        let debug = format!(
-            "{:?}",
-            HttpLogShipper::new("api", "https://logs.example".to_owned(), "log-post-key").unwrap()
-        );
+        let debug = format!("{:?}", HttpLogShipper::new("api", "https://logs.example".to_owned(), "log-post-key").unwrap());
         assert!(!debug.contains("log-post-key"));
         assert!(debug.contains("post_api_key: \"***\""));
     }

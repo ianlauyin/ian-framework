@@ -1,7 +1,11 @@
 use std::fmt;
-use std::path::{Path, PathBuf};
+use std::path::Path;
+use std::path::PathBuf;
 
-use crate::color::{CYAN, GREEN, RED, paint};
+use crate::color::CYAN;
+use crate::color::GREEN;
+use crate::color::RED;
+use crate::color::paint;
 use crate::lint::rule::Rule;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
@@ -71,9 +75,12 @@ impl Diagnostic {
 
 #[cfg(test)]
 mod tests {
-    use std::path::{Path, PathBuf};
+    use std::path::Path;
+    use std::path::PathBuf;
 
-    use super::{Diagnostic, Linter};
+    use super::Diagnostic;
+    use super::Linter;
+
     use crate::lint::rule::Rule;
 
     fn ian_lint() -> Diagnostic {

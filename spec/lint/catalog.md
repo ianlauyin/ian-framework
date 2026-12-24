@@ -3,7 +3,7 @@ The folders agree with the crates of `lint/`. `core/shared_rules` is the module 
 | File | Scope |
 |---|---|
 | `linters-and-rule-lists.md` | The three linters, their rule lists, and the two sides of a project |
-| `source-layout.md` | The crates of the `lint` workspace and the layout of the rules |
+| `source-layout.md` | The crates of `lint/`, the layout of the rules, and the abstraction layer of the files |
 
 ## Core
 
@@ -20,16 +20,15 @@ The folders agree with the crates of `lint/`. `core/shared_rules` is the module 
 
 | File | Scope |
 |---|---|
-| `core/shared_rules/class-and-declaration-order.md` | `declaration-order`, `override-method-order`, and `private-method-last` |
-| `core/shared_rules/comments.md` | `no-comment` and the comments that it permits |
-| `core/shared_rules/file-place-and-test-files.md` | The place of a file, the test files, the test items, and `file-name` |
-| `core/shared_rules/rust-env-and-config.md` | `env-name`, `std-env`, and `config-import` |
+| `core/shared_rules/class-method-order.md` | `class-method-order` |
+| `core/shared_rules/file-place-and-test-files.md` | The place of a file, the test files, the test items, `file-name`, and `nested-package` |
+| `core/shared_rules/rust-env-and-config.md` | `env-access` and `config-access` |
 | `core/shared_rules/rust-errors.md` | `result-type`, `exception-code`, and `no-panic` |
-| `core/shared_rules/rust-imports.md` | `import-order`, `no-framework-alias`, `ops-import`, and `single-import` |
-| `core/shared_rules/rust-items.md` | `impl-order`, `inherent-impl`, `private-static`, and `cfg-on-mod` |
-| `core/shared_rules/tests.md` | `test-location` and `test-mod` |
-| `core/shared_rules/typescript-declarations.md` | The top-level constants and `function-form` |
-| `core/shared_rules/typescript-style-rules.md` | `const-name`, the class and object forms, `round-scale`, `effect-explicit-dependencies`, `image-bytes`, and `log-secret-param` |
+| `core/shared_rules/rust-imports.md` | `import-group-order`, `no-import-alias`, and `ops-import` |
+| `core/shared_rules/rust-items.md` | `type-impl-group`, `cfg-on-mod`, and `nested-crate` |
+| `core/shared_rules/tests.md` | `test-location` and `test-mod-name-and-place` |
+| `core/shared_rules/typescript-declarations.md` | The top-level constants, `const-name`, `function-form`, and `component-signature` |
+| `core/shared_rules/typescript-style-rules.md` | The class and object forms, `image-bytes`, and `log-secret-param` |
 
 ## Project
 
@@ -39,7 +38,8 @@ The crate is `linter/project`.
 |---|---|
 | `project/ajax-files.md` | `ajax-name` and the ajax files below `util/ajax` |
 | `project/ajax-tree-and-api-router.md` | `ajax-tree` and `router-folder`: the ajax tree and the API router |
-| `project/components.md` | `component-folder`, `component-signature`, `jsx-prop-read`, and `layer-import` |
+| `project/comments.md` | `no-comment` and the comments that it permits |
+| `project/components.md` | `component-folder`, `jsx-prop-read`, and `layer-import` |
 | `project/css-rules.md` | `nested-selector`, `single-root-selector`, `global-prefix`, `page-css`, `component-root-tag`, and `css-import` |
 | `project/modules.md` | `module-shape` and `module-registration` |
 | `project/pages.md` | `page-context` and `page-import` |

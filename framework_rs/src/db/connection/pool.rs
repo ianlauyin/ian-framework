@@ -23,21 +23,12 @@ impl Db {
         Self::connect_with(connect_options, options).await
     }
 
-    pub async fn connect_with(
-        connect_options: PgConnectOptions,
-        pool_options: PgPoolOptions,
-    ) -> Result<Self, Exception> {
+    pub async fn connect_with(connect_options: PgConnectOptions, pool_options: PgPoolOptions) -> Result<Self, Exception> {
         with_db_log("DB/connect", None, async {
             let pool = pool_options
                 .connect_with(connect_options)
                 .await
-                .map_err(|err| {
-                    exception!(
-                        code = DB_CONNECT_FAILED,
-                        "cannot connect to postgresql",
-                        source = err
-                    )
-                })?;
+                .map_err(|err| exception!(code = DB_CONNECT_FAILED, "cannot connect to postgresql", source = err))?;
             Ok(Self { pool })
         })
         .await
@@ -53,11 +44,7 @@ impl Db {
 
     pub async fn begin(&self) -> Result<Tx<'_>, Exception> {
         with_db_log("DB/begin", None, async {
-            let inner = self
-                .pool
-                .begin()
-                .await
-                .map_err(|err| to_exception("begin transaction failed", err))?;
+            let inner = self.pool.begin().await.map_err(|err| to_exception("begin transaction failed", err))?;
             Ok(Tx::new(inner))
         })
         .await
@@ -74,7 +61,7 @@ impl Db {
                 Ok(value)
             }
             Err(err) => {
-                let _ = tx.rollback().await;
+                let _: Result<(), _> = tx.rollback().await;
                 Err(err)
             }
         }
@@ -82,13 +69,10 @@ impl Db {
 
     pub async fn migrate_sqlx(&self, migrator: &Migrator) -> Result<(), Exception> {
         with_db_log("DB/migrate", None, async {
-            migrator.run(&self.pool).await.map_err(|err| {
-                exception!(
-                    code = DB_MIGRATION_FAILED,
-                    "database migration failed",
-                    source = err
-                )
-            })
+            migrator
+                .run(&self.pool)
+                .await
+                .map_err(|err| exception!(code = DB_MIGRATION_FAILED, "database migration failed", source = err))
         })
         .await
     }
@@ -100,13 +84,9 @@ impl Db {
 
 pub fn parse_url(url: &str) -> Result<PgConnectOptions, Exception> {
     if !url.starts_with("postgres://") && !url.starts_with("postgresql://") {
-        return Err(exception!(
-            code = DB_URL_INVALID,
-            "postgresql url is not valid"
-        ));
+        return Err(exception!(code = DB_URL_INVALID, "postgresql url is not valid"));
     }
-    url.parse()
-        .map_err(|_err| exception!(code = DB_URL_INVALID, "postgresql url is not valid"))
+    url.parse().map_err(|_err| exception!(code = DB_URL_INVALID, "postgresql url is not valid"))
 }
 
 #[cfg(test)]

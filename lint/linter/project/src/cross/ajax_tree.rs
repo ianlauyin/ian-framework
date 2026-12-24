@@ -5,7 +5,8 @@ use ian_lint_core::file::path::PathExt as _;
 use ian_lint_core::file_tree::FileTree;
 use ian_lint_core::lint::rule::Rule;
 
-use crate::cross::ajax_pair::{has_source, is_source};
+use crate::cross::ajax_pair::has_source;
+use crate::cross::ajax_pair::is_source;
 
 pub const RULE: Rule = Rule {
     id: "ajax-tree",
@@ -52,12 +53,14 @@ pub fn diagnose(files: &FileTree, srcs: &[PathBuf]) -> Vec<Diagnostic> {
 
 #[cfg(test)]
 mod tests {
-    use std::path::{Path, PathBuf};
+    use std::path::Path;
+    use std::path::PathBuf;
 
     use ian_lint_core::file::File;
 
     use super::diagnose;
-    use crate::fe::tests::tree;
+
+    use crate::tests::tree;
 
     fn srcs() -> Vec<PathBuf> {
         vec![PathBuf::from("web/src"), PathBuf::from("api/src")]

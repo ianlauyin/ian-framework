@@ -1,6 +1,7 @@
 use ian_lint_core::lint::shared_rules::ts::single_method_class;
 
-use crate::support::{UTIL, check};
+use crate::support::UTIL;
+use crate::support::check;
 
 #[test]
 fn function_group_with_one_public_method_fails() {

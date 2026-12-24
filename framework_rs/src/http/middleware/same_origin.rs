@@ -17,6 +17,7 @@ pub async fn require_same_origin(request: Request, next: Next) -> Response {
 #[cfg(test)]
 mod test {
     use super::*;
+
     use axum::Router;
     use axum::body::Body;
     use axum::body::to_bytes;
@@ -26,9 +27,7 @@ mod test {
     use tower::ServiceExt as _;
 
     fn router() -> Router {
-        Router::new()
-            .route("/items", post(|| async { StatusCode::NO_CONTENT }))
-            .layer(from_fn(require_same_origin))
+        Router::new().route("/items", post(|| async { StatusCode::NO_CONTENT })).layer(from_fn(require_same_origin))
     }
 
     async fn send(headers: &[(&str, &str)]) -> Response {
@@ -36,18 +35,15 @@ mod test {
         for (name, value) in headers {
             request = request.header(*name, *value);
         }
-        router()
-            .oneshot(request.body(Body::empty()).unwrap())
-            .await
-            .unwrap()
+        router().oneshot(request.body(Body::empty()).unwrap()).await.unwrap()
     }
 
     #[tokio::test]
     async fn passes_a_same_origin_request() {
         let response = send(&[("sec-fetch-site", "same-origin")]).await;
         assert_eq!(response.status(), StatusCode::NO_CONTENT);
-        let response = send(&[("origin", "https://app.example"), ("host", "app.example")]).await;
-        assert_eq!(response.status(), StatusCode::NO_CONTENT);
+        let same_host = send(&[("origin", "https://app.example"), ("host", "app.example")]).await;
+        assert_eq!(same_host.status(), StatusCode::NO_CONTENT);
     }
 
     #[tokio::test]

@@ -9,7 +9,7 @@ use crate::lint::rule::Rule;
 
 pub const RULE: Rule = Rule {
     id: "no-import-meta-glob",
-    reason: Some("`import.meta.glob` breaks the Vite pre-bundle, and a missing file does not fail the build."),
+    reason: Some("`import.meta.glob` does not show which files it imports, and a missing file does not fail the build."),
 };
 
 pub fn diagnose(path: &Path, file: &TsFile) -> Vec<Diagnostic> {

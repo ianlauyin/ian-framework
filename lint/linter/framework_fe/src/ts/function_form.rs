@@ -4,7 +4,8 @@ use oxc_ast::ast::Expression;
 
 use ian_lint_core::diagnostic::Diagnostic;
 use ian_lint_core::file::case::Case;
-use ian_lint_core::file::ts::{Const, TsFile};
+use ian_lint_core::file::ts::Const;
+use ian_lint_core::file::ts::TsFile;
 use ian_lint_core::lint::rule::Rule;
 
 pub const RULE: Rule = Rule {

@@ -22,40 +22,27 @@ pub async fn resolve_project() -> Result<Option<String>, Exception> {
     };
     let project = project.trim();
     if !is_safe_name(project) {
-        return Err(exception!(
-            code = PROJECT_ID_INVALID,
-            "the project id is empty or not valid",
-        ));
+        return Err(exception!(code = PROJECT_ID_INVALID, "the project id is empty or not valid",));
     }
     Ok(Some(project.to_owned()))
 }
 
 pub fn is_safe_name(segment: &str) -> bool {
-    !segment.is_empty()
-        && segment
-            .bytes()
-            .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'_' | b'.'))
+    !segment.is_empty() && segment.bytes().all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'_' | b'.'))
 }
 
 async fn fetch_metadata_project() -> Option<String> {
-    let client = reqwest::Client::builder()
-        .connect_timeout(METADATA_CONNECT_TIMEOUT)
-        .timeout(METADATA_TIMEOUT)
-        .build()
-        .ok()?;
+    let client = reqwest::Client::builder().connect_timeout(METADATA_CONNECT_TIMEOUT).timeout(METADATA_TIMEOUT).build().ok()?;
     for _ in 0..METADATA_ATTEMPTS {
-        let request = client
-            .get(METADATA_PROJECT_URL)
-            .header("Metadata-Flavor", "Google");
+        let request = client.get(METADATA_PROJECT_URL).header("Metadata-Flavor", "Google");
         match request.send().await {
             Ok(response) if response.status().is_success() => {
                 if let Ok(project) = response.text().await {
                     return Some(project);
                 }
             }
-            Ok(_) => {}
             Err(err) if err.is_connect() => return None,
-            Err(_) => {}
+            Ok(_) | Err(_) => {}
         }
     }
     None

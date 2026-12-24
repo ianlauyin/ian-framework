@@ -21,10 +21,7 @@ pub struct Column<M, V> {
 
 impl<M, V> Column<M, V> {
     pub const fn new(name: &'static str) -> Self {
-        Self {
-            name,
-            marker: PhantomData,
-        }
+        Self { name, marker: PhantomData }
     }
 
     pub const fn name(self) -> &'static str {

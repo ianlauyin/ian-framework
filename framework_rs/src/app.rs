@@ -15,21 +15,13 @@ pub const STARTUP_LISTENING: &str = "STARTUP/listening";
 pub const SERVER_STOPPED: &str = "SERVER_STOPPED";
 
 pub async fn run(servers: Vec<(TcpListener, Router)>, shutdown: ShutdownReceiver) -> ExitCode {
-    let addrs: Vec<String> = servers
-        .iter()
-        .filter_map(|(listener, _)| listener.local_addr().ok())
-        .map(|addr| addr.to_string())
-        .collect();
+    let addrs: Vec<String> = servers.iter().filter_map(|(listener, _)| listener.local_addr().ok()).map(|addr| addr.to_string()).collect();
     record(LogEvent::info(STARTUP_LISTENING).with_context("addr", addrs.join(",")));
     let ship_task = Logger::get().map(|logger| logger.spawn_ship_loop(shutdown.clone()));
 
     let mut tasks = JoinSet::new();
     for (listener, router) in servers {
-        tasks.spawn(
-            axum::serve(listener, router)
-                .with_graceful_shutdown(shutdown.wait())
-                .into_future(),
-        );
+        tasks.spawn(axum::serve(listener, router).with_graceful_shutdown(shutdown.wait()).into_future());
     }
     let mut code = ExitCode::SUCCESS;
     while let Some(result) = tasks.join_next().await {
@@ -55,15 +47,14 @@ pub async fn run(servers: Vec<(TcpListener, Router)>, shutdown: ShutdownReceiver
 #[cfg(test)]
 mod test {
     use super::*;
+
     use std::time::Duration;
     use tokio::time::timeout;
 
     #[tokio::test]
     async fn run_with_no_server_stops_at_once() {
         let shutdown = ShutdownReceiver::new();
-        let code = timeout(Duration::from_secs(5), run(Vec::new(), shutdown.clone()))
-            .await
-            .unwrap();
+        let code = timeout(Duration::from_secs(5), run(Vec::new(), shutdown.clone())).await.unwrap();
         assert_eq!(code, ExitCode::SUCCESS);
         assert!(shutdown.is_shutdown());
     }

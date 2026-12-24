@@ -6,7 +6,9 @@ use axum::middleware::from_fn;
 use tower::ServiceExt as _;
 
 use ian_framework_rs::http::middleware::access_log;
-use ian_framework_rs::http::router::client_log::router::*;
+use ian_framework_rs::http::router::client_log::router::BODY_LIMIT;
+use ian_framework_rs::http::router::client_log::router::RATE_CAPACITY;
+use ian_framework_rs::http::router::client_log::router::client_log_router;
 use ian_framework_rs::logging::LogLevel;
 
 use crate::logging::REFUSED_ACTION;
@@ -35,35 +37,21 @@ fn batch_body(actions: &[&str]) -> Body {
 }
 
 fn is_buffered(action: &str) -> bool {
-    buffered_events(global_logger())
-        .iter()
-        .any(|event| event.action == action)
+    buffered_events(global_logger()).iter().any(|event| event.action == action)
 }
 
 async fn send(headers: &[(&str, &str)], body: Body) -> StatusCode {
     global_logger();
-    let mut request = Request::builder()
-        .method("POST")
-        .uri("/log")
-        .header("content-type", "application/json");
+    let mut request = Request::builder().method("POST").uri("/log").header("content-type", "application/json");
     for (name, value) in headers {
         request = request.header(*name, *value);
     }
-    client_log_router()
-        .unwrap()
-        .oneshot(request.body(body).unwrap())
-        .await
-        .unwrap()
-        .status()
+    client_log_router().unwrap().oneshot(request.body(body).unwrap()).await.unwrap().status()
 }
 
 #[tokio::test]
 async fn sends_a_same_origin_batch_with_the_request_ip_and_user_agent() {
-    let headers = [
-        ("sec-fetch-site", "same-origin"),
-        ("cf-connecting-ip", "203.0.113.8"),
-        ("user-agent", "demo-agent"),
-    ];
+    let headers = [("sec-fetch-site", "same-origin"), ("cf-connecting-ip", "203.0.113.8"), ("user-agent", "demo-agent")];
     let status = send(&headers, batch_body(&["same-origin", "same-origin-again"])).await;
     assert_eq!(status, StatusCode::NO_CONTENT);
     wait_for(|| !shipped_batches("same-origin").is_empty()).await;
@@ -111,11 +99,7 @@ async fn a_non_string_error_message_rejects_the_batch() {
 
 #[tokio::test]
 async fn ignores_every_ip_source_but_cloudflare() {
-    let headers = [
-        ("sec-fetch-site", "same-origin"),
-        ("x-forwarded-for", "203.0.113.8"),
-        ("x-real-ip", "203.0.113.9"),
-    ];
+    let headers = [("sec-fetch-site", "same-origin"), ("x-forwarded-for", "203.0.113.8"), ("x-real-ip", "203.0.113.9")];
     let status = send(&headers, batch_body(&["ip-sources"])).await;
     assert_eq!(status, StatusCode::NO_CONTENT);
     wait_for(|| !shipped_batches("ip-sources").is_empty()).await;
@@ -129,11 +113,7 @@ async fn rejects_a_request_from_another_site() {
         let status = send(&headers, batch_body(&["other-site"])).await;
         assert_eq!(status, StatusCode::FORBIDDEN);
     }
-    let headers = [
-        ("sec-fetch-site", "cross-site"),
-        ("origin", "https://app.example"),
-        ("host", "app.example"),
-    ];
+    let headers = [("sec-fetch-site", "cross-site"), ("origin", "https://app.example"), ("host", "app.example")];
     let status = send(&headers, batch_body(&["other-site"])).await;
     assert_eq!(status, StatusCode::FORBIDDEN);
     assert!(shipped_batches("other-site").is_empty());
@@ -142,33 +122,15 @@ async fn rejects_a_request_from_another_site() {
 
 #[tokio::test]
 async fn falls_back_to_origin_and_host() {
-    let same = [
-        ("origin", "https://App.example:8443"),
-        ("host", "app.example:8443"),
-    ];
-    assert_eq!(
-        send(&same, batch_body(&["origin-host"])).await,
-        StatusCode::NO_CONTENT
-    );
+    let same = [("origin", "https://App.example:8443"), ("host", "app.example:8443")];
+    assert_eq!(send(&same, batch_body(&["origin-host"])).await, StatusCode::NO_CONTENT);
     let other = [("origin", "https://evil.example"), ("host", "app.example")];
-    assert_eq!(
-        send(&other, batch_body(&["origin-host"])).await,
-        StatusCode::FORBIDDEN
-    );
+    assert_eq!(send(&other, batch_body(&["origin-host"])).await, StatusCode::FORBIDDEN);
     let null = [("origin", "null"), ("host", "app.example")];
-    assert_eq!(
-        send(&null, batch_body(&["origin-host"])).await,
-        StatusCode::FORBIDDEN
-    );
+    assert_eq!(send(&null, batch_body(&["origin-host"])).await, StatusCode::FORBIDDEN);
     let no_host = [("origin", "https://app.example")];
-    assert_eq!(
-        send(&no_host, batch_body(&["origin-host"])).await,
-        StatusCode::FORBIDDEN
-    );
-    assert_eq!(
-        send(&[], batch_body(&["origin-host"])).await,
-        StatusCode::FORBIDDEN
-    );
+    assert_eq!(send(&no_host, batch_body(&["origin-host"])).await, StatusCode::FORBIDDEN);
+    assert_eq!(send(&[], batch_body(&["origin-host"])).await, StatusCode::FORBIDDEN);
     wait_for(|| !shipped_batches("origin-host").is_empty()).await;
     assert_eq!(shipped_batches("origin-host").len(), 1);
 }
@@ -176,31 +138,14 @@ async fn falls_back_to_origin_and_host() {
 #[tokio::test]
 async fn rejects_a_bad_body() {
     let headers = [("sec-fetch-site", "same-origin")];
+    assert_eq!(send(&headers, Body::from("not json")).await, StatusCode::BAD_REQUEST);
+    assert_eq!(send(&headers, batch_body(&[])).await, StatusCode::BAD_REQUEST);
+    assert!(buffered_events(global_logger()).iter().any(|event| event.action == "CLIENT_LOG/rejected"));
     assert_eq!(
-        send(&headers, Body::from("not json")).await,
-        StatusCode::BAD_REQUEST
-    );
-    assert_eq!(
-        send(&headers, batch_body(&[])).await,
-        StatusCode::BAD_REQUEST
-    );
-    assert!(
-        buffered_events(global_logger())
-            .iter()
-            .any(|event| event.action == "CLIENT_LOG/rejected")
-    );
-    assert_eq!(
-        send(
-            &headers,
-            Body::from(serde_json::json!([client_event("bare-array")]).to_string()),
-        )
-        .await,
+        send(&headers, Body::from(serde_json::json!([client_event("bare-array")]).to_string()),).await,
         StatusCode::UNPROCESSABLE_ENTITY
     );
-    assert_eq!(
-        send(&headers, Body::from(vec![b' '; BODY_LIMIT + 1])).await,
-        StatusCode::PAYLOAD_TOO_LARGE
-    );
+    assert_eq!(send(&headers, Body::from(vec![b' '; BODY_LIMIT + 1])).await, StatusCode::PAYLOAD_TOO_LARGE);
     assert!(shipped_batches("bare-array").is_empty());
     assert!(!is_buffered("bare-array"));
 }
@@ -216,9 +161,7 @@ async fn returns_bad_gateway_when_the_log_server_refuses_the_batch() {
 #[tokio::test]
 async fn sends_client_events_and_buffers_the_request_event() {
     global_logger();
-    let router = Router::new()
-        .merge(client_log_router().unwrap())
-        .layer(from_fn(access_log));
+    let router = Router::new().merge(client_log_router().unwrap()).layer(from_fn(access_log));
     let request = Request::builder()
         .method("POST")
         .uri("/log")
@@ -232,11 +175,8 @@ async fn sends_client_events_and_buffers_the_request_event() {
     let sent = shipped_batches("with-access-log").remove(0);
     assert_eq!(sent.len(), 1);
     assert!(!is_buffered("with-access-log"));
-    let request_events: Vec<_> = buffered_events(global_logger())
-        .into_iter()
-        .filter(|event| event.action == "API/POST:/log")
-        .collect();
-    assert_eq!(request_events.len(), 1);
+    let request_events = buffered_events(global_logger()).into_iter().filter(|event| event.action == "API/POST:/log").count();
+    assert_eq!(request_events, 1);
 }
 
 #[tokio::test]

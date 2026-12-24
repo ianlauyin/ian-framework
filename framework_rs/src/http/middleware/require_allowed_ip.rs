@@ -19,10 +19,7 @@ pub struct AllowedIps(Arc<[IpRange]>);
 
 impl AllowedIps {
     pub fn new(ips: impl IntoIterator<Item = impl AsRef<str>>) -> Result<Self, Exception> {
-        let ranges = ips
-            .into_iter()
-            .map(|ip| IpRange::parse(ip.as_ref().trim()))
-            .collect::<Result<Vec<_>, _>>()?;
+        let ranges = ips.into_iter().map(|ip| IpRange::parse(ip.as_ref().trim())).collect::<Result<Vec<_>, _>>()?;
         Ok(Self(ranges.into()))
     }
 
@@ -31,15 +28,9 @@ impl AllowedIps {
     }
 }
 
-pub async fn require_allowed_ip(
-    State(allowed): State<AllowedIps>,
-    request: Request,
-    next: Next,
-) -> Response {
+pub async fn require_allowed_ip(State(allowed): State<AllowedIps>, request: Request, next: Next) -> Response {
     let ip = client_ip(request.headers());
-    let allowed = ip
-        .and_then(|value| value.parse::<IpAddr>().ok())
-        .is_some_and(|addr| allowed.contains(addr));
+    let allowed = ip.and_then(|value| value.parse::<IpAddr>().ok()).is_some_and(|addr| allowed.contains(addr));
     if !allowed {
         return exception!(code = error_code::FORBIDDEN, "ip not allowed").into_response();
     }
@@ -59,13 +50,9 @@ impl IpRange {
             Some((addr, prefix)) => (addr, Some(prefix)),
             None => (text, None),
         };
-        let addr = addr.parse::<IpAddr>().map_err(|err| {
-            exception!(
-                code = ALLOWED_IPS_INVALID,
-                "allowed ip is not an IP address",
-                source = err
-            )
-        })?;
+        let addr = addr
+            .parse::<IpAddr>()
+            .map_err(|err| exception!(code = ALLOWED_IPS_INVALID, "allowed ip is not an IP address", source = err))?;
         let (v4, value, bits) = split(addr);
         let prefix = match prefix {
             None => bits,
@@ -73,25 +60,13 @@ impl IpRange {
                 .parse::<u32>()
                 .ok()
                 .filter(|n| p.bytes().all(|b| b.is_ascii_digit()) && *n <= bits)
-                .ok_or_else(|| {
-                    exception!(
-                        code = ALLOWED_IPS_INVALID,
-                        "allowed ip range prefix is invalid"
-                    )
-                })?,
+                .ok_or_else(|| exception!(code = ALLOWED_IPS_INVALID, "allowed ip range prefix is invalid"))?,
         };
         let host = (u128::MAX >> (128 - bits)).checked_shr(prefix).unwrap_or(0);
         if value & host != 0 {
-            return Err(exception!(
-                code = ALLOWED_IPS_INVALID,
-                "allowed ip range has host bits set"
-            ));
+            return Err(exception!(code = ALLOWED_IPS_INVALID, "allowed ip range has host bits set"));
         }
-        Ok(Self {
-            v4,
-            network: value,
-            host,
-        })
+        Ok(Self { v4, network: value, host })
     }
 
     fn contains(&self, addr: IpAddr) -> bool {
@@ -110,6 +85,7 @@ fn split(addr: IpAddr) -> (bool, u128, u32) {
 #[cfg(test)]
 mod test {
     use super::*;
+
     use axum::Router;
     use axum::body::Body;
     use axum::body::to_bytes;
@@ -126,15 +102,7 @@ mod test {
 
     #[test]
     fn new_rejects_an_invalid_range() {
-        for range in [
-            "192.0.2.0/33",
-            "2001:db8::/129",
-            "192.0.2.0/",
-            "192.0.2.0/+24",
-            "192.0.2.0/abc",
-            "192.0.2.1/24",
-            "not-an-ip/24",
-        ] {
+        for range in ["192.0.2.0/33", "2001:db8::/129", "192.0.2.0/", "192.0.2.0/+24", "192.0.2.0/abc", "192.0.2.1/24", "not-an-ip/24"] {
             let err = AllowedIps::new([range]).unwrap_err();
             assert_eq!(err.code(), ALLOWED_IPS_INVALID, "{range}");
         }
@@ -143,10 +111,7 @@ mod test {
     fn router(ips: &[&str]) -> Router {
         Router::new()
             .fallback(any(|| async { StatusCode::NO_CONTENT }))
-            .layer(from_fn_with_state(
-                AllowedIps::new(ips.iter().copied()).unwrap(),
-                require_allowed_ip,
-            ))
+            .layer(from_fn_with_state(AllowedIps::new(ips.iter().copied()).unwrap(), require_allowed_ip))
     }
 
     fn request(ip: Option<&str>) -> Request {
@@ -159,10 +124,7 @@ mod test {
 
     #[tokio::test]
     async fn passes_a_request_from_an_allowed_ip() {
-        let response = router(&["192.0.2.1", "198.51.100.1"])
-            .oneshot(request(Some("192.0.2.1")))
-            .await
-            .unwrap();
+        let response = router(&["192.0.2.1", "198.51.100.1"]).oneshot(request(Some("192.0.2.1"))).await.unwrap();
         assert_eq!(response.status(), StatusCode::NO_CONTENT);
     }
 
@@ -177,10 +139,7 @@ mod test {
 
     #[tokio::test]
     async fn rejects_every_request_when_the_set_is_empty() {
-        let response = router(&[])
-            .oneshot(request(Some("192.0.2.1")))
-            .await
-            .unwrap();
+        let response = router(&[]).oneshot(request(Some("192.0.2.1"))).await.unwrap();
         assert_eq!(response.status(), StatusCode::FORBIDDEN);
     }
 
@@ -194,12 +153,7 @@ mod test {
     #[tokio::test]
     async fn passes_a_request_from_an_ip_in_an_allowed_range() {
         let router = router(&["192.0.2.0/24", "2001:db8::/32"]);
-        for ip in [
-            "192.0.2.0",
-            "192.0.2.255",
-            "2001:db8::1",
-            "2001:db8:ffff::1",
-        ] {
+        for ip in ["192.0.2.0", "192.0.2.255", "2001:db8::1", "2001:db8:ffff::1"] {
             let response = router.clone().oneshot(request(Some(ip))).await.unwrap();
             assert_eq!(response.status(), StatusCode::NO_CONTENT, "{ip}");
         }
@@ -208,12 +162,7 @@ mod test {
     #[tokio::test]
     async fn rejects_a_request_from_an_ip_outside_the_allowed_range() {
         let router = router(&["192.0.2.0/24", "2001:db8::/32"]);
-        for ip in [
-            "192.0.3.0",
-            "198.51.100.1",
-            "2001:db9::1",
-            "::ffff:192.0.2.1",
-        ] {
+        for ip in ["192.0.3.0", "198.51.100.1", "2001:db9::1", "::ffff:192.0.2.1"] {
             let response = router.clone().oneshot(request(Some(ip))).await.unwrap();
             assert_eq!(response.status(), StatusCode::FORBIDDEN, "{ip}");
         }
@@ -222,13 +171,9 @@ mod test {
     #[tokio::test]
     async fn a_zero_prefix_allows_every_ip_of_that_family() {
         let router = router(&["0.0.0.0/0"]);
-        let response = router
-            .clone()
-            .oneshot(request(Some("203.0.113.9")))
-            .await
-            .unwrap();
+        let response = router.clone().oneshot(request(Some("203.0.113.9"))).await.unwrap();
         assert_eq!(response.status(), StatusCode::NO_CONTENT);
-        let response = router.oneshot(request(Some("2001:db8::1"))).await.unwrap();
-        assert_eq!(response.status(), StatusCode::FORBIDDEN);
+        let ipv6 = router.oneshot(request(Some("2001:db8::1"))).await.unwrap();
+        assert_eq!(ipv6.status(), StatusCode::FORBIDDEN);
     }
 }

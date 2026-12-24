@@ -30,6 +30,7 @@ impl ListPage {
 #[cfg(test)]
 mod test {
     use super::*;
+
     use google_cloud_storage::model::Object;
 
     #[test]
@@ -42,9 +43,7 @@ mod test {
 
     #[test]
     fn a_page_keeps_the_objects_and_the_prefixes() {
-        let response = ListObjectsResponse::new()
-            .set_objects([Object::new().set_name("a/b.txt").set_size(3)])
-            .set_prefixes(["a/"]);
+        let response = ListObjectsResponse::new().set_objects([Object::new().set_name("a/b.txt").set_size(3)]).set_prefixes(["a/"]);
         let page = ListPage::from_response(response);
         assert_eq!(page.prefixes, ["a/"]);
         assert_eq!(page.objects.len(), 1);

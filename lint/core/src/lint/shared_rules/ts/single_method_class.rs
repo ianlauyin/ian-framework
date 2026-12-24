@@ -18,15 +18,16 @@ pub fn diagnose(path: &Path, file: &TsFile) -> Vec<Diagnostic> {
     }
     let mut diagnostics = Vec::new();
     for (class, class_name) in file.exported_static_classes() {
-        let mut public = class.body.body.iter().filter(|member| !member.is_private()).filter_map(|member| {
-            let name = file.property_name(member.property_key()?).unwrap_or_default();
-            Some((name, matches!(member, ClassElement::MethodDefinition(_))))
-        });
-        let (Some((method, true)), None) = (public.next(), public.next()) else { continue };
+        let public_members: Vec<_> = class.body.body.iter().filter(|member| !member.is_private() && member.property_key().is_some()).collect();
+        let [ClassElement::MethodDefinition(method)] = public_members.as_slice() else {
+            continue;
+        };
+        let method_name = file.property_name(&method.key).unwrap_or_default();
         let subject = class_name.strip_suffix("Util").unwrap_or(class_name);
+
         let (line, column) = file.position(class.span.start);
-        let problem = format!("The class `{class_name}` has only one public method, `{method}`.");
-        let fix = format!("Change it to `export function {method}{subject}()`, and delete the class.");
+        let problem = format!("The class `{class_name}` has only one public method, `{method_name}`.");
+        let fix = format!("Change it to `export function {method_name}{subject}()`, and delete the class.");
         diagnostics.push(Diagnostic::ian_lint(path, line, column, RULE, problem, fix));
     }
     diagnostics

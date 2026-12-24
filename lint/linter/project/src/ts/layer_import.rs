@@ -2,7 +2,9 @@ use std::ffi::OsStr;
 use std::path::Path;
 
 use oxc_ast::AstKind;
-use oxc_ast::ast::{Expression, ImportDeclarationSpecifier, StringLiteral};
+use oxc_ast::ast::Expression;
+use oxc_ast::ast::ImportDeclarationSpecifier;
+use oxc_ast::ast::StringLiteral;
 
 use ian_lint_core::diagnostic::Diagnostic;
 use ian_lint_core::file::ts::TsFile;
@@ -97,6 +99,7 @@ mod tests {
     use std::path::Path;
 
     use super::diagnose;
+
     use crate::ts::tests::with_source;
 
     fn problems(path: &str, source: &str) -> Vec<(u32, String)> {

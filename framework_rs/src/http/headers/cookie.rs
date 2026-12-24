@@ -15,28 +15,23 @@ pub fn read_cookie<'a>(headers: &'a HeaderMap, name: &str) -> Option<&'a str> {
 }
 
 pub fn sets_cookie(headers: &HeaderMap, name: &str) -> bool {
-    headers.get_all(SET_COOKIE).iter().any(|value| {
-        value
-            .to_str()
-            .ok()
-            .and_then(|text| text.split_once('='))
-            .is_some_and(|(key, _)| key.trim() == name)
-    })
+    headers
+        .get_all(SET_COOKIE)
+        .iter()
+        .any(|value| value.to_str().ok().and_then(|text| text.split_once('=')).is_some_and(|(key, _)| key.trim() == name))
 }
 
 #[cfg(test)]
 mod test {
     use super::*;
+
     use axum::http::HeaderValue;
 
     #[test]
     fn reads_the_first_cookie_with_the_name() {
         let mut headers = HeaderMap::new();
         assert_eq!(read_cookie(&headers, "sid"), None);
-        headers.insert(
-            COOKIE,
-            HeaderValue::from_static("theme=dark; sid=abc; sid=def"),
-        );
+        headers.insert(COOKIE, HeaderValue::from_static("theme=dark; sid=abc; sid=def"));
         assert_eq!(read_cookie(&headers, "sid"), Some("abc"));
         assert_eq!(read_cookie(&headers, "si"), None);
     }

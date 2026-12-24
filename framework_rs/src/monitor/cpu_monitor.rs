@@ -28,28 +28,20 @@ impl CpuMonitor {
     pub fn new(threshold_percent: f64, interval: Duration) -> Option<Self> {
         if !(threshold_percent > 0.0 && threshold_percent <= 100.0) || interval.is_zero() {
             record(
-                LogEvent::warn_with(
-                    "CPU/invalidConfig",
-                    "the threshold must be more than 0 and at most 100, and the interval must not be zero",
-                )
-                .with_context("threshold_percent", threshold_percent)
-                .with_context("interval_seconds", interval.as_secs_f64()),
+                LogEvent::warn_with("CPU/invalidConfig", "the threshold must be more than 0 and at most 100, and the interval must not be zero")
+                    .with_context("threshold_percent", threshold_percent)
+                    .with_context("interval_seconds", interval.as_secs_f64()),
             );
             return None;
         }
-        Some(Self {
-            threshold_percent,
-            interval,
-        })
+        Some(Self { threshold_percent, interval })
     }
 
     pub fn spawn<F>(self, shutdown: ShutdownReceiver, sink: F) -> JoinHandle<()>
     where
         F: Fn(LogEvent) + Send + 'static,
     {
-        tokio::spawn(self.run(shutdown, sink, move || {
-            parse_sample(&fs::read_to_string(STAT_PATH).ok()?).ok()
-        }))
+        tokio::spawn(self.run(shutdown, sink, move || parse_sample(&fs::read_to_string(STAT_PATH).ok()?).ok()))
     }
 
     pub async fn run<F, S>(self, shutdown: ShutdownReceiver, sink: F, mut sample: S)
@@ -106,11 +98,7 @@ pub fn parse_sample(stat: &str) -> Result<CpuSample, Exception> {
     if fields.next() != Some("cpu") {
         return Err(exception!(code = CPU_STAT_INVALID, "cpu stat is not valid"));
     }
-    let Some(values) = fields
-        .take(8)
-        .map(|field| field.parse::<u64>().ok())
-        .collect::<Option<Vec<_>>>()
-    else {
+    let Some(values) = fields.take(8).map(|field| field.parse::<u64>().ok()).collect::<Option<Vec<_>>>() else {
         return Err(exception!(code = CPU_STAT_INVALID, "cpu stat is not valid"));
     };
     let (Some(idle_field), Some(wait_field)) = (values.get(3), values.get(4)) else {
@@ -119,10 +107,7 @@ pub fn parse_sample(stat: &str) -> Result<CpuSample, Exception> {
     let Some(idle) = idle_field.checked_add(*wait_field) else {
         return Err(exception!(code = CPU_STAT_INVALID, "cpu stat is not valid"));
     };
-    let Some(total) = values
-        .iter()
-        .try_fold(0_u64, |sum, value| sum.checked_add(*value))
-    else {
+    let Some(total) = values.iter().try_fold(0_u64, |sum, value| sum.checked_add(*value)) else {
         return Err(exception!(code = CPU_STAT_INVALID, "cpu stat is not valid"));
     };
     Ok(CpuSample { idle, total })
@@ -130,34 +115,25 @@ pub fn parse_sample(stat: &str) -> Result<CpuSample, Exception> {
 
 pub fn usage_percent(previous: CpuSample, current: CpuSample) -> Result<f64, Exception> {
     let Some(total) = current.total.checked_sub(previous.total) else {
-        return Err(exception!(
-            code = CPU_USAGE_INVALID,
-            "cpu usage is not valid"
-        ));
+        return Err(exception!(code = CPU_USAGE_INVALID, "cpu usage is not valid"));
     };
     let Some(idle) = current.idle.checked_sub(previous.idle) else {
-        return Err(exception!(
-            code = CPU_USAGE_INVALID,
-            "cpu usage is not valid"
-        ));
+        return Err(exception!(code = CPU_USAGE_INVALID, "cpu usage is not valid"));
     };
     if total == 0 || idle > total {
-        return Err(exception!(
-            code = CPU_USAGE_INVALID,
-            "cpu usage is not valid"
-        ));
+        return Err(exception!(code = CPU_USAGE_INVALID, "cpu usage is not valid"));
     }
     Ok(100.0 * (total - idle) as f64 / total as f64)
 }
 
 fn cannot_read_stat() -> LogEvent {
-    LogEvent::error("CPU/cannotReadStat", "cannot read the cpu stat file")
-        .with_context("path", STAT_PATH)
+    LogEvent::error("CPU/cannotReadStat", "cannot read the cpu stat file").with_context("path", STAT_PATH)
 }
 
 #[cfg(test)]
 mod test {
     use super::*;
+
     use std::sync::Arc;
     use std::sync::Mutex;
     use tokio::time::sleep;
@@ -188,14 +164,9 @@ mod test {
     #[tokio::test]
     async fn spawn_stops_on_shutdown() {
         let shutdown = ShutdownReceiver::new();
-        let handle = CpuMonitor::new(100.0, Duration::from_millis(10))
-            .unwrap()
-            .spawn(shutdown.clone(), |_| {});
+        let handle = CpuMonitor::new(100.0, Duration::from_millis(10)).unwrap().spawn(shutdown.clone(), |_| {});
         shutdown.trigger();
-        timeout(Duration::from_secs(2), handle)
-            .await
-            .unwrap()
-            .unwrap();
+        timeout(Duration::from_secs(2), handle).await.unwrap().unwrap();
     }
 
     #[tokio::test]
@@ -204,24 +175,12 @@ mod test {
         let monitor = CpuMonitor::new(50.0, Duration::from_millis(5)).unwrap();
         let events = Arc::new(Mutex::new(Vec::new()));
         let sink_events = Arc::clone(&events);
-        let samples = vec![
-            Some(sample(0, 0)),
-            None,
-            Some(sample(0, 100)),
-            Some(sample(0, 200)),
-        ];
-        let run = monitor.run(
-            shutdown.clone(),
-            move |event| sink_events.lock().unwrap().push(event),
-            sampler(samples),
-        );
+        let samples = vec![Some(sample(0, 0)), None, Some(sample(0, 100)), Some(sample(0, 200))];
+        let run = monitor.run(shutdown.clone(), move |event| sink_events.lock().unwrap().push(event), sampler(samples));
         let task = tokio::spawn(run);
         sleep(Duration::from_millis(100)).await;
         shutdown.trigger();
-        timeout(Duration::from_secs(2), task)
-            .await
-            .unwrap()
-            .unwrap();
+        timeout(Duration::from_secs(2), task).await.unwrap().unwrap();
         assert_eq!(events.lock().unwrap().len(), 1);
     }
 
@@ -261,10 +220,7 @@ mod test {
     #[test]
     fn usage_percent_uses_the_change_between_samples() {
         assert_eq!(usage_percent(sample(0, 0), sample(25, 100)).unwrap(), 75.0);
-        assert_eq!(
-            usage_percent(sample(10, 100), sample(110, 200)).unwrap(),
-            0.0
-        );
+        assert_eq!(usage_percent(sample(10, 100), sample(110, 200)).unwrap(), 0.0);
         usage_percent(sample(10, 100), sample(10, 100)).unwrap_err();
         usage_percent(sample(10, 100), sample(5, 50)).unwrap_err();
         usage_percent(sample(0, 0), sample(50, 40)).unwrap_err();

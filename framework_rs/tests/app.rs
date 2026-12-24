@@ -6,7 +6,7 @@ use axum::routing::get;
 use tokio::net::TcpListener;
 use tokio::time::timeout;
 
-use ian_framework_rs::app::*;
+use ian_framework_rs::app::run;
 use ian_framework_rs::shutdown::ShutdownReceiver;
 
 #[tokio::test]
@@ -16,10 +16,7 @@ async fn run_serves_each_server_until_shutdown() {
     for body in ["public", "ops"] {
         let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
         urls.push((format!("http://{}/", listener.local_addr().unwrap()), body));
-        servers.push((
-            listener,
-            Router::new().route("/", get(move || async move { body })),
-        ));
+        servers.push((listener, Router::new().route("/", get(move || async move { body }))));
     }
     let shutdown = ShutdownReceiver::new();
     let task = tokio::spawn(run(servers, shutdown.clone()));
@@ -28,9 +25,6 @@ async fn run_serves_each_server_until_shutdown() {
         assert_eq!(reqwest::get(url).await.unwrap().text().await.unwrap(), body);
     }
     shutdown.trigger();
-    let code = timeout(Duration::from_secs(5), task)
-        .await
-        .unwrap()
-        .unwrap();
+    let code = timeout(Duration::from_secs(5), task).await.unwrap().unwrap();
     assert_eq!(code, ExitCode::SUCCESS);
 }

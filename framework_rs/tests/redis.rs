@@ -62,10 +62,7 @@ async fn set_get_and_delete_a_key() {
     let key = random_key();
     assert_eq!(get_string(&redis, &key).await, None);
     redis::set!(&redis, &key, "one").await.unwrap();
-    assert_eq!(
-        redis::get!(&redis, &key).await.unwrap(),
-        Some("one".to_owned())
-    );
+    assert_eq!(redis::get!(&redis, &key).await.unwrap(), Some("one".to_owned()));
     redis::set!(&redis, &key, &2).await.unwrap();
     assert_eq!(redis::get!(&redis, &key).await.unwrap(), Some(2));
     assert!(redis::delete!(&redis, &key).await.unwrap());
@@ -92,10 +89,7 @@ async fn a_vec_a_struct_and_an_enum_come_back_the_same() {
     redis::set!(&redis, &key, &rates).await.unwrap();
     assert_eq!(redis::get!(&redis, &key).await.unwrap(), Some(rates));
     redis::set!(&redis, &key, &Status::Pending).await.unwrap();
-    assert_eq!(
-        redis::get!(&redis, &key).await.unwrap(),
-        Some(Status::Pending)
-    );
+    assert_eq!(redis::get!(&redis, &key).await.unwrap(), Some(Status::Pending));
     let done = Status::Done { code: 7 };
     redis::set!(&redis, &key, &done).await.unwrap();
     assert_eq!(redis::get!(&redis, &key).await.unwrap(), Some(done));
@@ -108,13 +102,8 @@ async fn a_key_with_a_ttl_expires() {
         return;
     };
     let key = random_key();
-    redis::set!(&redis, &key, "one", ttl = Duration::from_millis(50))
-        .await
-        .unwrap();
-    assert_eq!(
-        redis::get!(&redis, &key).await.unwrap(),
-        Some("one".to_owned())
-    );
+    redis::set!(&redis, &key, "one", ttl = Duration::from_millis(50)).await.unwrap();
+    assert_eq!(redis::get!(&redis, &key).await.unwrap(), Some("one".to_owned()));
     sleep(Duration::from_millis(100)).await;
     assert_eq!(get_string(&redis, &key).await, None);
 }
@@ -126,10 +115,7 @@ async fn a_value_of_the_wrong_type_is_not_valid() {
     };
     let key = random_key();
     redis::set!(&redis, &key, "one").await.unwrap();
-    let err = redis::get!(&redis, &key)
-        .await
-        .map(|_: Option<i64>| ())
-        .unwrap_err();
+    let err = redis::get!(&redis, &key).await.map(|_: Option<i64>| ()).unwrap_err();
     assert_eq!(err.code(), REDIS_VALUE_INVALID);
     redis::delete!(&redis, &key).await.unwrap();
 }
@@ -147,14 +133,7 @@ async fn a_script_gets_its_keys_and_args_and_returns_a_value() {
     };
     let key = random_key();
     for expected in [3, 6] {
-        let (total, label): (i64, String) = script(ADD_SCRIPT)
-            .key(&key)
-            .arg(3)
-            .arg(60_000)
-            .arg("a label")
-            .invoke(&redis)
-            .await
-            .unwrap();
+        let (total, label): (i64, String) = script(ADD_SCRIPT).key(&key).arg(3).arg(60_000).arg("a label").invoke(&redis).await.unwrap();
         assert_eq!((total, label.as_str()), (expected, "a label"));
     }
     assert_eq!(redis::get!(&redis, &key).await.unwrap(), Some(6));
@@ -166,10 +145,7 @@ async fn a_script_that_fails_is_a_command_failure() {
     let Some(redis) = connection().await else {
         return;
     };
-    let err = script("return redis.call('NO_SUCH_COMMAND')")
-        .invoke::<()>(&redis)
-        .await
-        .unwrap_err();
+    let err = script("return redis.call('NO_SUCH_COMMAND')").invoke::<()>(&redis).await.unwrap_err();
     assert_eq!(err.code(), REDIS_COMMAND_FAILED);
 }
 
@@ -185,11 +161,7 @@ async fn a_set_holds_each_member_one_time() {
     assert!(redis::add!(&redis, &key, &done).await.unwrap());
     assert!(!redis::add!(&redis, &key, &done).await.unwrap());
     assert!(redis::contains!(&redis, &key, &done).await.unwrap());
-    assert!(
-        !redis::contains!(&redis, &key, &Status::Done { code: 8 })
-            .await
-            .unwrap()
-    );
+    assert!(!redis::contains!(&redis, &key, &Status::Done { code: 8 }).await.unwrap());
     let members: Vec<Status> = redis::members!(&redis, &key).await.unwrap();
     assert_eq!(members.len(), 2);
     assert!(members.contains(&Status::Pending) && members.contains(&done));

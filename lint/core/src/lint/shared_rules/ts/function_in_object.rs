@@ -1,9 +1,12 @@
 use std::path::Path;
 
-use oxc_ast::ast::{Expression, ObjectMethodKind, ObjectPropertyKind};
+use oxc_ast::ast::Expression;
+use oxc_ast::ast::ObjectMethodKind;
+use oxc_ast::ast::ObjectPropertyKind;
 
 use crate::diagnostic::Diagnostic;
-use crate::file::ts::{Const, TsFile};
+use crate::file::ts::Const;
+use crate::file::ts::TsFile;
 use crate::lint::rule::Rule;
 
 pub const RULE: Rule = Rule {

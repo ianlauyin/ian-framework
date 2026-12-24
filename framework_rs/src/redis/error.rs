@@ -17,11 +17,7 @@ fn error_code(err: &RedisError) -> &'static str {
     if err.kind() == ErrorKind::InvalidClientConfig {
         return REDIS_URL_INVALID;
     }
-    if err.is_io_error()
-        || err.is_timeout()
-        || err.is_connection_dropped()
-        || err.is_connection_refusal()
-    {
+    if err.is_io_error() || err.is_timeout() || err.is_connection_dropped() || err.is_connection_refusal() {
         return REDIS_UNREACHABLE;
     }
     REDIS_COMMAND_FAILED

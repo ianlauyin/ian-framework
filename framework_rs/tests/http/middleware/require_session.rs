@@ -15,7 +15,7 @@ use tower::ServiceExt as _;
 use ian_framework_rs::auth::Session;
 use ian_framework_rs::auth::SessionStore;
 use ian_framework_rs::http::middleware;
-use ian_framework_rs::http::middleware::require_session::*;
+use ian_framework_rs::http::middleware::require_session::require_session;
 use ian_framework_rs::logging::LogValue;
 
 use crate::auth::store_or_skip;
@@ -28,9 +28,7 @@ fn router(store: SessionStore, status: StatusCode, set_cookie: bool) -> axum::Ro
             get(move || async move {
                 let mut response = IntoResponse::into_response(status);
                 if set_cookie {
-                    response
-                        .headers_mut()
-                        .append(SET_COOKIE, HeaderValue::from_static("sid=other"));
+                    response.headers_mut().append(SET_COOKIE, HeaderValue::from_static("sid=other"));
                 }
                 response
             }),
@@ -47,12 +45,7 @@ fn request(cookie: Option<&str>) -> Request<Body> {
 }
 
 fn set_cookies(response: &Response) -> Vec<String> {
-    response
-        .headers()
-        .get_all(SET_COOKIE)
-        .iter()
-        .map(|value| value.to_str().unwrap().to_owned())
-        .collect()
+    response.headers().get_all(SET_COOKIE).iter().map(|value| value.to_str().unwrap().to_owned()).collect()
 }
 
 #[tokio::test]
@@ -62,14 +55,8 @@ async fn a_live_session_gets_its_cookie_again() {
     };
     let session = store.create("7").await.unwrap();
     let app = router(store.clone(), StatusCode::OK, false);
-    let response = app
-        .oneshot(request(Some(&format!("sid={}", session.token))))
-        .await
-        .unwrap();
-    assert_eq!(
-        set_cookies(&response),
-        vec![store.cookie().set(&session.token)]
-    );
+    let response = app.oneshot(request(Some(&format!("sid={}", session.token)))).await.unwrap();
+    assert_eq!(set_cookies(&response), vec![store.cookie().set(&session.token)]);
 }
 
 #[tokio::test]
@@ -81,11 +68,7 @@ async fn the_handler_gets_the_loaded_session() {
     let app = axum::Router::new()
         .route("/", get(|session: Session| async move { session.subject }))
         .layer(from_fn_with_state(store.clone(), require_session));
-    let response = app
-        .clone()
-        .oneshot(request(Some(&format!("sid={}", session.token))))
-        .await
-        .unwrap();
+    let response = app.clone().oneshot(request(Some(&format!("sid={}", session.token)))).await.unwrap();
     assert_eq!(response.status(), StatusCode::OK);
     let body = to_bytes(response.into_body(), 64).await.unwrap();
     assert_eq!(&*body, b"7");
@@ -127,10 +110,7 @@ async fn a_cookie_set_by_the_handler_is_kept_alone() {
     };
     let session = store.create("7").await.unwrap();
     let app = router(store, StatusCode::OK, true);
-    let response = app
-        .oneshot(request(Some(&format!("sid={}", session.token))))
-        .await
-        .unwrap();
+    let response = app.oneshot(request(Some(&format!("sid={}", session.token)))).await.unwrap();
     assert_eq!(set_cookies(&response), vec!["sid=other".to_owned()]);
 }
 
@@ -142,27 +122,15 @@ async fn the_access_log_gets_the_subject() {
     let logger = logging::global_logger();
     let session = store.create("7").await.unwrap();
     let app = router(store.clone(), StatusCode::OK, false).layer(from_fn(middleware::access_log));
-    let request = Request::builder()
-        .uri("/?case=subject")
-        .header(COOKIE, format!("sid={}", session.token))
-        .body(Body::empty())
-        .unwrap();
+    let request = Request::builder().uri("/?case=subject").header(COOKIE, format!("sid={}", session.token)).body(Body::empty()).unwrap();
     let response = app.oneshot(request).await.unwrap();
     assert_eq!(response.status(), StatusCode::OK);
     let events: Vec<_> = logging::buffered_events(logger)
         .into_iter()
-        .filter(|event| {
-            event
-                .context
-                .get("request_url")
-                .is_some_and(|url| *url == "/?case=subject")
-        })
+        .filter(|event| event.context.get("request_url").is_some_and(|url| *url == "/?case=subject"))
         .collect();
     assert_eq!(events.len(), 1);
     assert_eq!(events[0].context["subject"], "7");
-    assert_eq!(
-        events[0].extra.get("redis_count"),
-        Some(&LogValue::from(2_u64))
-    );
+    assert_eq!(events[0].extra.get("redis_count"), Some(&LogValue::from(2_u64)));
     store.remove_subject("7").await.unwrap();
 }

@@ -69,11 +69,7 @@ impl<T: FromStr + fmt::Display> SessionStore<T> {
         config.check()?;
         let cookie = SessionCookie::new(config.cookie_name.clone(), config.ttl_secs);
         Ok(Self {
-            inner: Arc::new(Inner {
-                redis,
-                config,
-                cookie,
-            }),
+            inner: Arc::new(Inner { redis, config, cookie }),
             subject: PhantomData,
         })
     }
@@ -93,7 +89,7 @@ impl<T: FromStr + fmt::Display> SessionStore<T> {
             .arg(self.inner.config.max_sessions_per_subject)
             .invoke::<()>(&self.inner.redis)
             .await
-            .map_err(|err| err.with_code(SESSION_STORE_COMMAND_FAILED))?;
+            .map_err(|err| exception!(code = SESSION_STORE_COMMAND_FAILED, "session store command failed", source = err))?;
         Ok(Session { token, subject })
     }
 
@@ -105,7 +101,7 @@ impl<T: FromStr + fmt::Display> SessionStore<T> {
                 .arg(&key)
                 .query_async(&mut conn)
                 .await
-                .map_err(store_err)
+                .map_err(|err| exception!(code = SESSION_STORE_COMMAND_FAILED, "session store command failed", source = err))
         })
         .await?;
         let Some(raw) = raw else {
@@ -127,7 +123,7 @@ impl<T: FromStr + fmt::Display> SessionStore<T> {
                     .arg("KEEPTTL")
                     .query_async::<()>(&mut conn)
                     .await
-                    .map_err(store_err)
+                    .map_err(|err| exception!(code = SESSION_STORE_COMMAND_FAILED, "session store command failed", source = err))
             })
             .await?;
             stored
@@ -150,16 +146,13 @@ impl<T: FromStr + fmt::Display> SessionStore<T> {
                 .arg(left.min(self.inner.config.ttl_secs))
                 .query_async(&mut conn)
                 .await
-                .map_err(store_err)
+                .map_err(|err| exception!(code = SESSION_STORE_COMMAND_FAILED, "session store command failed", source = err))
         })
         .await?;
         if !live {
             return Ok(None);
         }
-        Ok(Some(Session {
-            token: token.to_owned(),
-            subject,
-        }))
+        Ok(Some(Session { token: token.to_owned(), subject }))
     }
 
     pub async fn remove(&self, token: &str) -> Result<(), Exception> {
@@ -170,7 +163,7 @@ impl<T: FromStr + fmt::Display> SessionStore<T> {
                 .arg(&key)
                 .query_async(&mut conn)
                 .await
-                .map_err(store_err)
+                .map_err(|err| exception!(code = SESSION_STORE_COMMAND_FAILED, "session store command failed", source = err))
         })
         .await?;
         let Some(raw) = raw else {
@@ -183,7 +176,7 @@ impl<T: FromStr + fmt::Display> SessionStore<T> {
                 .arg(&key)
                 .query_async::<()>(&mut conn)
                 .await
-                .map_err(store_err)
+                .map_err(|err| exception!(code = SESSION_STORE_COMMAND_FAILED, "session store command failed", source = err))
         })
         .await
     }
@@ -192,13 +185,8 @@ impl<T: FromStr + fmt::Display> SessionStore<T> {
         self.remove_subject_keys(subject, None).await
     }
 
-    pub async fn remove_subject_except(
-        &self,
-        subject: impl fmt::Display,
-        keep_token: &str,
-    ) -> Result<(), Exception> {
-        self.remove_subject_keys(subject, Some(&self.key(keep_token)))
-            .await
+    pub async fn remove_subject_except(&self, subject: impl fmt::Display, keep_token: &str) -> Result<(), Exception> {
+        self.remove_subject_keys(subject, Some(&self.key(keep_token))).await
     }
 
     pub fn cookie(&self) -> &SessionCookie {
@@ -219,17 +207,13 @@ impl<T: FromStr + fmt::Display> SessionStore<T> {
         format!("{}subject:{hash}", self.inner.config.prefix)
     }
 
-    async fn remove_subject_keys(
-        &self,
-        subject: impl fmt::Display,
-        keep_key: Option<&str>,
-    ) -> Result<(), Exception> {
+    async fn remove_subject_keys(&self, subject: impl fmt::Display, keep_key: Option<&str>) -> Result<(), Exception> {
         script(REMOVE_SUBJECT_SCRIPT)
             .key(&self.subject_key(subject))
             .arg(keep_key.unwrap_or_default())
             .invoke::<()>(&self.inner.redis)
             .await
-            .map_err(|err| err.with_code(SESSION_STORE_COMMAND_FAILED))
+            .map_err(|err| exception!(code = SESSION_STORE_COMMAND_FAILED, "session store command failed", source = err))
     }
 }
 
@@ -277,12 +261,4 @@ impl Stored {
 
 fn now_secs() -> u64 {
     u64::try_from(hkt_now().timestamp()).unwrap_or(0)
-}
-
-fn store_err(err: redis::RedisError) -> Exception {
-    exception!(
-        code = SESSION_STORE_COMMAND_FAILED,
-        "session store command failed",
-        source = err,
-    )
 }

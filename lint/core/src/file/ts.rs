@@ -1,15 +1,31 @@
+mod export;
 pub mod ext;
 
 use std::path::Path;
 
 use oxc_allocator::Allocator;
-use oxc_ast::ast::{
-    BindingIdentifier, BindingPattern, Class, ClassElement, Declaration, Expression, Function, IdentifierReference, ImportDeclaration, PropertyKey, Statement, StringLiteral, VariableDeclarationKind,
-    VariableDeclarator,
-};
+use oxc_ast::AstKind;
+use oxc_ast::ast::BindingIdentifier;
+use oxc_ast::ast::BindingPattern;
+use oxc_ast::ast::Class;
+use oxc_ast::ast::ClassBody;
+use oxc_ast::ast::ClassElement;
+use oxc_ast::ast::Declaration;
+use oxc_ast::ast::Expression;
+use oxc_ast::ast::Function;
+use oxc_ast::ast::IdentifierReference;
+use oxc_ast::ast::ImportDeclaration;
+use oxc_ast::ast::PropertyKey;
+use oxc_ast::ast::Statement;
+use oxc_ast::ast::StringLiteral;
+use oxc_ast::ast::VariableDeclarationKind;
+use oxc_ast::ast::VariableDeclarator;
 use oxc_parser::Parser;
-use oxc_semantic::{Semantic, SemanticBuilder, SymbolId};
-use oxc_span::{GetSpan, SourceType};
+use oxc_semantic::Semantic;
+use oxc_semantic::SemanticBuilder;
+use oxc_semantic::SymbolId;
+use oxc_span::GetSpan;
+use oxc_span::SourceType;
 
 thread_local! {
     // The allocator owns the source text and the tree of each file. It is leaked, so that each tree has the `'static`
@@ -102,12 +118,36 @@ impl TsFile {
         })
     }
 
+    /// The body of each class in the file, also of a nested class and a class expression.
+    pub fn class_bodies(&self) -> impl Iterator<Item = &ClassBody<'static>> {
+        self.semantic
+            .nodes()
+            .iter()
+            .filter_map(|node| if let AstKind::ClassBody(body) = node.kind() { Some(body) } else { None })
+    }
+
     /// All `export function X(): JSX.Element {}`.
     ///
     /// `function-form` and `component-signature` make each component have this form: a function declaration with its return type.
     pub fn exported_components(&self) -> impl Iterator<Item = &Function<'static>> {
         self.functions()
             .filter_map(|(exported, function)| (exported && self.return_type(function) == Some("JSX.Element")).then_some(function))
+    }
+
+    /// The name of the only exported component. The file can also have different exports.
+    pub fn only_component(&self) -> Option<&'static str> {
+        let mut components = self.exported_components();
+        let component = components.next()?.id.as_ref()?;
+        components.next().is_none().then_some(component.name.as_str())
+    }
+
+    /// The name of the class or the function that is the only export of the file. An export of a type is not counted.
+    pub fn only_export(&self) -> Option<&'static str> {
+        if let [export] = export::exports(self.semantic.nodes().program()).as_slice() {
+            *export
+        } else {
+            None
+        }
     }
 
     /// All import statements.

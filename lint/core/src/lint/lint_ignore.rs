@@ -1,5 +1,4 @@
 use crate::diagnostic::Diagnostic;
-use crate::lint::shared_rules::ts::no_comment;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum Form {
@@ -7,8 +6,6 @@ pub enum Form {
     Line,
     /// `{/* text */}` between JSX tags.
     Jsx,
-    /// `/* text */` in CSS.
-    Block,
 }
 
 /// A lint ignore comment: `// ian-lint-ignore --<reason>: <why>`, or `--rule <rule-id>` as the reason.
@@ -38,7 +35,6 @@ impl<'a> LintIgnore<'a> {
         match form {
             Form::Line => format!("// {marker} --<reason>: <why>"),
             Form::Jsx => format!("{{/* {marker} --<reason>: <why> */}}"),
-            Form::Block => format!("/* {marker} --<reason>: <why> */"),
         }
     }
 
@@ -66,7 +62,6 @@ impl<'a> LintIgnore<'a> {
 /// The diagnostics that no `--rule` ignore comment in `source` stops.
 ///
 /// A comment after code stops the rule on its own line. A comment that is alone on its line stops it on the next line.
-/// No comment stops `no-comment`.
 pub fn filter_diagnostics(diagnostics: Vec<Diagnostic>, source: &str) -> Vec<Diagnostic> {
     if !source.contains(LintIgnore::MARKER) {
         return diagnostics;
@@ -86,7 +81,7 @@ pub fn filter_diagnostics(diagnostics: Vec<Diagnostic>, source: &str) -> Vec<Dia
     }
     diagnostics
         .into_iter()
-        .filter(|diagnostic| diagnostic.rule.id == no_comment::RULE.id || !ignores.iter().any(|&(line, rule_id)| line == diagnostic.line && rule_id == diagnostic.rule.id))
+        .filter(|diagnostic| !ignores.iter().any(|&(line, rule_id)| line == diagnostic.line && rule_id == diagnostic.rule.id))
         .collect()
 }
 
@@ -95,6 +90,7 @@ mod tests {
     use std::path::Path;
 
     use super::filter_diagnostics;
+
     use crate::diagnostic::Diagnostic;
     use crate::lint::rule::Rule;
 
@@ -132,11 +128,5 @@ mod tests {
     fn ignore_comment_with_a_different_reason_or_without_a_colon_stops_nothing() {
         let source = "const a = 1; // ian-lint-ignore --external-fact: the server reads this name\nconst b = 1; // ian-lint-ignore --rule const-name\n";
         assert_eq!(left(source, &[(1, "const-name"), (2, "const-name")]), [(1, "const-name"), (2, "const-name")]);
-    }
-
-    #[test]
-    fn ignore_comment_does_not_stop_no_comment() {
-        let source = "const a = 1; // ian-lint-ignore --rule no-comment: reason\n";
-        assert_eq!(left(source, &[(1, "no-comment")]), [(1, "no-comment")]);
     }
 }

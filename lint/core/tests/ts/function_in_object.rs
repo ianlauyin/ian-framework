@@ -1,6 +1,7 @@
 use ian_lint_core::lint::shared_rules::ts::function_in_object;
 
-use crate::support::{COMPONENT, check};
+use crate::support::COMPONENT;
+use crate::support::check;
 
 #[test]
 fn object_without_a_function_passes() {

@@ -1,4 +1,5 @@
-use std::path::{Path, PathBuf};
+use std::path::Path;
+use std::path::PathBuf;
 
 use ian_lint_core::file::File;
 use ian_lint_core::file::path::PathExt as _;
@@ -68,12 +69,14 @@ pub(crate) fn has_source(files: &FileTree, dir: &Path) -> bool {
 
 #[cfg(test)]
 mod tests {
-    use std::path::{Path, PathBuf};
+    use std::path::Path;
+    use std::path::PathBuf;
 
     use ian_lint_core::file::File;
 
     use super::ajax_pairs;
-    use crate::fe::tests::tree;
+
+    use crate::tests::tree;
 
     fn pairs(paths: &[&str], others: &[&str], srcs: &[&str]) -> Vec<(String, String, Vec<String>)> {
         let mut files = tree(paths);

@@ -10,10 +10,7 @@ pub fn optional(name: &str) -> Result<Option<String>, Exception> {
     match env::var(name) {
         Ok(value) if !value.trim().is_empty() => Ok(Some(value.trim().to_owned())),
         Ok(_) | Err(env::VarError::NotPresent) => Ok(None),
-        Err(env::VarError::NotUnicode(_)) => Err(exception!(
-            code = ENV_NOT_UNICODE,
-            format!("{name} is not valid unicode"),
-        )),
+        Err(env::VarError::NotUnicode(_)) => Err(exception!(code = ENV_NOT_UNICODE, format!("{name} is not valid unicode"),)),
     }
 }
 
@@ -24,6 +21,7 @@ pub fn required(name: &str) -> Result<String, Exception> {
 #[cfg(test)]
 mod test {
     use super::*;
+
     use std::ffi::OsStr;
     use std::os::unix::ffi::OsStrExt as _;
     use std::sync::Mutex;
@@ -47,10 +45,7 @@ mod test {
 
     fn with_vars<T>(vars: &[(&str, Option<&OsStr>)], read: impl FnOnce() -> T) -> T {
         let _guard = env_lock();
-        let previous: Vec<_> = vars
-            .iter()
-            .map(|(name, _)| (*name, env::var_os(name)))
-            .collect();
+        let previous: Vec<_> = vars.iter().map(|(name, _)| (*name, env::var_os(name))).collect();
         for (name, value) in vars {
             set_or_remove(name, *value);
         }
@@ -71,17 +66,12 @@ mod test {
     }
 
     fn read_optional(value: Option<&str>) -> Result<Option<String>, Exception> {
-        with_var(OPTIONAL_NAME, value.map(OsStr::new), || {
-            optional(OPTIONAL_NAME)
-        })
+        with_var(OPTIONAL_NAME, value.map(OsStr::new), || optional(OPTIONAL_NAME))
     }
 
     #[test]
     fn optional_gives_the_trimmed_env_var() {
-        assert_eq!(
-            read_optional(Some(" value \n")).unwrap().as_deref(),
-            Some("value")
-        );
+        assert_eq!(read_optional(Some(" value \n")).unwrap().as_deref(), Some("value"));
     }
 
     #[test]
@@ -93,23 +83,15 @@ mod test {
 
     #[test]
     fn optional_rejects_a_value_that_is_not_unicode() {
-        let error = with_var(OPTIONAL_NAME, Some(not_unicode()), || {
-            optional(OPTIONAL_NAME)
-        })
-        .unwrap_err();
+        let error = with_var(OPTIONAL_NAME, Some(not_unicode()), || optional(OPTIONAL_NAME)).unwrap_err();
         assert_eq!(error.code(), "ENV_NOT_UNICODE");
-        assert_eq!(
-            error.message(),
-            format!("{OPTIONAL_NAME} is not valid unicode")
-        );
+        assert_eq!(error.message(), format!("{OPTIONAL_NAME} is not valid unicode"));
     }
 
     const REQUIRED_NAME: &str = "MY_APP_REQUIRED";
 
     fn read_required(value: Option<&str>) -> Result<String, Exception> {
-        with_var(REQUIRED_NAME, value.map(OsStr::new), || {
-            required(REQUIRED_NAME)
-        })
+        with_var(REQUIRED_NAME, value.map(OsStr::new), || required(REQUIRED_NAME))
     }
 
     #[test]
@@ -129,10 +111,7 @@ mod test {
 
     #[test]
     fn required_rejects_a_value_that_is_not_unicode() {
-        let error = with_var(REQUIRED_NAME, Some(not_unicode()), || {
-            required(REQUIRED_NAME)
-        })
-        .unwrap_err();
+        let error = with_var(REQUIRED_NAME, Some(not_unicode()), || required(REQUIRED_NAME)).unwrap_err();
         assert_eq!(error.code(), "ENV_NOT_UNICODE");
         assert!(error.message().contains(REQUIRED_NAME));
     }

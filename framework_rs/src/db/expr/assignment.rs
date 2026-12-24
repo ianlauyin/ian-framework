@@ -4,10 +4,11 @@ use sqlx::Encode;
 use sqlx::Postgres;
 use sqlx::Type;
 
-use super::PushFn;
 use crate::db::expr::value::ColumnValue;
 use crate::db::query::builder::PgQueryBuilder;
 use crate::db::query::builder::push_ident;
+
+use super::PushFn;
 
 pub struct Assignment<'a, M> {
     column: &'static str,

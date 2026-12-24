@@ -45,12 +45,7 @@ pub fn error_code(err: &Error) -> &'static str {
             _ => API_FAILED,
         };
     }
-    if err.is_timeout()
-        || err.is_transport()
-        || err.is_connect()
-        || err.is_io()
-        || err.is_exhausted()
-    {
+    if err.is_timeout() || err.is_transport() || err.is_connect() || err.is_io() || err.is_exhausted() {
         return TRANSPORT_FAILED;
     }
     API_FAILED
@@ -59,6 +54,7 @@ pub fn error_code(err: &Error) -> &'static str {
 #[cfg(test)]
 mod test {
     use super::*;
+
     use axum::body::Bytes;
     use axum::http::HeaderMap;
     use google_cloud_gax::error::rpc::Code;

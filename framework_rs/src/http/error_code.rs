@@ -51,28 +51,19 @@ fn error_response(code: StatusCode, message: impl Into<String>) -> Response {
         "message": message.into(),
     })
     .to_string();
-    (
-        code,
-        [(
-            header::CONTENT_TYPE,
-            HeaderValue::from_static("application/json"),
-        )],
-        Body::from(body),
-    )
-        .into_response()
+    (code, [(header::CONTENT_TYPE, HeaderValue::from_static("application/json"))], Body::from(body)).into_response()
 }
 
 #[cfg(test)]
 mod test {
     use super::*;
+
     use crate::exception;
+
     use axum::body::to_bytes;
 
     async fn bytes(response: Response) -> Vec<u8> {
-        to_bytes(response.into_body(), usize::MAX)
-            .await
-            .unwrap()
-            .to_vec()
+        to_bytes(response.into_body(), usize::MAX).await.unwrap().to_vec()
     }
 
     async fn message(response: Response) -> String {
@@ -86,63 +77,22 @@ mod test {
     #[tokio::test]
     async fn a_well_known_code_gives_its_status_and_message() {
         for (error, status) in [
-            (
-                exception!(code = VALIDATION_ERROR, "name is blank"),
-                StatusCode::BAD_REQUEST,
-            ),
-            (
-                exception!(code = BAD_REQUEST, "bad query"),
-                StatusCode::BAD_REQUEST,
-            ),
-            (
-                exception!(code = UNAUTHORIZED, "unauthorized"),
-                StatusCode::UNAUTHORIZED,
-            ),
-            (
-                exception!(code = FORBIDDEN, "access denied"),
-                StatusCode::FORBIDDEN,
-            ),
-            (
-                exception!(code = NOT_FOUND, "job not found"),
-                StatusCode::NOT_FOUND,
-            ),
-            (
-                exception!(code = REQUEST_TIMEOUT, "request timed out"),
-                StatusCode::REQUEST_TIMEOUT,
-            ),
-            (
-                exception!(code = PAYLOAD_TOO_LARGE, "request body is too large",),
-                StatusCode::PAYLOAD_TOO_LARGE,
-            ),
-            (
-                exception!(code = CONFLICT, "name is taken"),
-                StatusCode::CONFLICT,
-            ),
-            (
-                exception!(code = RANGE_NOT_SATISFIABLE, "range is not valid",),
-                StatusCode::RANGE_NOT_SATISFIABLE,
-            ),
-            (
-                exception!(code = TOO_MANY_REQUESTS, "too many requests"),
-                StatusCode::TOO_MANY_REQUESTS,
-            ),
-            (
-                exception!(code = BAD_GATEWAY, "storage failed"),
-                StatusCode::BAD_GATEWAY,
-            ),
+            (exception!(code = VALIDATION_ERROR, "name is blank"), StatusCode::BAD_REQUEST),
+            (exception!(code = BAD_REQUEST, "bad query"), StatusCode::BAD_REQUEST),
+            (exception!(code = UNAUTHORIZED, "unauthorized"), StatusCode::UNAUTHORIZED),
+            (exception!(code = FORBIDDEN, "access denied"), StatusCode::FORBIDDEN),
+            (exception!(code = NOT_FOUND, "job not found"), StatusCode::NOT_FOUND),
+            (exception!(code = REQUEST_TIMEOUT, "request timed out"), StatusCode::REQUEST_TIMEOUT),
+            (exception!(code = PAYLOAD_TOO_LARGE, "request body is too large",), StatusCode::PAYLOAD_TOO_LARGE),
+            (exception!(code = CONFLICT, "name is taken"), StatusCode::CONFLICT),
+            (exception!(code = RANGE_NOT_SATISFIABLE, "range is not valid",), StatusCode::RANGE_NOT_SATISFIABLE),
+            (exception!(code = TOO_MANY_REQUESTS, "too many requests"), StatusCode::TOO_MANY_REQUESTS),
+            (exception!(code = BAD_GATEWAY, "storage failed"), StatusCode::BAD_GATEWAY),
         ] {
             let text = error.message().to_owned();
             let response = error.into_response();
             assert_eq!(response.status(), status);
-            assert_eq!(
-                response
-                    .headers()
-                    .get(header::CONTENT_TYPE)
-                    .unwrap()
-                    .to_str()
-                    .unwrap(),
-                "application/json"
-            );
+            assert_eq!(response.headers().get(header::CONTENT_TYPE).unwrap().to_str().unwrap(), "application/json");
             assert_eq!(message(response).await, text);
         }
     }
@@ -169,30 +119,19 @@ mod test {
         assert_eq!(response.status(), StatusCode::INTERNAL_SERVER_ERROR);
         assert_eq!(message(response).await, "internal server error");
 
-        let wrapped = exception!(
-            code = "MY_CODE",
-            "secret message",
-            source = exception!(code = VALIDATION_ERROR, "x"),
-        );
-        let response = wrapped.into_response();
-        assert_eq!(response.status(), StatusCode::INTERNAL_SERVER_ERROR);
-        assert_eq!(message(response).await, "internal server error");
+        let wrapped = exception!(code = "MY_CODE", "secret message", source = exception!(code = VALIDATION_ERROR, "x"),);
+        let wrapped_response = wrapped.into_response();
+        assert_eq!(wrapped_response.status(), StatusCode::INTERNAL_SERVER_ERROR);
+        assert_eq!(message(wrapped_response).await, "internal server error");
     }
 
     #[tokio::test]
     async fn the_exception_goes_to_an_extension_and_not_to_the_body() {
-        let error = exception!(
-            code = "MY_CODE",
-            "db down",
-            source = exception!(code = "DB_ERROR", "secret detail"),
-        );
+        let error = exception!(code = "MY_CODE", "db down", source = exception!(code = "DB_ERROR", "secret detail"),);
         let response = error.into_response();
         let exception = response.extensions().get::<Arc<Exception>>().unwrap();
         assert_eq!(exception.code(), "MY_CODE");
-        assert_eq!(
-            exception.source_exception().unwrap().message(),
-            "secret detail"
-        );
+        assert_eq!(exception.source_exception().unwrap().message(), "secret detail");
         let body = String::from_utf8(bytes(response).await).unwrap();
         assert!(!body.contains("db down"));
         assert!(!body.contains("secret detail"));

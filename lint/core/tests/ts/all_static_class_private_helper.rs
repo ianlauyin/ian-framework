@@ -1,6 +1,7 @@
 use ian_lint_core::lint::shared_rules::ts::all_static_class_private_helper;
 
-use crate::support::{UTIL, check};
+use crate::support::UTIL;
+use crate::support::check;
 
 #[test]
 fn helpers_of_an_all_static_class_are_private_static_members() {

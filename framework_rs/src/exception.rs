@@ -4,18 +4,20 @@ use std::iter;
 
 #[macro_export]
 macro_rules! exception {
-    ($(severity = $severity:expr,)? code = $code:expr, $message:expr $(, source = $source:expr)? $(,)?) => {{
+    (severity = $severity:expr, code = $code:expr, $message:expr $(, source = $source:expr)? $(,)?) => {{
         let exception = $crate::exception::Exception::__new(
-            $crate::exception::Severity::Error,
+            $severity,
             $code,
             $message,
             file!(),
             line!(),
         );
-        $( let exception = exception.with_severity($severity); )?
         $( let exception = exception.__with_source($source); )?
         exception
     }};
+    (code = $($rest:tt)*) => {
+        $crate::exception!(severity = $crate::exception::Severity::Error, code = $($rest)*)
+    };
 }
 
 #[derive(Debug, PartialEq, Eq)]
@@ -43,13 +45,7 @@ pub struct Exception {
 
 impl Exception {
     #[doc(hidden)]
-    pub fn __new(
-        severity: Severity,
-        code: &'static str,
-        message: impl Into<String>,
-        file: &'static str,
-        line: u32,
-    ) -> Self {
+    pub fn __new(severity: Severity, code: &'static str, message: impl Into<String>, file: &'static str, line: u32) -> Self {
         Self {
             severity,
             code,
@@ -60,6 +56,7 @@ impl Exception {
     }
 
     #[doc(hidden)]
+    #[must_use]
     pub fn __with_source<E>(self, source: E) -> Self
     where
         E: Error + Send + Sync + 'static,
@@ -90,14 +87,6 @@ impl Exception {
         self.source.as_deref()?.downcast_ref::<Exception>()
     }
 
-    pub fn with_severity(self, severity: Severity) -> Self {
-        Self { severity, ..self }
-    }
-
-    pub fn with_code(self, code: &'static str) -> Self {
-        Self { code, ..self }
-    }
-
     pub fn trace(&self) -> impl Iterator<Item = &Exception> {
         iter::successors(Some(self), |exception| exception.source_exception())
     }
@@ -122,9 +111,7 @@ impl fmt::Display for Exception {
 
 impl Error for Exception {
     fn source(&self) -> Option<&(dyn Error + 'static)> {
-        self.source
-            .as_deref()
-            .map(|source| source as &(dyn Error + 'static))
+        self.source.as_deref().map(|source| source as &(dyn Error + 'static))
     }
 }
 
@@ -160,6 +147,7 @@ struct Location {
 #[cfg(test)]
 mod test {
     use super::*;
+
     use std::io;
 
     #[test]
@@ -167,18 +155,9 @@ mod test {
         let error = exception!(code = "ENV_MISSING", "APP_KEY is required");
         let line = line!() - 1;
         assert_eq!(error.location(), (file!(), line));
-        let external = exception!(
-            code = "ENV_SECRET",
-            "x",
-            source = io::Error::other("refused"),
-        );
+        let external = exception!(code = "ENV_SECRET", "x", source = io::Error::other("refused"),);
         assert!(external.source_exception().is_none());
-        assert!(
-            Error::source(&external)
-                .unwrap()
-                .downcast_ref::<io::Error>()
-                .is_some()
-        );
+        assert!(Error::source(&external).unwrap().downcast_ref::<io::Error>().is_some());
     }
 
     #[test]
@@ -186,42 +165,20 @@ mod test {
         let root = exception!(code = "ENV_INVALID", "port is not a number");
         let middle = exception!(code = "ENV_SECRET", "cannot read the secret", source = root);
         let top = exception!(code = "ENV_MISSING", "app cannot start", source = middle);
-        let causes: Vec<_> = top.trace().map(|e| e.code()).collect();
+        let causes: Vec<_> = top.trace().map(Exception::code).collect();
         assert_eq!(causes, ["ENV_MISSING", "ENV_SECRET", "ENV_INVALID"]);
     }
 
     #[test]
     fn with_source_stores_the_external_error() {
-        let error = exception!(
-            code = "ENV_SECRET",
-            "cannot connect",
-            source = io::Error::new(io::ErrorKind::ConnectionRefused, "refused"),
-        );
+        let error = exception!(code = "ENV_SECRET", "cannot connect", source = io::Error::new(io::ErrorKind::ConnectionRefused, "refused"),);
         assert!(error.source_exception().is_none());
         let causes: Vec<_> = error.trace().map(|e| (e.code(), e.message())).collect();
         assert_eq!(causes, [("ENV_SECRET", "cannot connect")]);
-        let io_error = Error::source(&error)
-            .unwrap()
-            .downcast_ref::<io::Error>()
-            .unwrap();
+        let io_error = Error::source(&error).unwrap().downcast_ref::<io::Error>().unwrap();
         assert_eq!(io_error.kind(), io::ErrorKind::ConnectionRefused);
         assert!(!error.to_string().contains("refused"));
         assert!(!String::from(&error).contains("refused"));
-    }
-
-    #[test]
-    fn with_code_keeps_the_message_and_source() {
-        let error = exception!(
-            code = "ENV_MISSING",
-            "outer",
-            source = exception!(code = "ENV_INVALID", "bad"),
-        );
-        let error = error.with_code("ENV_SECRET");
-        assert_eq!(error.code(), "ENV_SECRET");
-        assert_eq!(error.message(), "outer");
-        let cause = error.source_exception().unwrap();
-        assert_eq!(cause.code(), "ENV_INVALID");
-        assert_eq!(cause.message(), "bad");
     }
 
     #[test]
@@ -245,31 +202,18 @@ mod test {
     #[test]
     fn display_and_debug_do_not_show_the_source_text() {
         let leak = "https://host/o?token=ya29.fake-token&sig=abc";
-        let external = exception!(
-            code = "ENV_SECRET",
-            "cannot connect",
-            source = io::Error::other(leak),
-        );
+        let external = exception!(code = "ENV_SECRET", "cannot connect", source = io::Error::other(leak),);
         let top = exception!(
             code = "ENV_MISSING",
             "outer",
             source = exception!(
                 code = "ENV_INVALID",
                 "inner",
-                source = exception!(
-                    code = "ENV_SECRET",
-                    "cannot connect",
-                    source = io::Error::other(leak),
-                ),
+                source = exception!(code = "ENV_SECRET", "cannot connect", source = io::Error::other(leak),),
             ),
         );
         for error in [&external, &top] {
-            for text in [
-                error.to_string(),
-                format!("{error:?}"),
-                format!("{error:#?}"),
-                String::from(error),
-            ] {
+            for text in [error.to_string(), format!("{error:?}"), format!("{error:#?}"), String::from(error)] {
                 assert!(!text.contains("fake-token"), "{text}");
                 assert!(!text.contains("token="), "{text}");
                 assert!(!text.contains("sig=abc"), "{text}");
@@ -281,16 +225,10 @@ mod test {
         let root = top.trace().last().unwrap();
         assert_eq!(root.code(), "ENV_SECRET");
         assert_eq!(root.message(), "cannot connect");
-        let io_error = Error::source(root)
-            .unwrap()
-            .downcast_ref::<io::Error>()
-            .unwrap();
+        let io_error = Error::source(root).unwrap().downcast_ref::<io::Error>().unwrap();
         assert_eq!(io_error.kind(), io::ErrorKind::Other);
         let debug = format!("{top:?}");
-        assert!(
-            debug.contains("ENV_MISSING") && debug.contains("outer"),
-            "{debug}"
-        );
+        assert!(debug.contains("ENV_MISSING") && debug.contains("outer"), "{debug}");
     }
 
     #[test]
@@ -328,14 +266,8 @@ mod test {
         let error = exception!(code = "ENV_SECRET", "x", source = Outer(leak));
         assert!(error.source_exception().is_none());
         assert_eq!(error.trace().count(), 1);
-        let outer = Error::source(&error)
-            .unwrap()
-            .downcast_ref::<Outer>()
-            .unwrap();
-        let io_error = Error::source(outer)
-            .unwrap()
-            .downcast_ref::<io::Error>()
-            .unwrap();
+        let outer = Error::source(&error).unwrap().downcast_ref::<Outer>().unwrap();
+        let io_error = Error::source(outer).unwrap().downcast_ref::<io::Error>().unwrap();
         assert_eq!(io_error.kind(), io::ErrorKind::NotFound);
         assert!(!error.to_string().contains("fake-token"));
         assert!(!format!("{error:?}").contains("fake-token"));
@@ -352,23 +284,14 @@ mod test {
         let top = exception!(code = "ENV_MISSING", "app cannot start", source = root);
         let top_line = line!() - 1;
         let external_line = line!() + 1;
-        let external = exception!(
-            code = "ENV_SECRET",
-            "cannot connect",
-            source = io::Error::other("refused"),
-        );
+        let external = exception!(code = "ENV_SECRET", "cannot connect", source = io::Error::other("refused"),);
         let file = file!();
         assert_eq!(
             String::from(&top),
-            format!(
-                "0: ERROR [ENV_MISSING] app cannot start at {file}:{top_line}\n1: ERROR [ENV_INVALID] port is not a number at {file}:{line}"
-            )
+            format!("0: ERROR [ENV_MISSING] app cannot start at {file}:{top_line}\n1: ERROR [ENV_INVALID] port is not a number at {file}:{line}")
         );
         let external_text = String::from(&external);
-        assert_eq!(
-            external_text,
-            format!("0: ERROR [ENV_SECRET] cannot connect at {file}:{external_line}")
-        );
+        assert_eq!(external_text, format!("0: ERROR [ENV_SECRET] cannot connect at {file}:{external_line}"));
         assert!(!external_text.contains("refused"));
     }
 }

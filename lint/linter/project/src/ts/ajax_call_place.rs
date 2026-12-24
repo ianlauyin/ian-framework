@@ -41,6 +41,7 @@ mod tests {
     use std::path::Path;
 
     use super::diagnose;
+
     use crate::ts::tests::with_source;
 
     fn lines(path: &str, source: &str) -> Vec<u32> {

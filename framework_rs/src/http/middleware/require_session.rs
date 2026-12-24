@@ -15,11 +15,7 @@ use crate::http::error_code;
 use crate::http::headers::sets_cookie;
 use crate::http::middleware::AccessLog;
 
-pub async fn require_session<T: FromStr + Display + Clone + Send + Sync + 'static>(
-    State(store): State<SessionStore<T>>,
-    mut request: Request,
-    next: Next,
-) -> Response {
+pub async fn require_session<T: FromStr + Display + Clone + Send + Sync + 'static>(State(store): State<SessionStore<T>>, mut request: Request, next: Next) -> Response {
     let Some(token) = store.cookie().read(request.headers()) else {
         return unauthorized();
     };
@@ -33,8 +29,7 @@ pub async fn require_session<T: FromStr + Display + Clone + Send + Sync + 'stati
     }
     request.extensions_mut().insert(session.clone());
     let mut response = next.run(request).await;
-    let keep = response.status() == StatusCode::UNAUTHORIZED
-        || sets_cookie(response.headers(), store.cookie().name());
+    let keep = response.status() == StatusCode::UNAUTHORIZED || sets_cookie(response.headers(), store.cookie().name());
     if !keep && let Ok(value) = HeaderValue::from_str(&store.cookie().set(&session.token)) {
         response.headers_mut().append(header::SET_COOKIE, value);
     }

@@ -1,6 +1,7 @@
 use std::path::PathBuf;
 
-use oxc_ast::ast::{Declaration, Statement};
+use oxc_ast::ast::Declaration;
+use oxc_ast::ast::Statement;
 use syn::Item;
 
 use ian_lint_core::diagnostic::Diagnostic;
@@ -20,8 +21,7 @@ pub fn diagnose(files: &FileTree, srcs: &[PathBuf]) -> Vec<Diagnostic> {
     for pair in ajax_pairs(files, srcs) {
         let types: Vec<String> = pair
             .rs
-            .ast
-            .items
+            .items()
             .iter()
             .filter_map(|item| {
                 if let Item::Struct(item) = item {
@@ -68,7 +68,8 @@ mod tests {
     use std::path::PathBuf;
 
     use super::diagnose;
-    use crate::fe::tests::tree_of;
+
+    use crate::tests::tree_of;
 
     const HANDLERS: &str = "struct ClientFormRequest {}\nenum ClientKind { One }\nstruct Other;\n";
 

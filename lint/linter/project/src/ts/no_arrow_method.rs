@@ -1,7 +1,8 @@
 use std::path::Path;
 
 use oxc_ast::AstKind;
-use oxc_ast::ast::{ClassElement, Expression};
+use oxc_ast::ast::ClassElement;
+use oxc_ast::ast::Expression;
 
 use ian_lint_core::diagnostic::Diagnostic;
 use ian_lint_core::file::ts::TsFile;
@@ -15,7 +16,7 @@ pub const RULE: Rule = Rule {
 const BASES: [&str; 2] = ["PageContext", "Module"];
 
 pub fn diagnose(path: &Path, file: &TsFile) -> Vec<Diagnostic> {
-    if path.starts_with("tests") {
+    if path.starts_with("test") {
         return Vec::new();
     }
     let mut diagnostics = Vec::new();
@@ -55,6 +56,7 @@ mod tests {
     use ian_lint_core::diagnostic::Diagnostic;
 
     use super::diagnose;
+
     use crate::ts::tests::with_source;
 
     fn diagnostics(source: &str) -> Vec<Diagnostic> {

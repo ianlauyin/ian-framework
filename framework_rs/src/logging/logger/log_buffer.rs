@@ -71,6 +71,7 @@ impl Default for LogBuffer {
 #[cfg(test)]
 mod test {
     use super::*;
+
     use crate::logging::LogLevel;
     use crate::logging::Logger;
     use crate::logging::test::assert_uuid_v7;
@@ -89,11 +90,7 @@ mod test {
     }
 
     fn warn_count(logger: &Logger) -> usize {
-        logger
-            .buffered_events()
-            .iter()
-            .filter(|event| event.action == CAPACITY_WARN_NOTE)
-            .count()
+        logger.buffered_events().iter().filter(|event| event.action == CAPACITY_WARN_NOTE).count()
     }
 
     #[test]

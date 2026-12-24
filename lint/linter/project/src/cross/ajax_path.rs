@@ -2,14 +2,15 @@ use std::collections::BTreeMap;
 use std::path::PathBuf;
 
 use oxc_ast::AstKind;
-use oxc_ast::ast::{Argument, Expression};
-use syn::parse::Parser as _;
-use syn::punctuated::Punctuated;
-use syn::visit::Visit;
-use syn::{Block, Expr, ExprCall, ExprLit, ExprMethodCall, Ident, Lit, Macro, Token, visit};
+use oxc_ast::ast::Argument;
+use oxc_ast::ast::Expression;
+use syn::Expr;
+use syn::ExprLit;
+use syn::Lit;
 
 use ian_lint_core::diagnostic::Diagnostic;
 use ian_lint_core::file::rs::RsFile;
+use ian_lint_core::file::rs::node::Node;
 use ian_lint_core::file_tree::FileTree;
 use ian_lint_core::lint::lint_ignore::filter_diagnostics;
 use ian_lint_core::lint::rule::Rule;
@@ -90,69 +91,30 @@ pub fn diagnose(files: &FileTree, srcs: &[PathBuf]) -> Vec<Diagnostic> {
 
 /// The methods of each path in `.route("/path", get(a).post(b))`.
 fn routes(file: &RsFile) -> BTreeMap<String, Vec<String>> {
-    let mut pass = Routes { routes: BTreeMap::new() };
-    pass.visit_file(&file.ast);
-    pass.routes
-}
-
-struct Routes {
-    routes: BTreeMap<String, Vec<String>>,
-}
-
-impl Visit<'_> for Routes {
-    fn visit_expr_method_call(&mut self, call: &ExprMethodCall) {
-        let mut args = call.args.iter();
-        if call.method == "route"
+    let mut routes: BTreeMap<String, Vec<String>> = BTreeMap::new();
+    for node in &file.nodes {
+        let Node::MethodCall(route) = node else { continue };
+        let mut args = route.args.iter();
+        if route.method == "route"
             && let Some(Expr::Lit(ExprLit { lit: Lit::Str(path), .. })) = args.next()
             && let Some(handlers) = args.next()
         {
-            let mut methods = Methods { methods: Vec::new() };
-            methods.visit_expr(handlers);
-            self.routes.entry(path.value()).or_default().extend(methods.methods);
-        }
-        visit::visit_expr_method_call(self, call);
-    }
-
-    fn visit_macro(&mut self, mac: &Macro) {
-        if let Ok(exprs) = Punctuated::<Expr, Token![,]>::parse_terminated.parse2(mac.tokens.clone()) {
-            for expr in &exprs {
-                self.visit_expr(expr);
-            }
-        } else if let Ok(stmts) = Block::parse_within.parse2(mac.tokens.clone()) {
-            for stmt in &stmts {
-                self.visit_stmt(stmt);
-            }
+            let methods = Node::of_expr(handlers).into_iter().filter_map(|handler| {
+                let name = if let Node::Call(call) = handler
+                    && let Expr::Path(function) = &*call.func
+                {
+                    function.path.segments.last()?.ident.to_string()
+                } else if let Node::MethodCall(call) = handler {
+                    call.method.to_string()
+                } else {
+                    return None;
+                };
+                METHODS.contains(&name.as_str()).then_some(name)
+            });
+            routes.entry(path.value()).or_default().extend(methods);
         }
     }
-}
-
-struct Methods {
-    methods: Vec<String>,
-}
-
-impl Visit<'_> for Methods {
-    fn visit_expr_call(&mut self, call: &ExprCall) {
-        if let Expr::Path(path) = &*call.func
-            && let Some(last) = path.path.segments.last()
-        {
-            self.add(&last.ident);
-        }
-        visit::visit_expr_call(self, call);
-    }
-
-    fn visit_expr_method_call(&mut self, call: &ExprMethodCall) {
-        self.add(&call.method);
-        visit::visit_expr_method_call(self, call);
-    }
-}
-
-impl Methods {
-    fn add(&mut self, ident: &Ident) {
-        let name = ident.to_string();
-        if METHODS.contains(&name.as_str()) {
-            self.methods.push(name);
-        }
-    }
+    routes
 }
 
 #[cfg(test)]
@@ -160,7 +122,8 @@ mod tests {
     use std::path::PathBuf;
 
     use super::diagnose;
-    use crate::fe::tests::tree_of;
+
+    use crate::tests::tree_of;
 
     const HANDLERS: &str = "\
 fn client() -> Router {

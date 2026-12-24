@@ -63,14 +63,7 @@ impl RequestScope {
     }
 }
 
-pub(crate) fn record_op<T>(
-    kind: OpKind,
-    action: &'static str,
-    table: Option<&'static str>,
-    result: &Result<T, Exception>,
-    elapsed: Duration,
-    slow: Duration,
-) {
+pub(crate) fn record_op<T>(kind: OpKind, action: &'static str, table: Option<&'static str>, result: &Result<T, Exception>, elapsed: Duration, slow: Duration) {
     let scope = SCOPE.try_with(Clone::clone).ok();
     if let Some(scope) = &scope {
         scope.add(kind, elapsed);

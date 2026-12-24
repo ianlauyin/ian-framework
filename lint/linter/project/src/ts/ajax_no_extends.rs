@@ -42,6 +42,7 @@ mod tests {
     use ian_lint_core::diagnostic::Diagnostic;
 
     use super::diagnose;
+
     use crate::ts::tests::with_source;
 
     const PATH: &str = "src/util/ajax/api/account/logout.ts";

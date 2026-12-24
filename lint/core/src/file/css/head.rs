@@ -84,7 +84,8 @@ fn after_parent(rest: &str) -> Option<AfterParent> {
 
 #[cfg(test)]
 mod tests {
-    use super::{AfterParent, Head};
+    use super::AfterParent;
+    use super::Head;
 
     #[test]
     fn head_is_the_first_simple_selector() {

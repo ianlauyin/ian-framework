@@ -1,13 +1,12 @@
 use std::path::Path;
 
-use syn::parse::Parser as _;
-use syn::punctuated::Punctuated;
+use syn::Expr;
+use syn::Stmt;
 use syn::spanned::Spanned as _;
-use syn::visit::Visit;
-use syn::{Block, Expr, Macro, Stmt, Token, visit};
 
 use ian_lint_core::diagnostic::Diagnostic;
 use ian_lint_core::file::rs::RsFile;
+use ian_lint_core::file::rs::node::Node;
 use ian_lint_core::lint::rule::Rule;
 
 pub const RULE: Rule = Rule {
@@ -21,31 +20,18 @@ pub fn diagnose(path: &Path, file: &RsFile) -> Vec<Diagnostic> {
     if !path.starts_with("src/router/api") && path != Path::new("src/router/api.rs") {
         return Vec::new();
     }
-    let mut pass = Pass { path, diagnostics: Vec::new() };
-    pass.visit_file(&file.ast);
-    pass.diagnostics
-}
-
-struct Pass<'a> {
-    path: &'a Path,
-    diagnostics: Vec<Diagnostic>,
-}
-
-impl Visit<'_> for Pass<'_> {
-    fn visit_macro(&mut self, mac: &Macro) {
-        let args: Vec<Stmt> = if let Ok(exprs) = Punctuated::<Expr, Token![,]>::parse_terminated.parse2(mac.tokens.clone()) {
-            exprs.into_iter().map(|expr| Stmt::Expr(expr, None)).collect()
-        } else {
-            Block::parse_within.parse2(mac.tokens.clone()).unwrap_or_default()
-        };
-        if mac.path.segments.last().is_some_and(|segment| segment.ident == "exception") {
+    let mut diagnostics = Vec::new();
+    for node in &file.nodes {
+        if let Node::Macro { mac, args } = node
+            && mac.path.segments.last().is_some_and(|segment| segment.ident == "exception")
+        {
             // `severity = ...`, `code = ...` and `source = ...` are assignments. The other argument is the message.
             let exprs = args.iter().filter_map(|stmt| if let Stmt::Expr(expr, _) = stmt { Some(expr) } else { None });
             let message = exprs.into_iter().find(|expr| !matches!(expr, Expr::Assign(_)));
             if let Some(message) = message.filter(|message| !is_constant(message)) {
                 let start = message.span().start();
-                self.diagnostics.push(Diagnostic::ian_lint(
-                    self.path,
+                diagnostics.push(Diagnostic::ian_lint(
+                    path,
                     start.line as u32,
                     start.column as u32 + 1,
                     RULE,
@@ -54,11 +40,8 @@ impl Visit<'_> for Pass<'_> {
                 ));
             }
         }
-        visit::visit_macro(self, mac);
-        for stmt in &args {
-            self.visit_stmt(stmt);
-        }
     }
+    diagnostics
 }
 
 fn is_constant(message: &Expr) -> bool {
@@ -72,6 +55,7 @@ fn is_constant(message: &Expr) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
     use crate::rs::tests::with_source;
 
     const SOURCE: &str = "\

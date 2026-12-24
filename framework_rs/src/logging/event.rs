@@ -103,31 +103,26 @@ impl LogEvent {
     }
 
     pub fn warn_from(action: impl Into<String>, exception: &Exception) -> LogEvent {
-        Self::build(
-            action.into(),
-            LogLevel::Warn,
-            Some(exception_text(exception)),
-        )
+        Self::build(action.into(), LogLevel::Warn, Some(exception_text(exception)))
     }
 
     pub fn error_from(action: impl Into<String>, exception: &Exception) -> LogEvent {
-        Self::build(
-            action.into(),
-            LogLevel::Error,
-            Some(exception_text(exception)),
-        )
+        Self::build(action.into(), LogLevel::Error, Some(exception_text(exception)))
     }
 
+    #[must_use]
     pub fn with_context(mut self, key: impl Into<String>, value: impl Into<LogValue>) -> LogEvent {
         self.context.insert(key.into(), value.into());
         self
     }
 
+    #[must_use]
     pub fn with_extra(mut self, key: impl Into<String>, value: impl Into<LogValue>) -> LogEvent {
         self.extra.insert(key.into(), value.into());
         self
     }
 
+    #[must_use]
     pub fn with_latency(mut self, elapsed: Duration) -> LogEvent {
         self.latency_ms = u64::try_from(elapsed.as_millis()).unwrap_or(u64::MAX);
         self
@@ -158,6 +153,7 @@ fn exception_text(exception: &Exception) -> String {
 #[cfg(test)]
 mod test {
     use super::*;
+
     use crate::exception;
     use crate::logging;
 
@@ -171,12 +167,8 @@ mod test {
         let mut event = LogEvent::info("GET /health");
         event.ts = DateTime::parse_from_rfc3339("2026-10-18T20:00:00+08:00").unwrap();
         event.id = "req-1".to_owned();
-        event
-            .context
-            .insert("ip".to_owned(), "203.0.113.8".to_owned().into());
-        event
-            .context
-            .insert("user_agent".to_owned(), "demo-agent".to_owned().into());
+        event.context.insert("ip".to_owned(), "203.0.113.8".to_owned().into());
+        event.context.insert("user_agent".to_owned(), "demo-agent".to_owned().into());
         event.latency_ms = 12;
         event.extra.insert("region".to_owned(), "asia".into());
         event
@@ -186,15 +178,7 @@ mod test {
     fn json_object_has_every_schema_field() {
         let json = serde_json::to_string(&sample()).unwrap();
         let value: serde_json::Value = serde_json::from_str(&json).unwrap();
-        for key in [
-            "ts",
-            "id",
-            "action",
-            "latency_ms",
-            "level",
-            "context",
-            "extra",
-        ] {
+        for key in ["ts", "id", "action", "latency_ms", "level", "context", "extra"] {
             assert!(value.get(key).is_some(), "{key}");
         }
         assert!(value.get("app").is_none());
@@ -233,8 +217,7 @@ mod test {
     #[test]
     fn json_object_round_trips() {
         let event = sample();
-        let parsed: LogEvent =
-            serde_json::from_str(&serde_json::to_string(&event).unwrap()).unwrap();
+        let parsed: LogEvent = serde_json::from_str(&serde_json::to_string(&event).unwrap()).unwrap();
         assert_eq!(parsed, event);
     }
 
@@ -256,27 +239,14 @@ mod test {
     #[test]
     fn context_and_extra_accept_only_a_string_a_number_or_a_bool() {
         for field in ["context", "extra"] {
-            for good in [
-                serde_json::json!("text"),
-                serde_json::json!(1),
-                serde_json::json!(1.5),
-                serde_json::json!(true),
-            ] {
+            for good in [serde_json::json!("text"), serde_json::json!(1), serde_json::json!(1.5), serde_json::json!(true)] {
                 let mut value = serde_json::to_value(sample()).unwrap();
                 value[field]["k"] = good.clone();
                 let event = serde_json::from_value::<LogEvent>(value).unwrap();
-                let fields = if field == "context" {
-                    event.context
-                } else {
-                    event.extra
-                };
+                let fields = if field == "context" { event.context } else { event.extra };
                 assert_eq!(fields["k"], good);
             }
-            for bad in [
-                serde_json::json!(null),
-                serde_json::json!({"a": 1}),
-                serde_json::json!([1]),
-            ] {
+            for bad in [serde_json::json!(null), serde_json::json!({"a": 1}), serde_json::json!([1])] {
                 let mut value = serde_json::to_value(sample()).unwrap();
                 value[field]["k"] = bad;
                 serde_json::from_value::<LogEvent>(value).unwrap_err();
@@ -287,17 +257,11 @@ mod test {
     #[test]
     fn constructors_set_the_level_and_the_message() {
         let info = LogEvent::info("a");
-        assert_eq!(
-            (info.level, info.error_message.as_deref()),
-            (LogLevel::Info, None)
-        );
+        assert_eq!((info.level, info.error_message.as_deref()), (LogLevel::Info, None));
         let warn = LogEvent::warn("a");
-        assert_eq!(
-            (warn.level, warn.error_message.as_deref()),
-            (LogLevel::Warn, None)
-        );
-        let warn = LogEvent::warn_with("a", "slow");
-        assert_eq!(warn.error_message.as_deref(), Some("slow"));
+        assert_eq!((warn.level, warn.error_message.as_deref()), (LogLevel::Warn, None));
+        let slow = LogEvent::warn_with("a", "slow");
+        assert_eq!(slow.error_message.as_deref(), Some("slow"));
         let error = LogEvent::error("a", "boom");
         assert_eq!(error.level, LogLevel::Error);
         assert_eq!(error.error_message.as_deref(), Some("boom"));
@@ -318,13 +282,7 @@ mod test {
     fn a_warn_event_may_have_error_message() {
         let mut value = serde_json::to_value(LogEvent::warn("x")).unwrap();
         assert!(value["error_message"].is_null());
-        assert_eq!(
-            serde_json::from_value::<LogEvent>(value.clone())
-                .unwrap()
-                .error_message
-                .as_deref(),
-            None
-        );
+        assert_eq!(serde_json::from_value::<LogEvent>(value.clone()).unwrap().error_message.as_deref(), None);
         value["error_message"] = serde_json::json!("slow");
         let parsed: LogEvent = serde_json::from_value(value).unwrap();
         assert_eq!(parsed.error_message.as_deref(), Some("slow"));
@@ -332,12 +290,7 @@ mod test {
 
     #[test]
     fn a_non_string_error_message_is_rejected() {
-        for bad in [
-            serde_json::json!(123),
-            serde_json::json!({"a": 1}),
-            serde_json::json!([1]),
-            serde_json::json!(true),
-        ] {
+        for bad in [serde_json::json!(123), serde_json::json!({"a": 1}), serde_json::json!([1]), serde_json::json!(true)] {
             let mut value = serde_json::to_value(LogEvent::error("x", "boom")).unwrap();
             value["error_message"] = bad;
             serde_json::from_value::<LogEvent>(value).unwrap_err();

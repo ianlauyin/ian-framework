@@ -1,35 +1,21 @@
 pub mod cfg_on_mod;
-pub mod config_import;
 pub mod exception_code;
-pub mod impl_order;
-pub mod import_order;
-pub mod inherent_impl;
-pub mod no_comment;
-pub mod no_framework_alias;
-pub mod no_panic;
-pub mod ops_import;
-pub mod private_static;
+pub mod import_group_order;
+pub mod no_import_alias;
 pub mod result_type;
-pub mod single_import;
-pub mod test_mod;
+pub mod test_mod_name_and_place;
+pub mod type_impl_group;
 
 use crate::lint::rule::RsDiagnose;
 
 pub const RULES: &[RsDiagnose] = &[
     cfg_on_mod::diagnose,
-    config_import::diagnose,
     exception_code::diagnose,
-    impl_order::diagnose,
-    import_order::diagnose,
-    inherent_impl::diagnose,
-    no_comment::diagnose,
-    no_framework_alias::diagnose,
-    no_panic::diagnose,
-    ops_import::diagnose,
-    private_static::diagnose,
+    import_group_order::diagnose,
+    no_import_alias::diagnose,
     result_type::diagnose,
-    single_import::diagnose,
-    test_mod::diagnose,
+    test_mod_name_and_place::diagnose,
+    type_impl_group::diagnose,
 ];
 
 #[cfg(test)]

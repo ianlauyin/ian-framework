@@ -1,7 +1,16 @@
 use std::path::Path;
 
+use syn::Attribute;
+use syn::FnArg;
+use syn::GenericArgument;
+use syn::Item;
+use syn::ItemEnum;
+use syn::ItemStruct;
+use syn::PathArguments;
+use syn::ReturnType;
+use syn::Type;
+use syn::TypePath;
 use syn::token::Paren;
-use syn::{Attribute, FnArg, GenericArgument, Item, ItemEnum, ItemStruct, PathArguments, ReturnType, Type, TypePath};
 
 use ian_lint_core::diagnostic::Diagnostic;
 use ian_lint_core::file::rs::RsFile;
@@ -18,7 +27,7 @@ pub fn diagnose(path: &Path, file: &RsFile) -> Vec<Diagnostic> {
     }
     let mut diagnostics = Vec::new();
     for (name, response) in json_types(file) {
-        let Some((attrs, ident)) = file.ast.items.iter().find_map(|item| local_type(item, &name)) else {
+        let Some((attrs, ident)) = file.items().iter().find_map(|item| local_type(item, &name)) else {
             continue;
         };
         if !camel_case(attrs, response) {
@@ -50,7 +59,7 @@ pub(crate) fn report(path: &Path, ident: &syn::Ident, response: bool) -> Diagnos
 /// for a request and one time for a response.
 pub(crate) fn json_types(file: &RsFile) -> Vec<(syn::Ident, bool)> {
     let mut names: Vec<(syn::Ident, bool)> = Vec::new();
-    for item in &file.ast.items {
+    for item in file.items() {
         let Item::Fn(handler) = item else {
             continue;
         };
@@ -137,6 +146,7 @@ pub(crate) fn camel_case(attrs: &[Attribute], response: bool) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
     use crate::rs::tests::with_source;
 
     const PATH: &str = "src/router/api/account/login.rs";

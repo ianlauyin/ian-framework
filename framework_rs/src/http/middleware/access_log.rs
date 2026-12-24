@@ -52,11 +52,7 @@ impl<S: Send + Sync> FromRequestParts<S> for AccessLog {
     type Rejection = Infallible;
 
     async fn from_request_parts(parts: &mut Parts, _state: &S) -> Result<Self, Infallible> {
-        Ok(parts
-            .extensions
-            .get::<AccessLog>()
-            .cloned()
-            .unwrap_or_default())
+        Ok(parts.extensions.get::<AccessLog>().cloned().unwrap_or_default())
     }
 }
 
@@ -85,14 +81,8 @@ struct Pending {
 impl Pending {
     fn new(request: &Request, fields: AccessLog) -> Self {
         let path = request_path(request.uri().path());
-        let route = request
-            .extensions()
-            .get::<MatchedPath>()
-            .map_or(path, MatchedPath::as_str);
-        let request_url = request
-            .uri()
-            .path_and_query()
-            .map_or(path, |url| url.as_str());
+        let route = request.extensions().get::<MatchedPath>().map_or(path, MatchedPath::as_str);
+        let request_url = request.uri().path_and_query().map_or(path, |url| url.as_str());
         let id = new_id();
         Self {
             started: Instant::now(),
@@ -121,15 +111,9 @@ impl Pending {
         event.context = context;
         event.extra = extra;
         self.scope.write_totals(&mut event.extra);
-        let reserved = [
-            ("ip", &mut self.ip),
-            ("user_agent", &mut self.user_agent),
-            ("request_url", &mut self.request_url),
-        ];
+        let reserved = [("ip", &mut self.ip), ("user_agent", &mut self.user_agent), ("request_url", &mut self.request_url)];
         for (key, value) in reserved {
-            event
-                .context
-                .insert(key.to_owned(), mem::take(value).into());
+            event.context.insert(key.to_owned(), mem::take(value).into());
         }
         record(event.with_latency(self.started.elapsed()));
     }

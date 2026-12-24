@@ -35,24 +35,14 @@ pub struct ClientLog {
 impl ClientLog {
     pub fn log_events(&self, headers: &HeaderMap) -> Result<Vec<LogEvent>, Exception> {
         if self.events.is_empty() {
-            return Err(exception!(
-                code = error_code::BAD_REQUEST,
-                "client log is empty"
-            ));
+            return Err(exception!(code = error_code::BAD_REQUEST, "client log is empty"));
         }
         if self.events.len() > SHIP_CHUNK {
-            return Err(exception!(
-                code = error_code::BAD_REQUEST,
-                "client log has too many events"
-            ));
+            return Err(exception!(code = error_code::BAD_REQUEST, "client log has too many events"));
         }
         let ip = client_ip(headers).unwrap_or("-");
         let user_agent = user_agent(headers).unwrap_or("-");
-        Ok(self
-            .events
-            .iter()
-            .map(|event| client_event(event, ip, user_agent))
-            .collect())
+        Ok(self.events.iter().map(|event| client_event(event, ip, user_agent)).collect())
     }
 }
 
@@ -73,6 +63,7 @@ pub struct ClientLogEvent {
     pub extra: BTreeMap<String, LogValue>,
 }
 
+#[allow(clippy::indexing_slicing, reason = "The index is more than 0 and less than the length.")]
 pub fn snake_case(key: &str) -> String {
     let chars: Vec<char> = key.chars().collect();
     let mut result = String::with_capacity(key.len() + 4);
@@ -81,10 +72,7 @@ pub fn snake_case(key: &str) -> String {
             // ian-lint-ignore --rule no-panic: `index` is more than 0 and less than the length
             let previous = chars[index - 1];
             let next_is_lower = chars.get(index + 1).is_some_and(char::is_ascii_lowercase);
-            if previous.is_ascii_lowercase()
-                || previous.is_ascii_digit()
-                || (previous.is_ascii_uppercase() && next_is_lower)
-            {
+            if previous.is_ascii_lowercase() || previous.is_ascii_digit() || (previous.is_ascii_uppercase() && next_is_lower) {
                 result.push('_');
             }
         }
@@ -98,11 +86,7 @@ fn client_event(event: &ClientLogEvent, ip: &str, user_agent: &str) -> LogEvent 
     let mut context = client_fields(&event.context);
     context.insert("ip".to_owned(), ip.into());
     context.insert("user_agent".to_owned(), user_agent.into());
-    let mut log_event = LogEvent::build(
-        client_text(&event.action, CLIENT_ACTION_MAX_CHARS),
-        event.level,
-        client_error_message(event),
-    );
+    let mut log_event = LogEvent::build(client_text(&event.action, CLIENT_ACTION_MAX_CHARS), event.level, client_error_message(event));
     log_event.ts = client_ts(event.ts, now);
     log_event.latency_ms = event.latency_ms.unwrap_or(0);
     log_event.context = context;
@@ -111,20 +95,14 @@ fn client_event(event: &ClientLogEvent, ip: &str, user_agent: &str) -> LogEvent 
 }
 
 fn client_error_message(event: &ClientLogEvent) -> Option<String> {
-    let text = client_text(
-        event.error_message.as_deref().unwrap_or_default(),
-        CLIENT_ERROR_MESSAGE_MAX_CHARS,
-    );
+    let text = client_text(event.error_message.as_deref().unwrap_or_default(), CLIENT_ERROR_MESSAGE_MAX_CHARS);
     let mut message = match event.level {
         LogLevel::Info => return None,
         LogLevel::Warn if text.trim().is_empty() => return None,
         LogLevel::Error if text.trim().is_empty() => CLIENT_ERROR_PLACEHOLDER.to_owned(),
         LogLevel::Warn | LogLevel::Error => text,
     };
-    let name = client_text(
-        event.error_name.as_deref().unwrap_or_default(),
-        CLIENT_ERROR_NAME_MAX_CHARS,
-    );
+    let name = client_text(event.error_name.as_deref().unwrap_or_default(), CLIENT_ERROR_NAME_MAX_CHARS);
     if !name.trim().is_empty() {
         message = format!("{}: {message}", name.trim());
     }
@@ -136,17 +114,7 @@ fn client_error_message(event: &ClientLogEvent) -> Option<String> {
 }
 
 fn client_stack(stack: &str) -> String {
-    let text: String = stack
-        .chars()
-        .map(|ch| {
-            if ch.is_control() && ch != '\n' {
-                ' '
-            } else {
-                ch
-            }
-        })
-        .take(CLIENT_STACK_MAX_CHARS)
-        .collect();
+    let text: String = stack.chars().map(|ch| if ch.is_control() && ch != '\n' { ' ' } else { ch }).take(CLIENT_STACK_MAX_CHARS).collect();
     text.trim().to_owned()
 }
 
@@ -158,10 +126,7 @@ fn client_ts(ts: DateTime<FixedOffset>, now: DateTime<FixedOffset>) -> DateTime<
 }
 
 fn client_text(text: &str, max_chars: usize) -> String {
-    text.chars()
-        .map(|ch| if ch.is_control() { ' ' } else { ch })
-        .take(max_chars)
-        .collect()
+    text.chars().map(|ch| if ch.is_control() { ' ' } else { ch }).take(max_chars).collect()
 }
 
 fn client_fields(extra: &BTreeMap<String, LogValue>) -> BTreeMap<String, LogValue> {
@@ -182,17 +147,12 @@ fn client_fields(extra: &BTreeMap<String, LogValue>) -> BTreeMap<String, LogValu
 }
 
 fn extra_key_ok(key: &str) -> bool {
-    !key.is_empty()
-        && key
-            .chars()
-            .all(|ch| ch.is_ascii_alphanumeric() || matches!(ch, '_' | '-' | '.'))
+    !key.is_empty() && key.chars().all(|ch| ch.is_ascii_alphanumeric() || matches!(ch, '_' | '-' | '.'))
 }
 
 fn extra_value_ok(value: &LogValue) -> bool {
     match value {
-        LogValue::String(text) => {
-            text.len() <= CLIENT_EXTRA_VALUE_MAX_BYTES && !text.contains(['\r', '\n'])
-        }
+        LogValue::String(text) => text.len() <= CLIENT_EXTRA_VALUE_MAX_BYTES && !text.contains(['\r', '\n']),
         LogValue::Number(_) | LogValue::Bool(_) => true,
     }
 }
@@ -200,25 +160,22 @@ fn extra_value_ok(value: &LogValue) -> bool {
 #[cfg(test)]
 mod test {
     use super::*;
+
     use crate::logging::test::assert_uuid_v7;
     use crate::logging::test::client_log_event;
+
     use std::iter;
 
     #[test]
     fn log_events_rejects_an_empty_list() {
-        let err = ClientLog { events: vec![] }
-            .log_events(&HeaderMap::new())
-            .unwrap_err();
+        let err = ClientLog { events: vec![] }.log_events(&HeaderMap::new()).unwrap_err();
         assert_eq!(err.code(), "BAD_REQUEST");
     }
 
     #[test]
     fn log_events_returns_sanitized_events() {
         let log = ClientLog {
-            events: vec![
-                client_log_event(&LogEvent::info("/a?x=1")),
-                client_log_event(&LogEvent::error("#frag", "boom")),
-            ],
+            events: vec![client_log_event(&LogEvent::info("/a?x=1")), client_log_event(&LogEvent::error("#frag", "boom"))],
         };
         let stored = log.log_events(&HeaderMap::new()).unwrap();
         assert_eq!(stored.len(), 2);
@@ -234,9 +191,7 @@ mod test {
 
     #[test]
     fn log_events_accepts_a_list_at_the_ship_chunk() {
-        let events: Vec<_> = iter::repeat_with(|| client_log_event(&LogEvent::info("/ok")))
-            .take(SHIP_CHUNK)
-            .collect();
+        let events: Vec<_> = iter::repeat_with(|| client_log_event(&LogEvent::info("/ok"))).take(SHIP_CHUNK).collect();
         let stored = ClientLog { events }.log_events(&HeaderMap::new()).unwrap();
         assert_eq!(stored.len(), SHIP_CHUNK);
         assert_uuid_v7(&stored[0].id);
@@ -244,13 +199,9 @@ mod test {
 
     #[test]
     fn log_events_rejects_a_list_above_the_ship_chunk() {
-        let events: Vec<_> = iter::repeat_with(|| client_log_event(&LogEvent::info("/ok")))
-            .take(SHIP_CHUNK + 1)
-            .collect();
+        let events: Vec<_> = iter::repeat_with(|| client_log_event(&LogEvent::info("/ok"))).take(SHIP_CHUNK + 1).collect();
         assert_eq!(events.len(), SHIP_CHUNK + 1);
-        let err = ClientLog { events }
-            .log_events(&HeaderMap::new())
-            .unwrap_err();
+        let err = ClientLog { events }.log_events(&HeaderMap::new()).unwrap_err();
         assert_eq!(err.code(), "BAD_REQUEST");
     }
 
@@ -272,9 +223,7 @@ mod test {
 
     impl ClientChecked for LogEvent {
         fn client_checked(&self) -> LogEvent {
-            let log = ClientLog {
-                events: vec![client_log_event(self)],
-            };
+            let log = ClientLog { events: vec![client_log_event(self)] };
             log.log_events(&HeaderMap::new()).unwrap().remove(0)
         }
     }
@@ -314,33 +263,15 @@ mod test {
         let batch_event = |action: &str, info: serde_json::Value| -> LogEvent {
             let mut wire = serde_json::to_value(LogEvent::info(action)).unwrap();
             wire["extra"] = info;
-            serde_json::from_value::<LogEvent>(wire)
-                .unwrap()
-                .client_checked()
+            serde_json::from_value::<LogEvent>(wire).unwrap().client_checked()
         };
         let forged = batch_event("a\nINFO forged\r", serde_json::json!({}));
         assert!(!forged.action.contains(['\n', '\r']));
-        assert_eq!(
-            batch_event(&"x".repeat(500), serde_json::json!({}))
-                .action
-                .len(),
-            128
-        );
+        assert_eq!(batch_event(&"x".repeat(500), serde_json::json!({})).action.len(), 128);
         let long = "y".repeat(2049);
-        assert!(
-            batch_event("a", serde_json::json!({ "k": long }))
-                .extra
-                .is_empty()
-        );
-        let many: serde_json::Map<String, serde_json::Value> = (0..100)
-            .map(|n| (format!("k{n}"), serde_json::json!("v")))
-            .collect();
-        assert_eq!(
-            batch_event("a", serde_json::Value::Object(many))
-                .extra
-                .len(),
-            32
-        );
+        assert!(batch_event("a", serde_json::json!({ "k": long })).extra.is_empty());
+        let many: serde_json::Map<String, serde_json::Value> = (0..100).map(|n| (format!("k{n}"), serde_json::json!("v"))).collect();
+        assert_eq!(batch_event("a", serde_json::Value::Object(many)).extra.len(), 32);
     }
 
     #[test]
@@ -355,9 +286,7 @@ mod test {
         let mut event = LogEvent::warn("GET /download?sig=abc#top");
         event.ts = DateTime::parse_from_rfc3339("2000-01-01T00:00:00Z").unwrap();
         event.id = "client-id".to_owned();
-        event
-            .context
-            .insert("ip".to_owned(), "203.0.113.8".to_owned().into());
+        event.context.insert("ip".to_owned(), "203.0.113.8".to_owned().into());
         event.latency_ms = 42;
         let before = hkt_now();
         let stored = event.client_checked();
@@ -398,11 +327,7 @@ mod test {
         for blank in ["", "  ", "\u{1}\n\t"] {
             let mut warn = LogEvent::warn("x");
             warn.error_message = Some(blank.to_owned());
-            assert_eq!(
-                warn.client_checked().error_message.as_deref(),
-                None,
-                "{blank:?}"
-            );
+            assert_eq!(warn.client_checked().error_message.as_deref(), None, "{blank:?}");
         }
     }
 
@@ -419,12 +344,8 @@ mod test {
     #[test]
     fn client_context_is_kept_and_the_request_ip_and_user_agent_win() {
         let mut event = LogEvent::info("/files");
-        event
-            .context
-            .insert("ip".to_owned(), "203.0.113.8".to_owned().into());
-        event
-            .context
-            .insert("user_agent".to_owned(), "fake-agent".into());
+        event.context.insert("ip".to_owned(), "203.0.113.8".to_owned().into());
+        event.context.insert("user_agent".to_owned(), "fake-agent".into());
         event.context.insert("tenant".to_owned(), "my-app".into());
         event.context.insert("bad key".to_owned(), "no".into());
         event.context.insert("line".to_owned(), "a\nb".into());
@@ -439,17 +360,11 @@ mod test {
         assert_eq!(stored.context.len(), 4);
     }
 
-    fn with_error_fields(
-        event: &LogEvent,
-        name: Option<&str>,
-        stack: Option<&str>,
-    ) -> Option<String> {
+    fn with_error_fields(event: &LogEvent, name: Option<&str>, stack: Option<&str>) -> Option<String> {
         let mut client = client_log_event(event);
         client.error_name = name.map(str::to_owned);
         client.stack = stack.map(str::to_owned);
-        let log = ClientLog {
-            events: vec![client],
-        };
+        let log = ClientLog { events: vec![client] };
         let mut events = log.log_events(&HeaderMap::new()).unwrap();
         events.remove(0).error_message
     }
@@ -460,29 +375,15 @@ mod test {
         value.as_object_mut().unwrap().remove("error_message");
         let parsed: LogEvent = serde_json::from_value(value.clone()).unwrap();
         assert_eq!(parsed.error_message.as_deref(), None);
-        assert_eq!(
-            parsed.client_checked().error_message.as_deref(),
-            Some("unknown error")
-        );
-        for blank in [
-            serde_json::json!(null),
-            serde_json::json!(""),
-            serde_json::json!("  "),
-            serde_json::json!("\u{1}\n"),
-        ] {
+        assert_eq!(parsed.client_checked().error_message.as_deref(), Some("unknown error"));
+        for blank in [serde_json::json!(null), serde_json::json!(""), serde_json::json!("  "), serde_json::json!("\u{1}\n")] {
             value["error_message"] = blank;
-            let parsed: LogEvent = serde_json::from_value(value.clone()).unwrap();
-            assert_eq!(
-                parsed.client_checked().error_message.as_deref(),
-                Some("unknown error")
-            );
+            let blank_event: LogEvent = serde_json::from_value(value.clone()).unwrap();
+            assert_eq!(blank_event.client_checked().error_message.as_deref(), Some("unknown error"));
         }
         value["error_message"] = serde_json::json!("boom");
-        let parsed: LogEvent = serde_json::from_value(value).unwrap();
-        assert_eq!(
-            parsed.client_checked().error_message.as_deref(),
-            Some("boom")
-        );
+        let boom_event: LogEvent = serde_json::from_value(value).unwrap();
+        assert_eq!(boom_event.client_checked().error_message.as_deref(), Some("boom"));
     }
 
     #[test]
@@ -495,59 +396,31 @@ mod test {
         assert_eq!(message.chars().count(), 1024);
         let mut warn = LogEvent::warn("x");
         warn.error_message = Some("y".repeat(2000));
-        assert_eq!(
-            warn.client_checked()
-                .error_message
-                .as_deref()
-                .unwrap()
-                .len(),
-            1024
-        );
+        assert_eq!(warn.client_checked().error_message.as_deref().unwrap().len(), 1024);
     }
 
     #[test]
     fn error_name_and_stack_go_in_the_error_message() {
         let error = LogEvent::error("x", "boom");
         assert_eq!(
-            with_error_fields(
-                &error,
-                Some("TypeError"),
-                Some("at a (app.js:1:2)\r\n\tat b\n")
-            )
-            .as_deref(),
+            with_error_fields(&error, Some("TypeError"), Some("at a (app.js:1:2)\r\n\tat b\n")).as_deref(),
             Some("TypeError: boom\nat a (app.js:1:2) \n at b")
         );
-        assert_eq!(
-            with_error_fields(&error, Some(" \n"), Some("  ")).as_deref(),
-            Some("boom")
-        );
+        assert_eq!(with_error_fields(&error, Some(" \n"), Some("  ")).as_deref(), Some("boom"));
         let warn = LogEvent::warn_with("x", "slow");
-        assert_eq!(
-            with_error_fields(&warn, Some("ApiError"), None).as_deref(),
-            Some("ApiError: slow")
-        );
+        assert_eq!(with_error_fields(&warn, Some("ApiError"), None).as_deref(), Some("ApiError: slow"));
     }
 
     #[test]
     fn error_name_and_stack_are_bounded_and_need_a_message() {
         let error = LogEvent::error("x", "boom");
-        let message =
-            with_error_fields(&error, Some(&"N".repeat(100)), Some(&"s".repeat(5000))).unwrap();
+        let message = with_error_fields(&error, Some(&"N".repeat(100)), Some(&"s".repeat(5000))).unwrap();
         assert_eq!(message.len(), 64 + ": boom\n".len() + 4096);
-        assert_eq!(
-            with_error_fields(&LogEvent::info("x"), Some("TypeError"), Some("at a")),
-            None
-        );
-        assert_eq!(
-            with_error_fields(&LogEvent::warn("x"), Some("TypeError"), Some("at a")),
-            None
-        );
+        assert_eq!(with_error_fields(&LogEvent::info("x"), Some("TypeError"), Some("at a")), None);
+        assert_eq!(with_error_fields(&LogEvent::warn("x"), Some("TypeError"), Some("at a")), None);
         let mut blank = LogEvent::error("x", "boom");
         blank.error_message = None;
-        assert_eq!(
-            with_error_fields(&blank, Some("TypeError"), None).as_deref(),
-            Some("TypeError: unknown error")
-        );
+        assert_eq!(with_error_fields(&blank, Some("TypeError"), None).as_deref(), Some("TypeError: unknown error"));
     }
 
     #[test]
@@ -576,20 +449,13 @@ mod test {
         client.extra.insert("k01".to_owned(), "kept".into());
         client.extra.insert("k02".to_owned(), "a\nb".into());
         client.extra.insert("k03".to_owned(), "a\rb".into());
-        client
-            .extra
-            .insert("k07".to_owned(), "x".repeat(250).into());
+        client.extra.insert("k07".to_owned(), "x".repeat(250).into());
         client.extra.insert("k08".to_owned(), "ninth".into());
         client.extra.insert("k09".to_owned(), true.into());
         let stored = client.client_checked();
         assert_eq!(
             stored.extra.keys().cloned().collect::<Vec<_>>(),
-            vec![
-                "k01".to_owned(),
-                "k07".to_owned(),
-                "k08".to_owned(),
-                "k09".to_owned(),
-            ]
+            vec!["k01".to_owned(), "k07".to_owned(), "k08".to_owned(), "k09".to_owned(),]
         );
         assert_eq!(stored.extra["k01"], serde_json::json!("kept"));
         assert_eq!(stored.extra["k07"], serde_json::json!("x".repeat(250)));
@@ -605,14 +471,14 @@ mod test {
         scalars.extra.insert("flag".to_owned(), true.into());
         scalars.extra.insert("off".to_owned(), false.into());
         scalars.extra.insert("ratio".to_owned(), 1.5.into());
-        let stored = scalars.client_checked();
-        assert_eq!(stored.extra.get("a/b"), None);
-        assert_eq!(stored.extra[&"a".repeat(65)], serde_json::json!("long-key"));
-        assert_eq!(stored.extra["a_b-c.d"], serde_json::json!("yes"));
-        assert_eq!(stored.extra["count"], serde_json::json!(12));
-        assert_eq!(stored.extra["flag"], serde_json::json!(true));
-        assert_eq!(stored.extra["off"], serde_json::json!(false));
-        assert_eq!(stored.extra["ratio"], serde_json::json!(1.5));
+        let stored_scalars = scalars.client_checked();
+        assert_eq!(stored_scalars.extra.get("a/b"), None);
+        assert_eq!(stored_scalars.extra[&"a".repeat(65)], serde_json::json!("long-key"));
+        assert_eq!(stored_scalars.extra["a_b-c.d"], serde_json::json!("yes"));
+        assert_eq!(stored_scalars.extra["count"], serde_json::json!(12));
+        assert_eq!(stored_scalars.extra["flag"], serde_json::json!(true));
+        assert_eq!(stored_scalars.extra["off"], serde_json::json!(false));
+        assert_eq!(stored_scalars.extra["ratio"], serde_json::json!(1.5));
 
         let mut text = LogEvent::info("/files");
         text.extra.insert(String::new(), "no".into());
@@ -620,19 +486,19 @@ mod test {
         text.extra.insert("ok!".to_owned(), "no".into());
         let long = "中".repeat(67);
         text.extra.insert("text".to_owned(), long.clone().into());
-        let stored = text.client_checked();
-        assert_eq!(stored.extra.get(""), None);
-        assert_eq!(stored.extra.get("café"), None);
-        assert_eq!(stored.extra.get("ok!"), None);
-        assert_eq!(stored.extra["text"], serde_json::json!(long));
+        let stored_text = text.client_checked();
+        assert_eq!(stored_text.extra.get(""), None);
+        assert_eq!(stored_text.extra.get("café"), None);
+        assert_eq!(stored_text.extra.get("ok!"), None);
+        assert_eq!(stored_text.extra["text"], serde_json::json!(long));
 
         let mut later = LogEvent::info("/files");
         for index in 0..8 {
             later.extra.insert(format!("bad {index}"), "no".into());
         }
         later.extra.insert("zzzz".to_owned(), "yes".into());
-        let stored = later.client_checked();
-        assert_eq!(stored.extra.len(), 1);
-        assert_eq!(stored.extra["zzzz"], serde_json::json!("yes"));
+        let stored_later = later.client_checked();
+        assert_eq!(stored_later.extra.len(), 1);
+        assert_eq!(stored_later.extra["zzzz"], serde_json::json!("yes"));
     }
 }

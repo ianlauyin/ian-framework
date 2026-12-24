@@ -21,18 +21,19 @@ use crate::tool::LinterResult;
 pub fn lint(root: &Path, extended: &Rules) -> LinterResult {
     let root = fs::canonicalize(root).map_err(|error| format!("{}: {error}", root.display()))?;
     let files = FileTree::walk(&root)?;
+    let rule_sets = [&SHARED_RULES, extended];
     if root.join("package.json").is_file() {
-        lint_with_tools(&root, &files, extended)
+        check_fe(&root, &files, &rule_sets)
     } else {
-        Ok(check_lint(&root, &files, &[&SHARED_RULES, extended]))
+        Ok(check_rs(&root, &files, &rule_sets))
     }
 }
 
-/// Runs Biome and Stylelint at the same time as the rules.
+/// Checks a frontend package: runs Biome and Stylelint at the same time as the rules.
 ///
 /// Returns at the first linter error and does not wait for the other linter: its child process continues to its end.
-#[expect(clippy::unwrap_in_result, reason = "A linter thread panics only on a bug in this program.")]
-fn lint_with_tools(root: &Path, files: &FileTree, extended: &Rules) -> LinterResult {
+#[expect(clippy::expect_used, clippy::unwrap_in_result, reason = "A linter thread panics only on a bug in this program.")]
+fn check_fe(root: &Path, files: &FileTree, rule_sets: &[&Rules]) -> LinterResult {
     let (sender, results) = mpsc::channel();
     thread::spawn({
         let sender = sender.clone();
@@ -45,16 +46,16 @@ fn lint_with_tools(root: &Path, files: &FileTree, extended: &Rules) -> LinterRes
         move || sender.send(if has_css { tool::stylelint::run(&root) } else { Ok(Vec::new()) })
     });
 
-    let mut diagnostics = check_lint(root, files, &[&SHARED_RULES, extended]);
+    let mut diagnostics = check_fe_rules(root, files, rule_sets);
     diagnostics.extend(results.recv().expect("a linter thread panicked")?);
     diagnostics.extend(results.recv().expect("a linter thread panicked")?);
     Ok(diagnostics)
 }
 
-/// Runs the `fe` rules of each set on the tree, and the file rules on each file.
-pub fn check_lint(root: &Path, files: &FileTree, rule_sets: &[&Rules]) -> Vec<Diagnostic> {
+/// Runs the `fe_structure` rules of each set on the tree, and the image, CSS, and TypeScript rules on each file.
+pub fn check_fe_rules(root: &Path, files: &FileTree, rule_sets: &[&Rules]) -> Vec<Diagnostic> {
     let mut diagnostics = Vec::new();
-    for diagnose in rule_sets.iter().flat_map(|rules| rules.fe) {
+    for diagnose in rule_sets.iter().flat_map(|rules| rules.fe_structure) {
         diagnostics.extend(diagnose(root, files));
     }
     for (path, file) in files.files() {
@@ -71,13 +72,6 @@ pub fn check_lint(root: &Path, files: &FileTree, rule_sets: &[&Rules]) -> Vec<Di
                 }
                 diagnostics.extend(lint_ignore::filter_diagnostics(found, source));
             }
-            File::Rs { source, rs } => {
-                let mut found = Vec::new();
-                for diagnose in rule_sets.iter().flat_map(|rules| rules.rs) {
-                    found.extend(diagnose(path, rs));
-                }
-                diagnostics.extend(lint_ignore::filter_diagnostics(found, source));
-            }
             File::Ts { ts } => {
                 let mut found = Vec::new();
                 for diagnose in rule_sets.iter().flat_map(|rules| rules.ts) {
@@ -85,31 +79,54 @@ pub fn check_lint(root: &Path, files: &FileTree, rule_sets: &[&Rules]) -> Vec<Di
                 }
                 diagnostics.extend(lint_ignore::filter_diagnostics(found, ts.semantic.source_text()));
             }
-            File::Other => {}
+            File::Rs { .. } | File::Other => {}
         }
+    }
+    diagnostics
+}
+
+/// Runs the `rs_structure` rules of each set on the tree, and the Rust rules on each file.
+pub fn check_rs(root: &Path, files: &FileTree, rule_sets: &[&Rules]) -> Vec<Diagnostic> {
+    let mut diagnostics = Vec::new();
+    for diagnose in rule_sets.iter().flat_map(|rules| rules.rs_structure) {
+        diagnostics.extend(diagnose(root, files));
+    }
+    for (path, file) in files.files() {
+        let File::Rs { source, rs } = file else { continue };
+        let mut found = Vec::new();
+        for diagnose in rule_sets.iter().flat_map(|rules| rules.rs) {
+            found.extend(diagnose(path, rs));
+        }
+        diagnostics.extend(lint_ignore::filter_diagnostics(found, source));
     }
     diagnostics
 }
 
 #[cfg(test)]
 mod tests {
-    use std::path::{Path, PathBuf};
+    use std::path::Path;
+    use std::path::PathBuf;
 
-    use super::{check_lint, lint};
+    use super::check_fe_rules;
+    use super::check_rs;
+    use super::lint;
+
     use crate::diagnostic::Diagnostic;
     use crate::file::File;
     use crate::file::css::CssFile;
     use crate::file::rs::RsFile;
     use crate::file::ts::TsFile;
     use crate::file_tree::FileTree;
-    use crate::lint::rule::{Rule, Rules};
+    use crate::lint::rule::Rule;
+    use crate::lint::rule::Rules;
 
     fn report(path: &Path, id: &'static str) -> Vec<Diagnostic> {
         vec![Diagnostic::ian_lint(path, 1, 1, Rule { id, reason: None }, "problem", "fix")]
     }
 
     const RULES: Rules = Rules {
-        fe: &[|_, files| report(Path::new(""), if files.has_dir(Path::new("src")) { "folder" } else { "no-src" })],
+        fe_structure: &[|_, files| report(Path::new(""), if files.has_dir(Path::new("src")) { "fe-folder" } else { "no-src" })],
+        rs_structure: &[|_, files| report(Path::new(""), if files.has_dir(Path::new("src")) { "rs-folder" } else { "no-src" })],
         image: &[|path, _| report(path, "image")],
         css: &[|path, _| report(path, "css")],
         rs: &[|path, _| report(path, "rs"), |path, _| report(path, "rs-two")],
@@ -117,7 +134,7 @@ mod tests {
     };
 
     #[test]
-    fn check_lint_runs_the_fe_rules_and_the_rules_of_each_file() {
+    fn each_check_runs_only_the_rules_of_its_side() {
         let css_source = ".a {} /* ian-lint-ignore --rule css: the reason */";
         let rs_source = "fn a() {} // ian-lint-ignore --rule rs: the reason\n";
         let files = FileTree {
@@ -151,8 +168,9 @@ mod tests {
             .into(),
         };
 
-        let rules: Vec<_> = check_lint(Path::new(""), &files, &[&RULES]).into_iter().map(|diagnostic| diagnostic.rule.id).collect();
-        assert_eq!(rules, ["folder", "image", "rs-two", "ts"]);
+        let ids = |found: Vec<Diagnostic>| -> Vec<_> { found.into_iter().map(|diagnostic| diagnostic.rule.id).collect() };
+        assert_eq!(ids(check_fe_rules(Path::new(""), &files, &[&RULES])), ["fe-folder", "image", "ts"]);
+        assert_eq!(ids(check_rs(Path::new(""), &files, &[&RULES])), ["rs-folder", "rs-two"]);
     }
 
     #[test]

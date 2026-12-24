@@ -1,7 +1,8 @@
 use std::marker::PhantomData;
 
-use super::PushFn;
 use crate::db::query::builder::PgQueryBuilder;
+
+use super::PushFn;
 
 pub struct Condition<'a, M> {
     push: PushFn<'a>,
@@ -16,6 +17,7 @@ impl<'a, M> Condition<'a, M> {
         }
     }
 
+    #[must_use]
     pub fn and(self, other: Self) -> Self {
         let left = self.push;
         let right = other.push;
@@ -28,6 +30,7 @@ impl<'a, M> Condition<'a, M> {
         })
     }
 
+    #[must_use]
     pub fn or(self, other: Self) -> Self {
         let left = self.push;
         let right = other.push;
@@ -40,6 +43,7 @@ impl<'a, M> Condition<'a, M> {
         })
     }
 
+    #[must_use]
     pub fn negate(self) -> Self {
         let inner = self.push;
         Self::new(move |builder| {

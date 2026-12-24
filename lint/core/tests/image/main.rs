@@ -1,3 +1,0 @@
-#![allow(clippy::tests_outside_test_module, reason = "An integration test file is a test module.")]
-
-mod image_bytes;

@@ -1,3 +1,5 @@
+#![allow(clippy::needless_pass_by_value, reason = "The operation macros pass temporary values, and the future does not borrow them.")]
+
 mod delete;
 mod insert;
 mod select;
@@ -33,12 +35,7 @@ pub use update::update_returning;
 
 const DB_SLOW: Duration = Duration::from_millis(500);
 
-pub(super) async fn with_db_op<T>(
-    action: &'static str,
-    table: Option<&'static str>,
-    aborted: Option<&mut bool>,
-    work: impl Future<Output = Result<T, Exception>>,
-) -> Result<T, Exception> {
+pub(super) async fn with_db_op<T>(action: &'static str, table: Option<&'static str>, aborted: Option<&mut bool>, work: impl Future<Output = Result<T, Exception>>) -> Result<T, Exception> {
     let result = with_db_log(action, table, work).await;
     if let (Err(err), Some(aborted)) = (&result, aborted)
         && !matches!(err.code(), DB_NOT_FOUND | DB_INVALID_QUERY)
@@ -48,21 +45,10 @@ pub(super) async fn with_db_op<T>(
     result
 }
 
-pub(super) async fn with_db_log<T>(
-    action: &'static str,
-    table: Option<&'static str>,
-    work: impl Future<Output = Result<T, Exception>>,
-) -> Result<T, Exception> {
+pub(super) async fn with_db_log<T>(action: &'static str, table: Option<&'static str>, work: impl Future<Output = Result<T, Exception>>) -> Result<T, Exception> {
     let started = Instant::now();
     let result = work.await;
-    record_op(
-        OpKind::Db,
-        action,
-        table,
-        &result,
-        started.elapsed(),
-        DB_SLOW,
-    );
+    record_op(OpKind::Db, action, table, &result, started.elapsed(), DB_SLOW);
     result
 }
 

@@ -1,11 +1,18 @@
 use std::path::Path;
 
-use syn::spanned::Spanned as _;
-use syn::visit::Visit;
-use syn::{GenericArgument, ImplItem, Item, PathArguments, PathSegment, ReturnType, TraitItem, Type, TypeGroup, TypeParen, visit};
+use syn::GenericArgument;
+use syn::ImplItem;
+use syn::Item;
+use syn::PathArguments;
+use syn::ReturnType;
+use syn::Signature;
+use syn::TraitItem;
+use syn::Type;
+use syn::spanned::Spanned;
 
 use crate::diagnostic::Diagnostic;
 use crate::file::rs::RsFile;
+use crate::file::rs::node::Node;
 use crate::lint::rule::Rule;
 
 pub const RULE: Rule = Rule {
@@ -15,98 +22,68 @@ pub const RULE: Rule = Rule {
 
 pub fn diagnose(path: &Path, file: &RsFile) -> Vec<Diagnostic> {
     let mut diagnostics = Vec::new();
-    walk(&file.ast.items, path, &mut diagnostics);
-    diagnostics
-}
-
-fn walk(items: &[Item], path: &Path, diagnostics: &mut Vec<Diagnostic>) {
-    for item in items {
+    for item in file.modules().flatten() {
         if let Item::Fn(function) = item {
-            report_return(&function.sig.output, &function.sig.ident.to_string(), function.span(), path, diagnostics);
+            diagnostics.extend(check(path, &function.sig, function));
         } else if let Item::Impl(block) = item
             && block.trait_.is_none()
         {
             for impl_item in &block.items {
-                let ImplItem::Fn(method) = impl_item else {
-                    continue;
-                };
-                report_return(&method.sig.output, &method.sig.ident.to_string(), method.span(), path, diagnostics);
+                if let ImplItem::Fn(method) = impl_item {
+                    diagnostics.extend(check(path, &method.sig, method));
+                }
             }
         } else if let Item::Trait(definition) = item {
             for trait_item in &definition.items {
-                let TraitItem::Fn(method) = trait_item else {
-                    continue;
-                };
-                report_return(&method.sig.output, &method.sig.ident.to_string(), method.span(), path, diagnostics);
+                if let TraitItem::Fn(method) = trait_item {
+                    diagnostics.extend(check(path, &method.sig, method));
+                }
             }
-        } else if let Item::Mod(module) = item
-            && let Some((_, nested)) = &module.content
-        {
-            walk(nested, path, diagnostics);
         }
     }
+    diagnostics
 }
 
-fn report_return(output: &ReturnType, name: &str, span: proc_macro2::Span, path: &Path, diagnostics: &mut Vec<Diagnostic>) {
-    let ReturnType::Type(_, ty) = output else {
-        return;
+fn check(path: &Path, signature: &'static Signature, function: &impl Spanned) -> Option<Diagnostic> {
+    let ReturnType::Type(_, return_type) = &signature.output else {
+        return None;
     };
-    let mut results = Results { all_return_exception: true };
-    results.visit_type(ty);
-    if results.all_return_exception {
-        return;
+    // Reads each `Result` at each depth of the type, such as the `Result` in `impl Future<Output = Result<T, E>>`.
+    let has_other_error = Node::of_type(return_type)
+        .iter()
+        .filter_map(|node| if let Node::Path(used) = node { Some(&used.segments) } else { None })
+        .flatten()
+        .filter(|segment| segment.ident == "Result")
+        .any(|result| {
+            // An alias such as `fmt::Result` or `io::Result<T>` hides the error type.
+            let PathArguments::AngleBracketed(generics) = &result.arguments else {
+                return true;
+            };
+            let Some(GenericArgument::Type(Type::Path(error))) = generics.args.last() else {
+                return true;
+            };
+            let is_exception = error.path.segments.last().is_some_and(|name| name.ident == "Exception" && name.arguments.is_empty());
+            generics.args.len() != 2 || !is_exception
+        });
+    if !has_other_error {
+        return None;
     }
-    let start = span.start();
-    diagnostics.push(Diagnostic::ian_lint(
+    // `span` reads each token of the function, so only a function with an error gets one.
+    let start = function.span().start();
+    Some(Diagnostic::ian_lint(
         path,
         start.line as u32,
         start.column as u32 + 1,
         RULE,
-        format!("`{name}` does not return `Result<T, Exception>`."),
+        format!("`{}` does not return `Result<T, Exception>`.", signature.ident),
         "Return `Result<T, Exception>`.",
-    ));
-}
-
-/// Each `Result` at each depth of a type, such as the `Result` in `impl Future<Output = Result<T, E>>`.
-struct Results {
-    all_return_exception: bool,
-}
-
-impl Visit<'_> for Results {
-    fn visit_path_segment(&mut self, segment: &PathSegment) {
-        if segment.ident == "Result" && !returns_exception(segment) {
-            self.all_return_exception = false;
-        }
-        visit::visit_path_segment(self, segment);
-    }
-}
-
-fn returns_exception(result: &PathSegment) -> bool {
-    let PathArguments::AngleBracketed(args) = &result.arguments else {
-        return false;
-    };
-    let types: Vec<&Type> = args.args.iter().filter_map(|arg| if let GenericArgument::Type(ty) = arg { Some(ty) } else { None }).collect();
-    matches!(types.as_slice(), [_, error] if is_exception(error))
-}
-
-fn is_exception(ty: &Type) -> bool {
-    let Type::Path(path) = bare(ty) else {
-        return false;
-    };
-    path.path.segments.last().is_some_and(|segment| segment.ident == "Exception" && segment.arguments.is_empty())
-}
-
-fn bare(ty: &Type) -> &Type {
-    if let Type::Group(TypeGroup { elem, .. }) | Type::Paren(TypeParen { elem, .. }) = ty {
-        bare(elem)
-    } else {
-        ty
-    }
+    ))
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
     use crate::lint::shared_rules::rs::tests::with_source;
 
     #[test]
@@ -197,5 +174,15 @@ fn show() -> fmt::Result {
         let found = with_source(Path::new("src/tube.rs"), source, diagnose);
         assert_eq!(found.len(), 1);
         assert_eq!(found[0].problem, "`show` does not return `Result<T, Exception>`.");
+    }
+
+    #[test]
+    fn an_exception_in_parentheses_fails() {
+        let source = "\
+fn read() -> Result<String, (Exception)> {
+    Ok(String::new())
+}
+";
+        assert_eq!(with_source(Path::new("src/tube.rs"), source, diagnose).len(), 1);
     }
 }

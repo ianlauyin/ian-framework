@@ -1,5 +1,8 @@
-use proc_macro2::{TokenStream, TokenTree};
-use syn::{Attribute, Item, Meta};
+use proc_macro2::TokenStream;
+use proc_macro2::TokenTree;
+use syn::Attribute;
+use syn::Item;
+use syn::Meta;
 
 pub struct TestModule {
     pub name: String,
@@ -98,7 +101,7 @@ mod tests {
 
     fn kept(source: &str) -> Vec<String> {
         let file = RsFile::parse(source).expect("the source is parsed");
-        file.ast.items.iter().flat_map(names).collect()
+        file.items().iter().flat_map(names).collect()
     }
 
     fn names(item: &Item) -> Vec<String> {

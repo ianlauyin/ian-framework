@@ -29,6 +29,7 @@ impl<'a> RawQuery<'a> {
         }
     }
 
+    #[must_use]
     pub fn bind<T>(mut self, value: T) -> Self
     where
         T: Encode<'a, Postgres> + Type<Postgres> + Send + 'a,
@@ -49,10 +50,7 @@ impl<'a> RawQuery<'a> {
         let (pg_exec, aborted) = exec.into_pg_executor();
         with_db_op("DB/sql", None, aborted, async move {
             if let Some(err) = self.encode_error {
-                return Err(to_exception(
-                    "encode sql argument failed",
-                    sqlx::Error::Encode(err),
-                ));
+                return Err(to_exception("encode sql argument failed", sqlx::Error::Encode(err)));
             }
             let result = sqlx::query_with(AssertSqlSafe(self.sql), self.args)
                 .execute(pg_exec)
@@ -62,10 +60,7 @@ impl<'a> RawQuery<'a> {
         })
     }
 
-    pub fn fetch_all<'e, E, T>(
-        self,
-        exec: E,
-    ) -> impl Future<Output = Result<Vec<T>, Exception>> + Send + 'e
+    pub fn fetch_all<'e, E, T>(self, exec: E) -> impl Future<Output = Result<Vec<T>, Exception>> + Send + 'e
     where
         'a: 'e,
         E: Executor<'e> + 'e,
@@ -74,10 +69,7 @@ impl<'a> RawQuery<'a> {
         let (pg_exec, aborted) = exec.into_pg_executor();
         with_db_op("DB/sql", None, aborted, async move {
             if let Some(err) = self.encode_error {
-                return Err(to_exception(
-                    "encode sql argument failed",
-                    sqlx::Error::Encode(err),
-                ));
+                return Err(to_exception("encode sql argument failed", sqlx::Error::Encode(err)));
             }
             sqlx::query_as_with::<Postgres, T, _>(AssertSqlSafe(self.sql), self.args)
                 .fetch_all(pg_exec)
@@ -86,10 +78,7 @@ impl<'a> RawQuery<'a> {
         })
     }
 
-    pub fn fetch_one<'e, E, T>(
-        self,
-        exec: E,
-    ) -> impl Future<Output = Result<T, Exception>> + Send + 'e
+    pub fn fetch_one<'e, E, T>(self, exec: E) -> impl Future<Output = Result<T, Exception>> + Send + 'e
     where
         'a: 'e,
         E: Executor<'e> + 'e,
@@ -98,10 +87,7 @@ impl<'a> RawQuery<'a> {
         let (pg_exec, aborted) = exec.into_pg_executor();
         with_db_op("DB/sql", None, aborted, async move {
             if let Some(err) = self.encode_error {
-                return Err(to_exception(
-                    "encode sql argument failed",
-                    sqlx::Error::Encode(err),
-                ));
+                return Err(to_exception("encode sql argument failed", sqlx::Error::Encode(err)));
             }
             sqlx::query_as_with::<Postgres, T, _>(AssertSqlSafe(self.sql), self.args)
                 .fetch_one(pg_exec)
@@ -110,10 +96,7 @@ impl<'a> RawQuery<'a> {
         })
     }
 
-    pub fn fetch_optional<'e, E, T>(
-        self,
-        exec: E,
-    ) -> impl Future<Output = Result<Option<T>, Exception>> + Send + 'e
+    pub fn fetch_optional<'e, E, T>(self, exec: E) -> impl Future<Output = Result<Option<T>, Exception>> + Send + 'e
     where
         'a: 'e,
         E: Executor<'e> + 'e,
@@ -122,10 +105,7 @@ impl<'a> RawQuery<'a> {
         let (pg_exec, aborted) = exec.into_pg_executor();
         with_db_op("DB/sql", None, aborted, async move {
             if let Some(err) = self.encode_error {
-                return Err(to_exception(
-                    "encode sql argument failed",
-                    sqlx::Error::Encode(err),
-                ));
+                return Err(to_exception("encode sql argument failed", sqlx::Error::Encode(err)));
             }
             sqlx::query_as_with::<Postgres, T, _>(AssertSqlSafe(self.sql), self.args)
                 .fetch_optional(pg_exec)
@@ -134,10 +114,7 @@ impl<'a> RawQuery<'a> {
         })
     }
 
-    pub fn fetch_scalar<'e, E, T>(
-        self,
-        exec: E,
-    ) -> impl Future<Output = Result<T, Exception>> + Send + 'e
+    pub fn fetch_scalar<'e, E, T>(self, exec: E) -> impl Future<Output = Result<T, Exception>> + Send + 'e
     where
         'a: 'e,
         E: Executor<'e> + 'e,
@@ -146,10 +123,7 @@ impl<'a> RawQuery<'a> {
         let (pg_exec, aborted) = exec.into_pg_executor();
         with_db_op("DB/sql", None, aborted, async move {
             if let Some(err) = self.encode_error {
-                return Err(to_exception(
-                    "encode sql argument failed",
-                    sqlx::Error::Encode(err),
-                ));
+                return Err(to_exception("encode sql argument failed", sqlx::Error::Encode(err)));
             }
             sqlx::query_scalar_with::<Postgres, T, _>(AssertSqlSafe(self.sql), self.args)
                 .fetch_one(pg_exec)
@@ -158,10 +132,7 @@ impl<'a> RawQuery<'a> {
         })
     }
 
-    pub fn fetch_scalar_optional<'e, E, T>(
-        self,
-        exec: E,
-    ) -> impl Future<Output = Result<Option<T>, Exception>> + Send + 'e
+    pub fn fetch_scalar_optional<'e, E, T>(self, exec: E) -> impl Future<Output = Result<Option<T>, Exception>> + Send + 'e
     where
         'a: 'e,
         E: Executor<'e> + 'e,
@@ -170,10 +141,7 @@ impl<'a> RawQuery<'a> {
         let (pg_exec, aborted) = exec.into_pg_executor();
         with_db_op("DB/sql", None, aborted, async move {
             if let Some(err) = self.encode_error {
-                return Err(to_exception(
-                    "encode sql argument failed",
-                    sqlx::Error::Encode(err),
-                ));
+                return Err(to_exception("encode sql argument failed", sqlx::Error::Encode(err)));
             }
             sqlx::query_scalar_with::<Postgres, T, _>(AssertSqlSafe(self.sql), self.args)
                 .fetch_optional(pg_exec)

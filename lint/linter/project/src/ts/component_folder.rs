@@ -1,7 +1,12 @@
 use std::ffi::OsStr;
 use std::path::Path;
 
-use oxc_ast::ast::{BindingPattern, Declaration, Expression, FormalParameter, Statement, TSType};
+use oxc_ast::ast::BindingPattern;
+use oxc_ast::ast::Declaration;
+use oxc_ast::ast::Expression;
+use oxc_ast::ast::FormalParameter;
+use oxc_ast::ast::Statement;
+use oxc_ast::ast::TSType;
 use oxc_span::GetSpan as _;
 
 use ian_lint_core::diagnostic::Diagnostic;
@@ -147,6 +152,7 @@ mod tests {
     use ian_lint_core::diagnostic::Diagnostic;
 
     use super::diagnose;
+
     use crate::ts::tests::with_source;
 
     fn diagnostics(path: &str, source: &str) -> Vec<Diagnostic> {

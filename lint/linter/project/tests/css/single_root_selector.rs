@@ -1,6 +1,7 @@
 use ian_lint::css::single_root_selector;
 
-use crate::support::{FOOTER, check as check_file};
+use crate::support::FOOTER;
+use crate::support::check as check_file;
 
 /// The line and the problem of each error.
 fn check(source: &str) -> Vec<(u32, String)> {

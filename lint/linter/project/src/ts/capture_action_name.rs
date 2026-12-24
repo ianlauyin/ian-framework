@@ -1,7 +1,9 @@
 use std::path::Path;
 
 use oxc_ast::AstKind;
-use oxc_ast::ast::{Argument, Class, Expression};
+use oxc_ast::ast::Argument;
+use oxc_ast::ast::Class;
+use oxc_ast::ast::Expression;
 use oxc_semantic::NodeId;
 use oxc_span::GetSpan;
 
@@ -18,7 +20,7 @@ const BASE: &str = "PageContext";
 const SUFFIX: &str = "Page";
 
 pub fn diagnose(path: &Path, file: &TsFile) -> Vec<Diagnostic> {
-    if path.starts_with("tests") {
+    if path.starts_with("test") {
         return Vec::new();
     }
     let mut diagnostics = Vec::new();
@@ -83,6 +85,7 @@ mod tests {
     use ian_lint_core::diagnostic::Diagnostic;
 
     use super::diagnose;
+
     use crate::ts::tests::with_source;
 
     fn diagnostics(source: &str) -> Vec<Diagnostic> {

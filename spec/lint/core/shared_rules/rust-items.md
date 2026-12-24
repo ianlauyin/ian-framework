@@ -1,6 +1,5 @@
 # Rust items
 
-- `impl-order`: The inherent impl is before the trait impls.
-- `inherent-impl`: An inherent impl is in the file that defines the type.
-- `private-static`: A static is private. A static with a visibility is an error.
-- `cfg-on-mod`: A `cfg` that has `target_os` at any depth is checked. `cfg_attr` is not checked. The attribute can be on a `mod` line or on an inline module. In `main.rs` directly in the src folder, the attribute can also be on one block. A second block in `main.rs` is an error with a different message. Each other place is an error.
+- `type-impl-group`: A struct or enum, public or private, is one group: the definition, the inherent impl, then the trait impls. A function or a different struct or enum in the group is an error. Other items, such as a `const`, can be in the group. The rule checks only the impls in the same module as the definition.
+- `cfg-on-mod`: It checks only the files in `src`. A `cfg` that has `target_os` at any depth is checked. `cfg_attr` is not checked. The attribute can be on a `mod` line or on an inline module. In `main.rs` directly in the src folder, the attribute can also be on one block. A second block in `main.rs` is an error with a different message. Each other place is an error.
+- `nested-crate` (shared, `rs_structure` rule): A `Cargo.toml` in a folder below the root is an error, because a crate must not be inside a crate. Put the crate in a folder next to the other crate, such as `framework_rs_macros` next to `framework_rs`. The walk obeys the ignore files, so a `Cargo.toml` in `target` is not checked.

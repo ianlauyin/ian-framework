@@ -46,7 +46,7 @@ fn errors(path: &str, source: &str) -> Vec<String> {
 fn correct_names_pass() {
     assert!(errors("src/bonus/BonusUtil.ts", "export class BonusUtil {}\nexport type Plan = {};").is_empty());
     assert!(errors("src/bonus/bonusCatalogName.ts", "export function bonusCatalogName() {}").is_empty());
-    assert!(errors("src/component/BonusModal.tsx", "export function BonusModal(props: Props) {\n    return <div />;\n}").is_empty());
+    assert!(errors("src/component/BonusModal.tsx", "export function BonusModal(props: Props): JSX.Element {\n    return <div />;\n}").is_empty());
     assert!(
         errors(
             "src/util/parse.ts",
@@ -102,14 +102,14 @@ fn file_with_no_declared_export_is_kebab_case() {
 
 #[test]
 fn folder_of_an_index_file_has_the_name_of_one_class_or_function() {
-    assert!(errors("src/component/Footer/index.tsx", "export function Footer() {\n    return <div />;\n}").is_empty());
+    assert!(errors("src/component/Footer/index.tsx", "export function Footer(): JSX.Element {\n    return <div />;\n}").is_empty());
     assert!(errors("src/component/PopupUtil/index.tsx", "export class PopupUtil {}").is_empty());
     assert!(errors("src/util/gameLogo/index.ts", "export function gameLogo() {}").is_empty());
     assert_eq!(
         errors("src/util/game-logo/index.ts", "export function gameLogo() {}"),
         ["1 The file exports only `gameLogo`, but the folder name is `game-logo`. | Rename the folder to `gameLogo`, and update the imports."]
     );
-    assert_eq!(errors("src/component/Header/index.tsx", "export function Footer() {\n    return <div />;\n}").len(), 1);
+    assert_eq!(errors("src/component/Header/index.tsx", "export function Footer(): JSX.Element {\n    return <div />;\n}").len(), 1);
 }
 
 #[test]
@@ -124,7 +124,7 @@ fn folder_of_a_different_index_file_is_kebab_case() {
 
 #[test]
 fn name_of_one_component_with_different_exports() {
-    let toast = "export class ToastUtil {}\nexport function Toast() {\n    return <div />;\n}";
+    let toast = "export class ToastUtil {}\nexport function Toast(): JSX.Element {\n    return <div />;\n}";
     assert!(errors("src/component/Toast/index.tsx", toast).is_empty());
     assert!(errors("src/component/Toast.tsx", toast).is_empty());
     assert_eq!(
@@ -135,8 +135,15 @@ fn name_of_one_component_with_different_exports() {
 
 #[test]
 fn more_than_one_component_is_kebab_case() {
-    let frame = "export function Frame() {\n    return <div />;\n}\nexport function Row() {\n    return <div />;\n}";
+    let frame = "export function Frame(): JSX.Element {\n    return <div />;\n}\nexport function Row(): JSX.Element {\n    return <div />;\n}";
     assert!(errors("src/component/frame/index.tsx", frame).is_empty());
     assert!(errors("src/component/frame-part.tsx", frame).is_empty());
     assert_eq!(errors("src/component/Frame/index.tsx", frame).len(), 1);
+}
+
+#[test]
+fn return_type_tells_a_component_from_a_different_function() {
+    assert_eq!(errors("src/component/Toast.tsx", "export class ToastUtil {}\nexport function Toast() {}").len(), 1);
+    let toast = "export function Toast(): JSX.Element {}\nexport function Decorator(): void {}";
+    assert!(errors("src/component/Toast.tsx", toast).is_empty());
 }

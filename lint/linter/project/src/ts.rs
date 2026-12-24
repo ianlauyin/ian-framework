@@ -4,7 +4,7 @@ pub mod ajax_name;
 pub mod ajax_no_extends;
 pub mod capture_action_name;
 pub mod component_folder;
-pub mod component_signature;
+pub mod const_name;
 pub mod file_name;
 pub mod function_form;
 pub mod jsx_prop_read;
@@ -14,6 +14,7 @@ pub mod module_registration;
 pub mod module_shape;
 pub mod no_arrow_method;
 pub mod no_browser_io;
+pub mod no_comment;
 pub mod page_action_first;
 pub mod page_context;
 

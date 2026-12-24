@@ -34,7 +34,7 @@ impl ShutdownReceiver {
     pub fn wait(&self) -> impl Future<Output = ()> + Send + 'static {
         let mut signal = self.signal.subscribe();
         async move {
-            let _ = signal.wait_for(|down| *down).await;
+            let _: Result<_, _> = signal.wait_for(|down| *down).await;
         }
     }
 
@@ -63,6 +63,7 @@ impl Default for ShutdownReceiver {
 #[cfg(test)]
 mod test {
     use super::*;
+
     use std::time::Duration;
     use tokio::time::timeout;
 

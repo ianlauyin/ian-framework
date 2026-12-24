@@ -27,6 +27,7 @@ pub fn key_matches(token: &str, key: &str) -> bool {
 #[cfg(test)]
 mod test {
     use super::*;
+
     use axum::http::HeaderValue;
 
     const KEY: &str = "test-api-key-value";
@@ -63,19 +64,13 @@ mod test {
     #[test]
     fn accepts_token68_characters() {
         let token = "aZ09-._~+/==";
-        assert_eq!(
-            bearer_token(&headers_with(&format!("Bearer {token}"))),
-            Some(token)
-        );
+        assert_eq!(bearer_token(&headers_with(&format!("Bearer {token}"))), Some(token));
     }
 
     #[test]
     fn rejects_a_non_utf8_header() {
         let mut headers = HeaderMap::new();
-        headers.insert(
-            AUTHORIZATION,
-            HeaderValue::from_bytes(&[0xff, 0xfe]).unwrap(),
-        );
+        headers.insert(AUTHORIZATION, HeaderValue::from_bytes(&[0xff, 0xfe]).unwrap());
         assert_eq!(bearer_token(&headers), None);
         assert!(!authorize(&headers));
     }

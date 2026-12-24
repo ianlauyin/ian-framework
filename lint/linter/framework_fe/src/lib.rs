@@ -6,9 +6,10 @@ use ian_lint_core::lint::rule::Rules;
 
 /// The rules that this linter adds to the shared rules.
 pub const RULES: Rules = Rules {
-    fe: &[],
+    fe_structure: &[],
+    rs_structure: &[],
     image: &[],
     css: &[],
     rs: &[],
-    ts: &[ts::file_name::diagnose, ts::function_form::diagnose],
+    ts: &[ts::const_name::diagnose, ts::file_name::diagnose, ts::function_form::diagnose],
 };

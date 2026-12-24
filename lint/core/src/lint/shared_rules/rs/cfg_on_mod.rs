@@ -1,101 +1,55 @@
 use std::path::Path;
 
-use proc_macro2::{TokenStream, TokenTree};
+use syn::Meta;
 use syn::spanned::Spanned as _;
-use syn::visit::Visit;
-use syn::{Attribute, ExprBlock, ItemMod, Meta};
 
 use crate::diagnostic::Diagnostic;
 use crate::file::rs::RsFile;
+use crate::file::rs::node::Node;
+use crate::file::rs::node::Owner;
 use crate::lint::rule::Rule;
 
 pub const RULE: Rule = Rule {
     id: "cfg-on-mod",
-    reason: Some("The code for one target stays in its module, and `main.rs` starts it in one place."),
+    reason: Some("The code for one target is in one module."),
 };
 
 pub fn diagnose(path: &Path, file: &RsFile) -> Vec<Diagnostic> {
-    let mut pass = Pass {
-        path,
-        diagnostics: Vec::new(),
-        main: path == Path::new("src/main.rs"),
-        blocks: 0,
-    };
-    pass.visit_file(&file.ast);
-    pass.diagnostics
-}
-
-struct Pass<'a> {
-    path: &'a Path,
-    diagnostics: Vec<Diagnostic>,
-    main: bool,
-    blocks: u32,
-}
-
-impl Visit<'_> for Pass<'_> {
-    fn visit_attribute(&mut self, attr: &Attribute) {
-        if is_target_cfg(attr) {
-            let start = attr.span().start();
-            self.diagnostics.push(Diagnostic::ian_lint(
-                self.path,
-                start.line as u32,
-                start.column as u32 + 1,
-                RULE,
-                "`#[cfg(target_os)]` is not on a `mod` line.",
-                "Put the attribute on the `mod` line of the module.",
-            ));
-        }
+    if !path.starts_with("src") {
+        return Vec::new();
     }
-
-    fn visit_item_mod(&mut self, module: &ItemMod) {
-        if let Some((_, items)) = &module.content {
-            for item in items {
-                self.visit_item(item);
-            }
+    let main = path == Path::new("src/main.rs");
+    let mut blocks = 0_u32;
+    let mut diagnostics = Vec::new();
+    for node in &file.nodes {
+        let Node::Attribute(attr, owner) = node else {
+            continue;
+        };
+        let Meta::List(list) = &attr.meta else {
+            continue;
+        };
+        if *owner == Owner::Mod || !list.path.is_ident("cfg") || !list.tokens.to_string().contains("target_os") {
+            continue;
         }
-    }
-
-    fn visit_expr_block(&mut self, block: &ExprBlock) {
-        for attr in &block.attrs {
-            if !self.main || !is_target_cfg(attr) {
-                self.visit_attribute(attr);
+        let (problem, fix) = if main && *owner == Owner::Block {
+            blocks += 1;
+            if blocks == 1 {
                 continue;
             }
-            self.blocks += 1;
-            if self.blocks > 1 {
-                let start = attr.span().start();
-                self.diagnostics.push(Diagnostic::ian_lint(
-                    self.path,
-                    start.line as u32,
-                    start.column as u32 + 1,
-                    RULE,
-                    "`main.rs` has more than one `#[cfg(target_os)]` block.",
-                    "Start all the code for that target in one block.",
-                ));
-            }
-        }
-        self.visit_block(&block.block);
+            ("`main.rs` has a second `#[cfg(target_os)]` block.", "Use one block.")
+        } else {
+            ("`#[cfg(target_os)]` is not on a `mod`.", "Put it on the `mod` line.")
+        };
+        let start = attr.span().start();
+        diagnostics.push(Diagnostic::ian_lint(path, start.line as u32, start.column as u32 + 1, RULE, problem, fix));
     }
-}
-
-fn is_target_cfg(attr: &Attribute) -> bool {
-    if !attr.path().is_ident("cfg") {
-        return false;
-    }
-    if let Meta::List(list) = &attr.meta { names_target(list.tokens.clone()) } else { false }
-}
-
-fn names_target(tokens: TokenStream) -> bool {
-    tokens.into_iter().any(|tree| match tree {
-        TokenTree::Ident(ident) => ident == "target_os",
-        TokenTree::Group(group) => names_target(group.stream()),
-        TokenTree::Punct(_) | TokenTree::Literal(_) => false,
-    })
+    diagnostics
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
     use crate::lint::shared_rules::rs::tests::with_source;
 
     #[test]
@@ -138,8 +92,17 @@ fn run() {
         let lines: Vec<_> = found.iter().map(|item| item.line).collect();
         assert_eq!(lines, [1, 4, 8, 13]);
         assert_eq!(found[0].rule.id, "cfg-on-mod");
-        assert_eq!(found[0].problem, "`#[cfg(target_os)]` is not on a `mod` line.");
-        assert_eq!(found[0].fix.as_deref().unwrap_or_default(), "Put the attribute on the `mod` line of the module.");
+        assert_eq!(found[0].problem, "`#[cfg(target_os)]` is not on a `mod`.");
+        assert_eq!(found[0].fix.as_deref().unwrap_or_default(), "Put it on the `mod` line.");
+    }
+
+    #[test]
+    fn a_file_that_is_not_in_src_passes() {
+        let source = "\
+#[cfg(target_os = \"linux\")]
+fn spawn() {}
+";
+        assert!(with_source(Path::new("tests/app.rs"), source, diagnose).is_empty());
     }
 
     #[test]
@@ -175,7 +138,7 @@ fn main() {
         let found = with_source(Path::new("src/main.rs"), source, diagnose);
         assert_eq!(found.len(), 1);
         assert_eq!(found[0].line, 6);
-        assert_eq!(found[0].problem, "`main.rs` has more than one `#[cfg(target_os)]` block.");
-        assert_eq!(found[0].fix.as_deref().unwrap_or_default(), "Start all the code for that target in one block.");
+        assert_eq!(found[0].problem, "`main.rs` has a second `#[cfg(target_os)]` block.");
+        assert_eq!(found[0].fix.as_deref().unwrap_or_default(), "Use one block.");
     }
 }

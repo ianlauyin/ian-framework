@@ -1,12 +1,16 @@
 //! Biome lints the TS files. Its configuration is the `biome.json` of the frontend project.
 
-use std::path::{Path, PathBuf};
+use std::path::Path;
+use std::path::PathBuf;
 use std::process::Command;
 
 use serde_json::Value;
 
-use super::{LinterResult, program};
-use crate::diagnostic::{Diagnostic, Linter};
+use super::LinterResult;
+use super::program;
+
+use crate::diagnostic::Diagnostic;
+use crate::diagnostic::Linter;
 
 const ARGS: [&str; 6] = ["check", "--formatter-enabled=false", "--reporter=json", "--max-diagnostics=none", "--error-on-warnings", "."];
 
@@ -46,6 +50,7 @@ fn parse(text: &str) -> Result<Vec<Diagnostic>, String> {
 #[cfg(test)]
 mod tests {
     use super::parse;
+
     use crate::diagnostic::Linter;
 
     #[test]

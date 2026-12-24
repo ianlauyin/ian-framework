@@ -31,14 +31,13 @@ When you fix a bug or find the cause of an error, give evidence for each claim.
 
 - Use JSON for the request and the response. Use a different format only for a route that needs a body that is not JSON.
 - Do not put a secret, a token, a query string, or an env value in a log message or an error message.
-- After a refactor:
-  1. Go to `framework_rs/`.
-  2. Run `cargo fmt`, `cargo clippy -- -D warnings`, and `cargo test`. Correct all the errors that they show.
-  3. Run `cargo run --manifest-path ../lint/Cargo.toml --quiet --bin ian-lint-framework-rs`. Correct all the errors that it shows.
-  4. For a change in `framework_rs/macros/`, go to that folder and run `cargo run --manifest-path ../../lint/Cargo.toml --quiet --bin ian-lint-framework-rs`.
+- After a refactor, do the steps in "Rust workspace". Then go to the folder of the crate that you changed, `framework_rs/` or `framework_rs_macros/`, and run `cargo run --quiet -p ian-lint-framework-rs`. Correct all the errors that it shows.
 
-### lint
+### Rust workspace
 
-- After a refactor:
-  1. Go to `lint/`.
-  2. Run `cargo fmt`, `cargo clippy --all-targets -- -D warnings`, and `cargo test`. Correct all the errors that they show.
+The root `Cargo.toml` is the workspace of `framework_rs`, `framework_rs_macros`, and the crates of `lint/`.
+
+- After a refactor of a crate, run these commands at the root. Correct all the errors that they show.
+  1. `cargo fmt --all -- --config imports_granularity=Item`
+  2. `cargo clippy --workspace --all-targets --all-features -- -D warnings`
+  3. `cargo test --workspace --all-features`

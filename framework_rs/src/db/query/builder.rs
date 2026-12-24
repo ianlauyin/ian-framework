@@ -42,13 +42,10 @@ impl PgQueryBuilder {
             return self;
         }
         if self.args.add(value).is_err() {
-            self.error = Some(exception!(
-                code = DB_INVALID_QUERY,
-                "failed to encode query parameter"
-            ));
+            self.error = Some(exception!(code = DB_INVALID_QUERY, "failed to encode query parameter"));
             return self;
         }
-        let _ = self.args.format_placeholder(&mut self.sql);
+        let _: Result<(), _> = self.args.format_placeholder(&mut self.sql);
         self
     }
 
@@ -80,9 +77,7 @@ impl PgQueryBuilder {
         Ok(sqlx::query_as_with(AssertSqlSafe(sql), args))
     }
 
-    pub fn build_query_scalar<O>(
-        self,
-    ) -> Result<QueryScalar<'static, Postgres, O, PgArguments>, Exception>
+    pub fn build_query_scalar<O>(self) -> Result<QueryScalar<'static, Postgres, O, PgArguments>, Exception>
     where
         (O,): for<'r> FromRow<'r, PgRow>,
     {

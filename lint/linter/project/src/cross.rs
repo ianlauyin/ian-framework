@@ -8,7 +8,8 @@ pub mod ajax_type;
 pub mod ajax_view_tree;
 pub mod error_message_sync;
 
-use std::path::{Path, PathBuf};
+use std::path::Path;
+use std::path::PathBuf;
 
 use ian_lint_core::diagnostic::Diagnostic;
 use ian_lint_core::file_tree::FileTree;
@@ -35,7 +36,7 @@ const RULES: [Check; 6] = [
     error_message_sync::diagnose,
 ];
 
-/// Runs all the cross rules when the other side is next to the root. It is one `fe` rule, so the other side is
+/// Runs all the cross rules when the other side is next to the root. It is one structure rule, so the other side is
 /// read one time only.
 pub fn diagnose(root: &Path, files: &FileTree) -> Vec<Diagnostic> {
     let is_frontend = root.join("package.json").is_file();
@@ -61,8 +62,10 @@ pub fn diagnose(root: &Path, files: &FileTree) -> Vec<Diagnostic> {
 
 #[cfg(test)]
 mod tests {
+    use std::env;
+    use std::fs;
     use std::path::Path;
-    use std::{env, fs, process};
+    use std::process;
 
     use ian_lint_core::file_tree::FileTree;
 

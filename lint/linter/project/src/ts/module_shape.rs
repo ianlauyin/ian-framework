@@ -1,11 +1,20 @@
 use std::ffi::OsStr;
 use std::path::Path;
 
-use oxc_ast::ast::{BindingPattern, Class, Declaration, Expression, ImportDeclarationSpecifier, Statement, TSType, TSTypeName, VariableDeclarationKind};
+use oxc_ast::ast::BindingPattern;
+use oxc_ast::ast::Class;
+use oxc_ast::ast::Declaration;
+use oxc_ast::ast::Expression;
+use oxc_ast::ast::ImportDeclarationSpecifier;
+use oxc_ast::ast::Statement;
+use oxc_ast::ast::TSType;
+use oxc_ast::ast::TSTypeName;
+use oxc_ast::ast::VariableDeclarationKind;
 use oxc_span::GetSpan as _;
 
 use ian_lint_core::diagnostic::Diagnostic;
-use ian_lint_core::file::ts::{Const, TsFile};
+use ian_lint_core::file::ts::Const;
+use ian_lint_core::file::ts::TsFile;
 use ian_lint_core::lint::rule::Rule;
 
 pub const RULE: Rule = Rule {
@@ -145,6 +154,7 @@ mod tests {
     use ian_lint_core::diagnostic::Diagnostic;
 
     use super::diagnose;
+
     use crate::ts::tests::with_source;
 
     fn diagnostics(path: &str, source: &str) -> Vec<Diagnostic> {

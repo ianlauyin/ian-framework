@@ -22,13 +22,7 @@ pub async fn hash_password(password: &str) -> Result<String, Exception> {
         Argon2::default()
             .hash_password(password.as_bytes())
             .map(|hash| hash.to_string())
-            .map_err(|err| {
-                exception!(
-                    code = PASSWORD_HASH_FAILED,
-                    "password hash failed",
-                    source = err
-                )
-            })
+            .map_err(|err| exception!(code = PASSWORD_HASH_FAILED, "password hash failed", source = err))
     })
     .await
 }
@@ -40,16 +34,8 @@ pub async fn verify_password(password: &str, hash: &str) -> Result<bool, Excepti
     let password = password.to_owned();
     let hash = hash.to_owned();
     run_blocking(move || {
-        let parsed = PasswordHash::new(&hash).map_err(|err| {
-            exception!(
-                code = PASSWORD_HASH_INVALID,
-                "password hash is not valid",
-                source = err
-            )
-        })?;
-        Ok(Argon2::default()
-            .verify_password(password.as_bytes(), &parsed)
-            .is_ok())
+        let parsed = PasswordHash::new(&hash).map_err(|err| exception!(code = PASSWORD_HASH_INVALID, "password hash is not valid", source = err))?;
+        Ok(Argon2::default().verify_password(password.as_bytes(), &parsed).is_ok())
     })
     .await
 }
@@ -85,16 +71,10 @@ fn too_long() -> Exception {
     )
 }
 
-async fn run_blocking<T: Send + 'static>(
-    work: impl FnOnce() -> Result<T, Exception> + Send + 'static,
-) -> Result<T, Exception> {
-    task::spawn_blocking(work).await.map_err(|err| {
-        exception!(
-            code = PASSWORD_HASH_FAILED,
-            "password hash task failed",
-            source = err
-        )
-    })?
+async fn run_blocking<T: Send + 'static>(work: impl FnOnce() -> Result<T, Exception> + Send + 'static) -> Result<T, Exception> {
+    task::spawn_blocking(work)
+        .await
+        .map_err(|err| exception!(code = PASSWORD_HASH_FAILED, "password hash task failed", source = err))?
 }
 
 #[cfg(test)]
@@ -109,9 +89,7 @@ mod test {
         assert_ne!(first, second);
         assert!(verify_password("correct horse 1", &first).await.unwrap());
         assert!(!verify_password("wrong horse 1", &first).await.unwrap());
-        let error = verify_password("correct horse 1", "not a phc string")
-            .await
-            .unwrap_err();
+        let error = verify_password("correct horse 1", "not a phc string").await.unwrap_err();
         assert_eq!(error.code(), PASSWORD_HASH_INVALID);
         assert_eq!(error.message(), "password hash is not valid");
     }
@@ -130,10 +108,7 @@ mod test {
         let long = format!("{}1", "a".repeat(MAX_PASSWORD_BYTES));
         let error = verify_password(&long, &hash).await.unwrap_err();
         assert_eq!(error.code(), error_code::VALIDATION_ERROR);
-        assert_eq!(
-            error.message(),
-            "password must not be longer than 256 bytes"
-        );
+        assert_eq!(error.message(), "password must not be longer than 256 bytes");
     }
 
     #[test]
@@ -154,10 +129,7 @@ mod test {
         let long = format!("{}1", "a".repeat(MAX_PASSWORD_BYTES));
         let error = validate_password(&long).unwrap_err();
         assert_eq!(error.code(), error_code::VALIDATION_ERROR);
-        assert_eq!(
-            error.message(),
-            "password must not be longer than 256 bytes"
-        );
+        assert_eq!(error.message(), "password must not be longer than 256 bytes");
     }
 
     #[test]
@@ -165,10 +137,7 @@ mod test {
         for password in ["12345678", "abcdefgh", "密码密码密码1"] {
             let error = validate_password(password).unwrap_err();
             assert_eq!(error.code(), error_code::VALIDATION_ERROR);
-            assert_eq!(
-                error.message(),
-                "password must mix english letters with digits"
-            );
+            assert_eq!(error.message(), "password must mix english letters with digits");
         }
     }
 }

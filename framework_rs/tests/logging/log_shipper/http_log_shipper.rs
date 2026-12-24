@@ -20,8 +20,5 @@ async fn a_ship_error_does_not_hold_the_request_url() {
         text.push_str(&node.to_string());
         source = node.source();
     }
-    assert!(
-        !text.contains("ship-secret"),
-        "the ship error holds the request URL: {text}"
-    );
+    assert!(!text.contains("ship-secret"), "the ship error holds the request URL: {text}");
 }

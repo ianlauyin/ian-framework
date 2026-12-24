@@ -1,5 +1,6 @@
+pub mod nested_package;
 pub mod test_location;
 
-use crate::lint::rule::FeDiagnose;
+use crate::lint::rule::StructureDiagnose;
 
-pub const RULES: &[FeDiagnose] = &[test_location::diagnose];
+pub const RULES: &[StructureDiagnose] = &[nested_package::diagnose, test_location::diagnose];

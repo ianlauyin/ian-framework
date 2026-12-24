@@ -5,8 +5,11 @@ use std::process::Command;
 
 use serde_json::Value;
 
-use super::{LinterResult, program};
-use crate::diagnostic::{Diagnostic, Linter};
+use super::LinterResult;
+use super::program;
+
+use crate::diagnostic::Diagnostic;
+use crate::diagnostic::Linter;
 use crate::file::File;
 use crate::file_tree::FileTree;
 
@@ -90,9 +93,12 @@ fn parse(text: &str, root: &Path) -> Result<Vec<Diagnostic>, String> {
 
 #[cfg(test)]
 mod tests {
-    use std::path::{Path, PathBuf};
+    use std::path::Path;
+    use std::path::PathBuf;
 
-    use super::{has_input, parse};
+    use super::has_input;
+    use super::parse;
+
     use crate::diagnostic::Linter;
     use crate::file::File;
     use crate::file::css::CssFile;

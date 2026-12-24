@@ -57,12 +57,7 @@ async fn spa(request: Request<Body>) -> Response {
     let target = match find_file(&root, relative).await {
         Some(path) => path,
         None if is_file_name(relative) => {
-            return exception!(
-                severity = Severity::Warn,
-                code = NOT_FOUND,
-                "file not found"
-            )
-            .into_response();
+            return exception!(severity = Severity::Warn, code = NOT_FOUND, "file not found").into_response();
         }
         None => root.join("index.html"),
     };
@@ -72,9 +67,7 @@ async fn spa(request: Request<Body>) -> Response {
             return internal_error("SPA/fileUnreadable", &target, "spa is missing", error);
         }
     };
-    let hashed = target
-        .strip_prefix(&root)
-        .is_ok_and(|path| path.starts_with(HASHED_DIR));
+    let hashed = target.strip_prefix(&root).is_ok_and(|path| path.starts_with(HASHED_DIR));
     let cache = if hashed { CACHE_HASHED } else { CACHE_CHECKED };
     Response::builder()
         .header(header::CONTENT_TYPE, static_type(&target))
@@ -95,10 +88,7 @@ async fn find_file(root: &Path, relative: &str) -> Option<PathBuf> {
 }
 
 fn is_file_name(relative: &str) -> bool {
-    relative
-        .rsplit('/')
-        .next()
-        .is_some_and(|name| name.contains('.') && !name.starts_with('.'))
+    relative.rsplit('/').next().is_some_and(|name| name.contains('.') && !name.starts_with('.'))
 }
 
 fn internal_error(action: &str, path: &Path, message: &'static str, error: io::Error) -> Response {
@@ -110,6 +100,7 @@ fn internal_error(action: &str, path: &Path, message: &'static str, error: io::E
 #[cfg(test)]
 mod test {
     use super::*;
+
     use axum::body::to_bytes;
     use std::env;
     use std::fs;
@@ -127,7 +118,7 @@ mod test {
 
     fn make_root(name: &str, with_dist: bool) -> PathBuf {
         let root = env::temp_dir().join(format!("my-app-spa-{name}-{}", process::id()));
-        let _ = fs::remove_dir_all(&root);
+        let _: Result<(), _> = fs::remove_dir_all(&root);
         fs::create_dir_all(&root).unwrap();
         if with_dist {
             let dist = root.join("frontend/dist");
@@ -141,44 +132,25 @@ mod test {
     async fn get(root: &Path, uri: &str) -> (StatusCode, String, String) {
         let _guard = WORKING_DIR.lock().await;
         env::set_current_dir(root).unwrap();
-        let response = spa_router()
-            .oneshot(Request::builder().uri(uri).body(Body::empty()).unwrap())
-            .await
-            .unwrap();
+        let response = spa_router().oneshot(Request::builder().uri(uri).body(Body::empty()).unwrap()).await.unwrap();
         let status = response.status();
-        let content_type = response
-            .headers()
-            .get("content-type")
-            .map_or_default(|value| value.to_str().unwrap().to_owned());
+        let content_type = response.headers().get("content-type").map_or_default(|value| value.to_str().unwrap().to_owned());
         let body = to_bytes(response.into_body(), usize::MAX).await.unwrap();
-        (
-            status,
-            content_type,
-            String::from_utf8(body.to_vec()).unwrap(),
-        )
+        (status, content_type, String::from_utf8(body.to_vec()).unwrap())
     }
 
     async fn cache_control(root: &Path, uri: &str) -> String {
         let _guard = WORKING_DIR.lock().await;
         env::set_current_dir(root).unwrap();
-        let response = spa_router()
-            .oneshot(Request::builder().uri(uri).body(Body::empty()).unwrap())
-            .await
-            .unwrap();
-        response
-            .headers()
-            .get("cache-control")
-            .map_or_default(|value| value.to_str().unwrap().to_owned())
+        let response = spa_router().oneshot(Request::builder().uri(uri).body(Body::empty()).unwrap()).await.unwrap();
+        response.headers().get("cache-control").map_or_default(|value| value.to_str().unwrap().to_owned())
     }
 
     #[tokio::test]
     async fn only_a_file_in_assets_is_cached() {
         let root = make_root("cache", true);
         fs::write(root.join("frontend/dist/favicon.ico"), "icon").unwrap();
-        assert_eq!(
-            cache_control(&root, "/assets/app.js").await,
-            "public, max-age=31536000, immutable"
-        );
+        assert_eq!(cache_control(&root, "/assets/app.js").await, "public, max-age=31536000, immutable");
         for uri in ["/", "/assets", "/some/route", "/favicon.ico"] {
             assert_eq!(cache_control(&root, uri).await, "no-cache");
         }
@@ -230,9 +202,9 @@ mod test {
         let (status, _, body) = get(&root, "/../../secret.txt").await;
         assert_eq!(status, StatusCode::NOT_FOUND);
         assert!(!body.contains("secret"));
-        let (status, _, body) = get(&root, "/../../secret").await;
-        assert_eq!(status, StatusCode::OK);
-        assert_eq!(body, "index");
+        let (page_status, _, page) = get(&root, "/../../secret").await;
+        assert_eq!(page_status, StatusCode::OK);
+        assert_eq!(page, "index");
     }
 
     #[tokio::test]

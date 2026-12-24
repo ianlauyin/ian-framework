@@ -27,14 +27,13 @@ impl ApiKey {
         }
     }
 
+    #[must_use]
     pub fn on_reject<F, Fut>(mut self, on_reject: F) -> Self
     where
         F: Fn(Request) -> Fut + Send + Sync + 'static,
         Fut: Future<Output = ()> + Send + 'static,
     {
-        self.on_reject = Some(Arc::new(move |request| {
-            Box::pin(on_reject(request)) as Pin<Box<dyn Future<Output = ()> + Send>>
-        }));
+        self.on_reject = Some(Arc::new(move |request| Box::pin(on_reject(request)) as Pin<Box<dyn Future<Output = ()> + Send>>));
         self
     }
 }
@@ -61,6 +60,7 @@ type OnReject = Arc<dyn Fn(Request) -> Pin<Box<dyn Future<Output = ()> + Send>> 
 #[cfg(test)]
 mod test {
     use super::*;
+
     use axum::Router;
     use axum::body::Body;
     use axum::body::to_bytes;
@@ -134,14 +134,8 @@ mod test {
                 counter.fetch_add(1, Ordering::SeqCst);
             }
         });
-        let router = Router::new()
-            .fallback(any(|| async { StatusCode::NO_CONTENT }))
-            .layer(from_fn_with_state(key, require_api_key));
-        router
-            .clone()
-            .oneshot(request("/any", Some(KEY)))
-            .await
-            .unwrap();
+        let router = Router::new().fallback(any(|| async { StatusCode::NO_CONTENT })).layer(from_fn_with_state(key, require_api_key));
+        router.clone().oneshot(request("/any", Some(KEY))).await.unwrap();
         assert_eq!(calls.load(Ordering::SeqCst), 0);
         router.oneshot(request("/any", None)).await.unwrap();
         assert_eq!(calls.load(Ordering::SeqCst), 1);
@@ -158,9 +152,7 @@ mod test {
                 flag.store(true, Ordering::SeqCst);
             }
         });
-        let router = Router::new()
-            .fallback(any(|| async { StatusCode::NO_CONTENT }))
-            .layer(from_fn_with_state(key, require_api_key));
+        let router = Router::new().fallback(any(|| async { StatusCode::NO_CONTENT })).layer(from_fn_with_state(key, require_api_key));
         let response = router.oneshot(request("/any", None)).await.unwrap();
         assert_eq!(response.status(), StatusCode::UNAUTHORIZED);
         assert!(done.load(Ordering::SeqCst));

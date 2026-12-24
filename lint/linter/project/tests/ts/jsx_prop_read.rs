@@ -1,6 +1,7 @@
 use ian_lint::ts::jsx_prop_read;
 
-use crate::support::{COMPONENT, check};
+use crate::support::COMPONENT;
+use crate::support::check;
 
 #[test]
 fn jsx_prop_that_is_not_read_again_after_its_condition_passes() {

@@ -5,7 +5,8 @@ use std::sync::PoisonError;
 
 use tokio::runtime::Builder;
 
-use ian_framework_rs::config::*;
+use ian_framework_rs::config::Config;
+use ian_framework_rs::config::load_config;
 
 const A: &str = "MY_APP_CONFIG_A";
 const B: &str = "MY_APP_CONFIG_B";
@@ -45,10 +46,7 @@ struct _SecretConfig {
 fn with_vars<T>(vars: &[(&str, Option<&OsStr>)], read: impl FnOnce() -> T) -> T {
     static LOCK: Mutex<()> = Mutex::new(());
     let _guard = LOCK.lock().unwrap_or_else(PoisonError::into_inner);
-    let previous: Vec<_> = vars
-        .iter()
-        .map(|(name, _)| (*name, env::var_os(name)))
-        .collect();
+    let previous: Vec<_> = vars.iter().map(|(name, _)| (*name, env::var_os(name))).collect();
     for (name, value) in vars {
         set_or_remove(name, *value);
     }
@@ -72,26 +70,15 @@ fn load(a: Option<&str>, b: Option<&str>) -> (Option<TestConfig>, Vec<String>) {
     load_with(a, b, None)
 }
 
-fn load_with(
-    a: Option<&str>,
-    b: Option<&str>,
-    c: Option<&str>,
-) -> (Option<TestConfig>, Vec<String>) {
-    let vars = [
-        (A, a.map(OsStr::new)),
-        (B, b.map(OsStr::new)),
-        (C, c.map(OsStr::new)),
-    ];
+fn load_with(a: Option<&str>, b: Option<&str>, c: Option<&str>) -> (Option<TestConfig>, Vec<String>) {
+    let vars = [(A, a.map(OsStr::new)), (B, b.map(OsStr::new)), (C, c.map(OsStr::new))];
     with_vars(&vars, || {
-        Builder::new_current_thread()
-            .build()
-            .unwrap()
-            .block_on(async {
-                let mut errors = Vec::new();
-                let config = TestConfig::load(&mut errors).await;
-                let messages = errors.iter().map(|err| err.message().to_owned()).collect();
-                (config, messages)
-            })
+        Builder::new_current_thread().build().unwrap().block_on(async {
+            let mut errors = Vec::new();
+            let config = TestConfig::load(&mut errors).await;
+            let messages = errors.iter().map(|err| err.message().to_owned()).collect();
+            (config, messages)
+        })
     })
 }
 
@@ -120,57 +107,33 @@ fn an_optional_field_is_none_when_missing_or_blank() {
 fn load_gives_an_error_for_each_missing_field() {
     let (config, errors) = load(None, Some(" "));
     assert_eq!(config, None);
-    assert_eq!(
-        errors,
-        [format!("{A} is required"), format!("{B} is required")]
-    );
+    assert_eq!(errors, [format!("{A} is required"), format!("{B} is required")]);
 }
 
 #[test]
 fn load_config_gives_none_for_a_config_that_is_not_valid() {
     let vars = [(A, None), (B, Some(OsStr::new("two")))];
-    let config = with_vars(&vars, || {
-        Builder::new_current_thread()
-            .build()
-            .unwrap()
-            .block_on(load_config::<TestConfig>())
-    });
+    let config = with_vars(&vars, || Builder::new_current_thread().enable_all().build().unwrap().block_on(load_config::<TestConfig>()));
     assert_eq!(config, None);
 }
 
 #[cfg(feature = "gcp")]
-fn load_secret(
-    project: Option<&str>,
-    secret: Option<&str>,
-    a: Option<&str>,
-) -> (Option<SecretConfig>, Vec<String>) {
-    let vars = [
-        (PROJECT, project.map(OsStr::new)),
-        (SECRET, secret.map(OsStr::new)),
-        (A, a.map(OsStr::new)),
-    ];
+fn load_secret(project: Option<&str>, secret: Option<&str>, a: Option<&str>) -> (Option<SecretConfig>, Vec<String>) {
+    let vars = [(PROJECT, project.map(OsStr::new)), (SECRET, secret.map(OsStr::new)), (A, a.map(OsStr::new))];
     with_vars(&vars, || {
-        Builder::new_current_thread()
-            .enable_all()
-            .build()
-            .unwrap()
-            .block_on(async {
-                let mut errors = Vec::new();
-                let config = SecretConfig::load(&mut errors).await;
-                let messages = errors.iter().map(|err| err.message().to_owned()).collect();
-                (config, messages)
-            })
+        Builder::new_current_thread().enable_all().build().unwrap().block_on(async {
+            let mut errors = Vec::new();
+            let config = SecretConfig::load(&mut errors).await;
+            let messages = errors.iter().map(|err| err.message().to_owned()).collect();
+            (config, messages)
+        })
     })
 }
 
 #[cfg(feature = "gcp")]
 #[test]
 fn a_secret_field_falls_back_to_the_env_var_when_secret_manager_fails() {
-    let (config, errors) = load_secret(
-        Some("ian-framework-missing-project"),
-        Some(" from-env "),
-        Some("one"),
-    );
+    let (config, errors) = load_secret(Some("ian-framework-missing-project"), Some(" from-env "), Some("one"));
     let expected = SecretConfig {
         key: "from-env".to_owned(),
         a: "one".to_owned(),

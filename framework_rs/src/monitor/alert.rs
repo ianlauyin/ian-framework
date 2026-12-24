@@ -39,7 +39,9 @@ fn round_one(value: f64) -> f64 {
 #[cfg(test)]
 mod test {
     use super::*;
+
     use crate::logging::LogLevel;
+
     use serde_json::json;
 
     #[test]

@@ -44,11 +44,7 @@ async fn receive(headers: HeaderMap, Json(log): Json<ClientLog>) -> Result<Statu
         }
     };
     if let Err(error) = Logger::direct_send(events).await {
-        return Err(exception!(
-            code = error_code::BAD_GATEWAY,
-            "log server refused the batch",
-            source = error,
-        ));
+        return Err(exception!(code = error_code::BAD_GATEWAY, "log server refused the batch", source = error,));
     }
     Ok(StatusCode::NO_CONTENT)
 }
@@ -56,6 +52,7 @@ async fn receive(headers: HeaderMap, Json(log): Json<ClientLog>) -> Result<Statu
 #[cfg(test)]
 mod test {
     use super::*;
+
     use axum::body::Body;
     use axum::extract::Request;
     use tower::ServiceExt as _;
@@ -66,12 +63,8 @@ mod test {
         let get = Request::builder().uri("/log").body(Body::empty()).unwrap();
         let response = router.clone().oneshot(get).await.unwrap();
         assert_eq!(response.status(), StatusCode::METHOD_NOT_ALLOWED);
-        let other = Request::builder()
-            .method("POST")
-            .uri("/other")
-            .body(Body::empty())
-            .unwrap();
-        let response = router.oneshot(other).await.unwrap();
-        assert_eq!(response.status(), StatusCode::NOT_FOUND);
+        let other = Request::builder().method("POST").uri("/other").body(Body::empty()).unwrap();
+        let not_found = router.oneshot(other).await.unwrap();
+        assert_eq!(not_found.status(), StatusCode::NOT_FOUND);
     }
 }

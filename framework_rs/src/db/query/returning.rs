@@ -56,25 +56,8 @@ impl_returning_tuple!((c1, V1), (c2, V2), (c3, V3));
 impl_returning_tuple!((c1, V1), (c2, V2), (c3, V3), (c4, V4));
 impl_returning_tuple!((c1, V1), (c2, V2), (c3, V3), (c4, V4), (c5, V5));
 impl_returning_tuple!((c1, V1), (c2, V2), (c3, V3), (c4, V4), (c5, V5), (c6, V6));
-impl_returning_tuple!(
-    (c1, V1),
-    (c2, V2),
-    (c3, V3),
-    (c4, V4),
-    (c5, V5),
-    (c6, V6),
-    (c7, V7)
-);
-impl_returning_tuple!(
-    (c1, V1),
-    (c2, V2),
-    (c3, V3),
-    (c4, V4),
-    (c5, V5),
-    (c6, V6),
-    (c7, V7),
-    (c8, V8)
-);
+impl_returning_tuple!((c1, V1), (c2, V2), (c3, V3), (c4, V4), (c5, V5), (c6, V6), (c7, V7));
+impl_returning_tuple!((c1, V1), (c2, V2), (c3, V3), (c4, V4), (c5, V5), (c6, V6), (c7, V7), (c8, V8));
 
 #[doc(hidden)]
 #[macro_export]

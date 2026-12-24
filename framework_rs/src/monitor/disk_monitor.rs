@@ -22,19 +22,13 @@ impl DiskMonitor {
     pub fn new(threshold_percent: f64, interval: Duration) -> Option<Self> {
         if !(threshold_percent > 0.0 && threshold_percent <= 100.0) || interval.is_zero() {
             record(
-                LogEvent::warn_with(
-                    "DISK/invalidConfig",
-                    "the threshold must be more than 0 and at most 100, and the interval must not be zero",
-                )
-                .with_context("threshold_percent", threshold_percent)
-                .with_context("interval_seconds", interval.as_secs_f64()),
+                LogEvent::warn_with("DISK/invalidConfig", "the threshold must be more than 0 and at most 100, and the interval must not be zero")
+                    .with_context("threshold_percent", threshold_percent)
+                    .with_context("interval_seconds", interval.as_secs_f64()),
             );
             return None;
         }
-        Some(Self {
-            threshold_percent,
-            interval,
-        })
+        Some(Self { threshold_percent, interval })
     }
 
     pub fn spawn<F>(self, shutdown: ShutdownReceiver, sink: F) -> JoinHandle<()>
@@ -43,10 +37,7 @@ impl DiskMonitor {
     {
         tokio::spawn(async move {
             if read_usage().is_none() {
-                record(LogEvent::error(
-                    "DISK/cannotReadUsage",
-                    "cannot read the disk usage",
-                ));
+                record(LogEvent::error("DISK/cannotReadUsage", "cannot read the disk usage"));
                 return;
             }
             let mut ticker = interval(self.interval);
@@ -84,6 +75,7 @@ pub fn read_usage() -> Option<f64> {
 #[cfg(test)]
 mod test {
     use super::*;
+
     use tokio::time::timeout;
 
     const INTERVAL: Duration = Duration::from_secs(60);
@@ -102,14 +94,9 @@ mod test {
     #[tokio::test]
     async fn spawn_stops_on_shutdown() {
         let shutdown = ShutdownReceiver::new();
-        let handle = DiskMonitor::new(100.0, Duration::from_millis(10))
-            .unwrap()
-            .spawn(shutdown.clone(), |_| {});
+        let handle = DiskMonitor::new(100.0, Duration::from_millis(10)).unwrap().spawn(shutdown.clone(), |_| {});
         shutdown.trigger();
-        timeout(Duration::from_secs(2), handle)
-            .await
-            .unwrap()
-            .unwrap();
+        timeout(Duration::from_secs(2), handle).await.unwrap().unwrap();
     }
 
     #[test]

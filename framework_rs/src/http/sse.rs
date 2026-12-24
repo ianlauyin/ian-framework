@@ -13,28 +13,18 @@ use tokio::sync::broadcast::error::RecvError;
 use crate::shutdown::ShutdownReceiver;
 
 // ian-lint-ignore --rule result-type: the `Sse` of axum takes a stream of `Result`
-pub fn broadcast_sse<T>(
-    receiver: broadcast::Receiver<T>,
-    shutdown: ShutdownReceiver,
-    keep_alive: Duration,
-) -> Sse<impl Stream<Item = Result<Event, Infallible>> + Send + 'static>
+pub fn broadcast_sse<T>(receiver: broadcast::Receiver<T>, shutdown: ShutdownReceiver, keep_alive: Duration) -> Sse<impl Stream<Item = Result<Event, Infallible>> + Send + 'static>
 where
     T: Clone + Serialize + Send + 'static,
 {
-    let stream = unfold(
-        (receiver, shutdown),
-        |(mut receiver, shutdown)| async move {
-            let event = next_event(&mut receiver, &shutdown).await?;
-            Some((Ok(event), (receiver, shutdown)))
-        },
-    );
+    let stream = unfold((receiver, shutdown), |(mut receiver, shutdown)| async move {
+        let event = next_event(&mut receiver, &shutdown).await?;
+        Some((Ok(event), (receiver, shutdown)))
+    });
     Sse::new(stream).keep_alive(KeepAlive::new().interval(keep_alive))
 }
 
-async fn next_event<T: Clone + Serialize>(
-    receiver: &mut broadcast::Receiver<T>,
-    shutdown: &ShutdownReceiver,
-) -> Option<Event> {
+async fn next_event<T: Clone + Serialize>(receiver: &mut broadcast::Receiver<T>, shutdown: &ShutdownReceiver) -> Option<Event> {
     let wait = shutdown.wait();
     tokio::pin!(wait);
     loop {
@@ -57,6 +47,7 @@ async fn next_event<T: Clone + Serialize>(
 #[cfg(test)]
 mod test {
     use super::*;
+
     use axum::body::to_bytes;
     use axum::response::IntoResponse as _;
     use tokio::time::timeout;
@@ -68,19 +59,10 @@ mod test {
         r#type: &'static str,
     }
 
-    async fn read_body(
-        receiver: broadcast::Receiver<ChangedView>,
-        shutdown: ShutdownReceiver,
-    ) -> String {
+    async fn read_body(receiver: broadcast::Receiver<ChangedView>, shutdown: ShutdownReceiver) -> String {
         let response = broadcast_sse(receiver, shutdown, Duration::from_secs(60)).into_response();
         assert_eq!(response.headers()["content-type"], "text/event-stream");
-        let body = timeout(
-            Duration::from_secs(1),
-            to_bytes(response.into_body(), usize::MAX),
-        )
-        .await
-        .unwrap()
-        .unwrap();
+        let body = timeout(Duration::from_secs(1), to_bytes(response.into_body(), usize::MAX)).await.unwrap().unwrap();
         String::from_utf8(body.to_vec()).unwrap()
     }
 

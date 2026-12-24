@@ -1,12 +1,23 @@
 use std::path::Path;
 
 use oxc_ast::AstKind;
-use oxc_ast::ast::{
-    ArrayPatternElement, BindingPattern, CallExpression, Declaration, Expression, FormalParameter, JSXAttributeValue, JSXElementName, JSXOpeningElement, LogicalOperator, TSSignature, TSType,
-    TSTypeName, UnaryOperator,
-};
+use oxc_ast::ast::ArrayPatternElement;
+use oxc_ast::ast::BindingPattern;
+use oxc_ast::ast::CallExpression;
+use oxc_ast::ast::Declaration;
+use oxc_ast::ast::Expression;
+use oxc_ast::ast::FormalParameter;
+use oxc_ast::ast::JSXAttributeValue;
+use oxc_ast::ast::JSXElementName;
+use oxc_ast::ast::JSXOpeningElement;
+use oxc_ast::ast::LogicalOperator;
+use oxc_ast::ast::TSSignature;
+use oxc_ast::ast::TSType;
+use oxc_ast::ast::TSTypeName;
+use oxc_ast::ast::UnaryOperator;
 use oxc_semantic::SymbolId;
-use oxc_span::{GetSpan as _, Span};
+use oxc_span::GetSpan as _;
+use oxc_span::Span;
 
 use ian_lint_core::diagnostic::Diagnostic;
 use ian_lint_core::file::ts::TsFile;

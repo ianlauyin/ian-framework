@@ -1,6 +1,8 @@
 use ian_lint_core::lint::shared_rules::ts::image_import_name;
 
-use crate::support::{COMPONENT, UTIL, check};
+use crate::support::COMPONENT;
+use crate::support::UTIL;
+use crate::support::check;
 
 #[test]
 fn imported_image_is_pascal_case() {

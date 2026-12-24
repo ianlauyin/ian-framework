@@ -33,10 +33,8 @@ pub struct Logger {
 }
 
 impl Logger {
-    pub fn new(
-        shipper: impl LogShipper + 'static,
-        mask_patterns: Vec<String>,
-    ) -> Result<Self, Exception> {
+    #[allow(clippy::needless_pass_by_value, reason = "The callers pass an owned value, and a reference changes the public API.")]
+    pub fn new(shipper: impl LogShipper + 'static, mask_patterns: Vec<String>) -> Result<Self, Exception> {
         Ok(Self {
             inner: sync::Arc::new(Inner {
                 shipper: Box::new(shipper),
@@ -96,10 +94,7 @@ impl Logger {
     }
 
     fn lock_buffer(&self) -> sync::MutexGuard<'_, log_buffer::LogBuffer> {
-        self.inner
-            .buffer
-            .lock()
-            .unwrap_or_else(sync::PoisonError::into_inner)
+        self.inner.buffer.lock().unwrap_or_else(sync::PoisonError::into_inner)
     }
 
     #[doc(hidden)]
@@ -143,10 +138,7 @@ impl Logger {
                     if failed >= FLUSH_RETRY_LIMIT {
                         let buffered = self.buffered_len();
                         if buffered > 0 {
-                            tracing::error!(
-                                buffered,
-                                "cannot flush buffered log events before shutdown"
-                            );
+                            tracing::error!(buffered, "cannot flush buffered log events before shutdown");
                         }
                         return;
                     }
@@ -168,9 +160,11 @@ struct Inner {
 #[cfg(test)]
 mod test {
     use super::*;
+
     use crate::logging::test::default_mask_patterns;
     use crate::logging::test::http_shipper;
     use crate::logging::test::logger;
+
     use std::pin::Pin;
 
     struct MemoryShipper {
@@ -178,10 +172,7 @@ mod test {
     }
 
     impl LogShipper for MemoryShipper {
-        fn ship<'a>(
-            &'a self,
-            events: &'a [LogEvent],
-        ) -> Pin<Box<dyn Future<Output = Result<(), Exception>> + Send + 'a>> {
+        fn ship<'a>(&'a self, events: &'a [LogEvent]) -> Pin<Box<dyn Future<Output = Result<(), Exception>> + Send + 'a>> {
             Box::pin(async move {
                 self.shipped.lock().unwrap().extend_from_slice(events);
                 Ok(())
@@ -196,13 +187,7 @@ mod test {
     #[tokio::test]
     async fn a_project_shipper_gets_the_masked_batch() {
         let shipped = sync::Arc::new(sync::Mutex::new(Vec::new()));
-        let shipper = Logger::new(
-            MemoryShipper {
-                shipped: sync::Arc::clone(&shipped),
-            },
-            default_mask_patterns(),
-        )
-        .unwrap();
+        let shipper = Logger::new(MemoryShipper { shipped: sync::Arc::clone(&shipped) }, default_mask_patterns()).unwrap();
         shipper.record(LogEvent::info("one").with_extra("password", "hunter2"));
         shipper.record(LogEvent::info("two"));
         assert_eq!(shipper.send_buffer().await.unwrap(), 2);
@@ -219,9 +204,7 @@ mod test {
         let shipper = buffered();
         let mut event = LogEvent::info(format!("GET /{}", "p".repeat(3000)));
         event.id = "i".repeat(200);
-        event
-            .context
-            .insert("user_agent".to_owned(), "é".repeat(2000).into());
+        event.context.insert("user_agent".to_owned(), "é".repeat(2000).into());
         let stored_copy = event.clone();
         shipper.record(event);
         let stored = shipper.buffered_events().remove(0);

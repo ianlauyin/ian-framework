@@ -1,11 +1,13 @@
 use redis::FromRedisValue;
 use redis::ToRedisArgs;
 
+use crate::exception::Exception;
+
 use super::client::Redis;
 use super::error::to_exception;
 use super::ops::with_redis_log;
-use crate::exception::Exception;
 
+#[allow(clippy::struct_field_names, reason = "The field is the `Script` of the `redis` crate.")]
 pub struct Script {
     script: redis::Script,
     keys: Vec<Vec<u8>>,
@@ -34,10 +36,7 @@ impl Script {
             for arg in &self.args {
                 invocation.arg(arg.as_slice());
             }
-            invocation
-                .invoke_async(&mut redis.conn())
-                .await
-                .map_err(|err| to_exception("redis script failed", err))
+            invocation.invoke_async(&mut redis.conn()).await.map_err(|err| to_exception("redis script failed", err))
         })
         .await
     }

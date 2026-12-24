@@ -20,6 +20,7 @@ struct HealthView {
 #[cfg(test)]
 mod test {
     use super::*;
+
     use axum::body::Body;
     use axum::body::to_bytes;
     use axum::http::Request;
@@ -28,15 +29,7 @@ mod test {
 
     #[tokio::test]
     async fn health_is_ok() {
-        let response = health_router()
-            .oneshot(
-                Request::builder()
-                    .uri("/health")
-                    .body(Body::empty())
-                    .unwrap(),
-            )
-            .await
-            .unwrap();
+        let response = health_router().oneshot(Request::builder().uri("/health").body(Body::empty()).unwrap()).await.unwrap();
         assert_eq!(response.status(), StatusCode::OK);
         assert_eq!(response.headers()["content-type"], "application/json");
         let body = to_bytes(response.into_body(), usize::MAX).await.unwrap();
@@ -45,15 +38,7 @@ mod test {
 
     #[tokio::test]
     async fn other_paths_are_not_found() {
-        let response = health_router()
-            .oneshot(
-                Request::builder()
-                    .uri("/other")
-                    .body(Body::empty())
-                    .unwrap(),
-            )
-            .await
-            .unwrap();
+        let response = health_router().oneshot(Request::builder().uri("/other").body(Body::empty()).unwrap()).await.unwrap();
         assert_eq!(response.status(), StatusCode::NOT_FOUND);
     }
 }

@@ -1,5 +1,5 @@
 use std::fmt;
-use std::net::TcpListener as StdTcpListener;
+use std::net;
 use std::ptr;
 use std::sync::Arc;
 use std::sync::Mutex;
@@ -61,10 +61,7 @@ fn fill(shipper: &Logger, count: usize) {
 }
 
 fn warn_count(events: &[LogEvent]) -> usize {
-    events
-        .iter()
-        .filter(|event| event.action == CAPACITY_WARN_NOTE)
-        .count()
+    events.iter().filter(|event| event.action == CAPACITY_WARN_NOTE).count()
 }
 
 fn parse_body(body: &str) -> Vec<LogEvent> {
@@ -73,7 +70,7 @@ fn parse_body(body: &str) -> Vec<LogEvent> {
 
 #[tokio::test]
 async fn unreachable_endpoint_keeps_the_buffer() {
-    let listener = StdTcpListener::bind("127.0.0.1:0").unwrap();
+    let listener = net::TcpListener::bind("127.0.0.1:0").unwrap();
     let addr = listener.local_addr().unwrap();
     drop(listener);
     let shipper = logger(http_shipper("api", &format!("http://{addr}")));
@@ -120,10 +117,7 @@ async fn send_buffer_sends_the_post_api_key_as_a_bearer_token() {
     shipper.record(LogEvent::info("one"));
     let _ = shipper.send_buffer().await;
     let captured = rx.recv().await.unwrap();
-    assert_eq!(
-        captured.authorization.as_deref(),
-        Some("Bearer log-post-key")
-    );
+    assert_eq!(captured.authorization.as_deref(), Some("Bearer log-post-key"));
     assert_eq!(shipper.buffered_len(), 0);
 }
 
@@ -218,10 +212,7 @@ async fn shutdown_flushes_every_chunk_and_ends_the_loop() {
     sleep(Duration::from_millis(20)).await;
     fill(&shipper, SHIP_CHUNK + 1);
     shutdown.trigger();
-    timeout(Duration::from_secs(2), handle)
-        .await
-        .unwrap()
-        .unwrap();
+    timeout(Duration::from_secs(2), handle).await.unwrap().unwrap();
     assert_eq!(shipper.buffered_len(), 0);
     assert_eq!(parse_body(&rx.recv().await.unwrap().body).len(), SHIP_CHUNK);
     assert_eq!(parse_body(&rx.recv().await.unwrap().body).len(), 1);
@@ -235,20 +226,16 @@ async fn shutdown_flush_stops_after_three_failed_retries() {
     let shutdown = ShutdownReceiver::new();
     shutdown.trigger();
     let traced = Arc::new(Mutex::new(Vec::new()));
-    let _guard = subscriber::set_default(FlushReport {
-        events: Arc::clone(&traced),
-    });
+    let _guard = subscriber::set_default(FlushReport { events: Arc::clone(&traced) });
     let handle = shipper.spawn_ship_loop(shutdown);
-    timeout(Duration::from_secs(5), handle)
-        .await
-        .unwrap()
-        .unwrap();
+    timeout(Duration::from_secs(5), handle).await.unwrap().unwrap();
     assert_eq!(buffered_events(&shipper)[0].action, "keep");
     let reports = traced.lock().unwrap();
-    assert!(reports.iter().any(|report| {
-        report.message == "cannot flush buffered log events before shutdown"
-            && report.buffered == Some(1)
-    }));
+    assert!(
+        reports
+            .iter()
+            .any(|report| { report.message == "cannot flush buffered log events before shutdown" && report.buffered == Some(1) })
+    );
     drop(reports);
     let mut attempts = 0;
     while rx.try_recv().is_ok() {
@@ -265,10 +252,7 @@ async fn shutdown_flush_retries_a_failed_batch_until_it_leaves() {
     let shutdown = ShutdownReceiver::new();
     shutdown.trigger();
     let handle = shipper.spawn_ship_loop(shutdown);
-    timeout(Duration::from_secs(5), handle)
-        .await
-        .unwrap()
-        .unwrap();
+    timeout(Duration::from_secs(5), handle).await.unwrap().unwrap();
     assert_eq!(shipper.buffered_len(), 0);
     let mut attempts = 0;
     while rx.try_recv().is_ok() {
@@ -354,10 +338,7 @@ struct Captured {
     body: String,
 }
 
-#[expect(
-    clippy::literal_string_with_formatting_args,
-    reason = "an axum route pattern"
-)]
+#[expect(clippy::literal_string_with_formatting_args, reason = "an axum route pattern")]
 async fn capture_server(action: StatusAction) -> (String, UnboundedReceiver<Captured>) {
     #[derive(Clone)]
     struct Capture {
@@ -376,46 +357,22 @@ async fn capture_server(action: StatusAction) -> (String, UnboundedReceiver<Capt
     let app = axum::Router::new()
         .route(
             "/log/{app}",
-            post(
-                |State(capture): State<Capture>,
-                 Path(app): Path<String>,
-                 uri: Uri,
-                 headers: HeaderMap,
-                 body: String| async move {
-                    if capture.action == 2 {
-                        sleep(Duration::from_millis(200)).await;
-                    }
-                    let content_type = headers
-                        .get(CONTENT_TYPE)
-                        .and_then(|value| value.to_str().ok())
-                        .unwrap_or("")
-                        .to_owned();
-                    let authorization = headers
-                        .get(AUTHORIZATION)
-                        .and_then(|value| value.to_str().ok())
-                        .map(str::to_owned);
-                    let _ = capture.tx.send(Captured {
-                        app,
-                        path: uri.path().to_owned(),
-                        content_type,
-                        authorization,
-                        body,
-                    });
-                    let fail = capture.action == 1
-                        || (capture.action == 3
-                            && capture
-                                .fails_left
-                                .try_update(Ordering::Relaxed, Ordering::Relaxed, |left| {
-                                    left.checked_sub(1)
-                                })
-                                .is_ok());
-                    if fail {
-                        StatusCode::SERVICE_UNAVAILABLE
-                    } else {
-                        StatusCode::NO_CONTENT
-                    }
-                },
-            ),
+            post(|State(capture): State<Capture>, Path(app): Path<String>, uri: Uri, headers: HeaderMap, body: String| async move {
+                if capture.action == 2 {
+                    sleep(Duration::from_millis(200)).await;
+                }
+                let content_type = headers.get(CONTENT_TYPE).and_then(|value| value.to_str().ok()).unwrap_or("").to_owned();
+                let authorization = headers.get(AUTHORIZATION).and_then(|value| value.to_str().ok()).map(str::to_owned);
+                let _ = capture.tx.send(Captured {
+                    app,
+                    path: uri.path().to_owned(),
+                    content_type,
+                    authorization,
+                    body,
+                });
+                let fail = capture.action == 1 || (capture.action == 3 && capture.fails_left.try_update(Ordering::Relaxed, Ordering::Relaxed, |left| left.checked_sub(1)).is_ok());
+                if fail { StatusCode::SERVICE_UNAVAILABLE } else { StatusCode::NO_CONTENT }
+            }),
         )
         .with_state(Capture {
             tx,
@@ -432,11 +389,6 @@ async fn capture_server(action: StatusAction) -> (String, UnboundedReceiver<Capt
 
 struct FlushReport {
     events: Arc<Mutex<Vec<TracedFlush>>>,
-}
-
-struct TracedFlush {
-    buffered: Option<u64>,
-    message: String,
 }
 
 impl tracing::Subscriber for FlushReport {
@@ -464,6 +416,11 @@ impl tracing::Subscriber for FlushReport {
     fn enter(&self, _: &Id) {}
 
     fn exit(&self, _: &Id) {}
+}
+
+struct TracedFlush {
+    buffered: Option<u64>,
+    message: String,
 }
 
 impl Visit for TracedFlush {

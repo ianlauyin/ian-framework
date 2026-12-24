@@ -31,19 +31,10 @@ impl SecretManager {
 
     pub async fn access_latest(&self, secret: &str) -> Result<Option<String>, Exception> {
         if !is_safe_name(secret) {
-            return Err(exception!(
-                code = SECRET_ID_INVALID,
-                "secret id has a character that is not valid",
-            ));
+            return Err(exception!(code = SECRET_ID_INVALID, "secret id has a character that is not valid",));
         }
         let name = format!("projects/{}/secrets/{secret}/versions/latest", self.project);
-        let response = match self
-            .client
-            .access_secret_version()
-            .set_name(name)
-            .send()
-            .await
-        {
+        let response = match self.client.access_secret_version().set_name(name).send().await {
             Ok(response) => response,
             Err(err) if error_code(&err) == RESOURCE_NOT_FOUND => return Ok(None),
             Err(err) => return Err(to_exception("secret manager access failed", err)),
@@ -59,26 +50,15 @@ impl SecretManager {
         let client = SecretManagerService::builder()
             .build()
             .await
-            .map_err(|err| {
-                exception!(
-                    code = CLIENT_BUILD_FAILED,
-                    "cannot build the client",
-                    source = err
-                )
-            })?;
+            .map_err(|err| exception!(code = CLIENT_BUILD_FAILED, "cannot build the client", source = err))?;
         Ok(Some(Self { client, project }))
     }
 }
 
 pub fn parse_secret_value(data: &[u8]) -> Result<String, Exception> {
-    let value = str::from_utf8(data)
-        .map_err(|_err| exception!(code = SECRET_VALUE_NOT_UTF8, "secret value is not UTF-8"))?
-        .trim();
+    let value = str::from_utf8(data).map_err(|_err| exception!(code = SECRET_VALUE_NOT_UTF8, "secret value is not UTF-8"))?.trim();
     if value.is_empty() {
-        return Err(exception!(
-            code = SECRET_VALUE_EMPTY,
-            "secret value is empty"
-        ));
+        return Err(exception!(code = SECRET_VALUE_EMPTY, "secret value is empty"));
     }
     Ok(value.to_owned())
 }

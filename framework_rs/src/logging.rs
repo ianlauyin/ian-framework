@@ -32,6 +32,7 @@ pub(crate) use event::new_id;
 #[cfg(test)]
 pub(crate) mod test {
     use super::*;
+
     use crate::http::router::ClientLogEvent;
 
     pub(crate) fn http_shipper(app: &'static str, endpoint: &str) -> HttpLogShipper {
@@ -43,10 +44,7 @@ pub(crate) mod test {
     }
 
     pub(crate) fn default_mask_patterns() -> Vec<String> {
-        DEFAULT_MASK_PATTERNS
-            .iter()
-            .map(|pattern| pattern.to_string())
-            .collect()
+        DEFAULT_MASK_PATTERNS.iter().map(ToString::to_string).collect()
     }
 
     pub(crate) fn logger(shipper: HttpLogShipper) -> Logger {
@@ -56,10 +54,7 @@ pub(crate) mod test {
     pub(crate) fn client_log_event(event: &LogEvent) -> ClientLogEvent {
         let mut wire = serde_json::to_value(event).unwrap();
         let fields = wire.as_object_mut().unwrap();
-        for (snake, camel) in [
-            ("latency_ms", "latencyMs"),
-            ("error_message", "errorMessage"),
-        ] {
+        for (snake, camel) in [("latency_ms", "latencyMs"), ("error_message", "errorMessage")] {
             if let Some(value) = fields.remove(snake) {
                 fields.insert(camel.to_owned(), value);
             }

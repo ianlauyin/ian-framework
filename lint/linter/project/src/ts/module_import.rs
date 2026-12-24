@@ -2,7 +2,8 @@ use std::ffi::OsStr;
 use std::path::Path;
 
 use oxc_ast::AstKind;
-use oxc_ast::ast::{Expression, StringLiteral};
+use oxc_ast::ast::Expression;
+use oxc_ast::ast::StringLiteral;
 
 use ian_lint_core::diagnostic::Diagnostic;
 use ian_lint_core::file::ts::TsFile;
@@ -18,7 +19,7 @@ const ENTRY: &str = "index.tsx";
 const MODULE_ENTRY: &str = "module/index.ts";
 
 pub fn diagnose(path: &Path, file: &TsFile) -> Vec<Diagnostic> {
-    if path.starts_with("tests") || path == Path::new("src").join(ENTRY) || path == Path::new("src").join(MODULE_ENTRY) {
+    if path.starts_with("test") || path == Path::new("src").join(ENTRY) || path == Path::new("src").join(MODULE_ENTRY) {
         return Vec::new();
     }
     // A file outside the src folder is also checked.
@@ -93,6 +94,7 @@ mod tests {
     use ian_lint_core::diagnostic::Diagnostic;
 
     use super::diagnose;
+
     use crate::ts::tests::with_source;
 
     fn diagnostics(path: &str, source: &str) -> Vec<Diagnostic> {
@@ -182,11 +184,11 @@ const lazy = import(\"module/account\");
 
     #[test]
     fn a_file_outside_the_src_folder_is_checked() {
-        assert_eq!(diagnostics("test/account.test.ts", "import {AccountModule} from \"module/account\";\n").len(), 1);
+        assert_eq!(diagnostics("script/account.ts", "import {AccountModule} from \"module/account\";\n").len(), 1);
     }
 
     #[test]
     fn a_test_file_passes() {
-        assert!(diagnostics("tests/module/account/index.test.ts", "import {AccountModule} from \"module/account\";\n").is_empty());
+        assert!(diagnostics("test/module/account/index.test.ts", "import {AccountModule} from \"module/account\";\n").is_empty());
     }
 }

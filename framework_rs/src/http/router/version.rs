@@ -21,13 +21,7 @@ async fn get_version() -> Result<Json<VersionView>, Exception> {
         version.clone()
     } else {
         let mut bytes = [0_u8; 16];
-        getrandom::fill(&mut bytes).map_err(|err| {
-            exception!(
-                code = VERSION_RANDOM_FAILED,
-                "version random source failed",
-                source = err
-            )
-        })?;
+        getrandom::fill(&mut bytes).map_err(|err| exception!(code = VERSION_RANDOM_FAILED, "version random source failed", source = err))?;
         VERSION.get_or_init(|| hex::encode(bytes)).clone()
     };
     Ok(Json(VersionView { version }))
@@ -42,6 +36,7 @@ struct VersionView {
 #[cfg(test)]
 mod test {
     use super::*;
+
     use axum::body::Body;
     use axum::body::to_bytes;
     use axum::http::Request;
@@ -49,23 +44,12 @@ mod test {
     use tower::ServiceExt as _;
 
     async fn read_version(router: Router) -> String {
-        let response = router
-            .oneshot(
-                Request::builder()
-                    .uri("/version")
-                    .body(Body::empty())
-                    .unwrap(),
-            )
-            .await
-            .unwrap();
+        let response = router.oneshot(Request::builder().uri("/version").body(Body::empty()).unwrap()).await.unwrap();
         assert_eq!(response.status(), StatusCode::OK);
         assert_eq!(response.headers()["content-type"], "application/json");
         let body = to_bytes(response.into_body(), usize::MAX).await.unwrap();
         let body = String::from_utf8(body.to_vec()).unwrap();
-        body.strip_prefix("{\"version\":\"")
-            .and_then(|rest| rest.strip_suffix("\"}"))
-            .unwrap()
-            .to_owned()
+        body.strip_prefix("{\"version\":\"").and_then(|rest| rest.strip_suffix("\"}")).unwrap().to_owned()
     }
 
     #[tokio::test]
@@ -79,15 +63,7 @@ mod test {
 
     #[tokio::test]
     async fn other_paths_are_not_found() {
-        let response = version_router()
-            .oneshot(
-                Request::builder()
-                    .uri("/other")
-                    .body(Body::empty())
-                    .unwrap(),
-            )
-            .await
-            .unwrap();
+        let response = version_router().oneshot(Request::builder().uri("/other").body(Body::empty()).unwrap()).await.unwrap();
         assert_eq!(response.status(), StatusCode::NOT_FOUND);
     }
 }

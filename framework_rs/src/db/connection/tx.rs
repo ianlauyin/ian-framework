@@ -15,10 +15,7 @@ pub struct Tx<'a> {
 
 impl<'a> Tx<'a> {
     pub(crate) const fn new(inner: Transaction<'a, Postgres>) -> Self {
-        Self {
-            inner,
-            aborted: false,
-        }
+        Self { inner, aborted: false }
     }
 
     pub(crate) fn split(&mut self) -> (&mut PgConnection, &mut bool) {
@@ -28,26 +25,17 @@ impl<'a> Tx<'a> {
     pub async fn commit(self) -> Result<(), Exception> {
         with_db_log("DB/commit", None, async move {
             if self.aborted {
-                let _ = self.inner.rollback().await;
-                return Err(exception!(
-                    code = DB_QUERY_FAILED,
-                    "commit transaction failed: transaction was aborted",
-                ));
+                let _: Result<(), _> = self.inner.rollback().await;
+                return Err(exception!(code = DB_QUERY_FAILED, "commit transaction failed: transaction was aborted",));
             }
-            self.inner
-                .commit()
-                .await
-                .map_err(|err| to_exception("commit transaction failed", err))
+            self.inner.commit().await.map_err(|err| to_exception("commit transaction failed", err))
         })
         .await
     }
 
     pub async fn rollback(self) -> Result<(), Exception> {
         with_db_log("DB/rollback", None, async move {
-            self.inner
-                .rollback()
-                .await
-                .map_err(|err| to_exception("rollback transaction failed", err))
+            self.inner.rollback().await.map_err(|err| to_exception("rollback transaction failed", err))
         })
         .await
     }

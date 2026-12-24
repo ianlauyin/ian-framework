@@ -33,12 +33,9 @@ impl From<Object> for ObjectMeta {
             name: object.name,
             size: u64::try_from(object.size).unwrap_or_default(),
             content_type: Some(object.content_type).filter(|value| !value.is_empty()),
-            updated: object.update_time.and_then(|time| {
-                DateTime::from_timestamp(
-                    time.seconds(),
-                    u32::try_from(time.nanos()).unwrap_or_default(),
-                )
-            }),
+            updated: object
+                .update_time
+                .and_then(|time| DateTime::from_timestamp(time.seconds(), u32::try_from(time.nanos()).unwrap_or_default())),
             metadata: object.metadata.into_iter().collect(),
         }
     }
@@ -74,9 +71,7 @@ impl ObjectReader {
 
 impl fmt::Debug for ObjectReader {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.debug_struct("ObjectReader")
-            .field("size", &self.response.object().size)
-            .finish_non_exhaustive()
+        f.debug_struct("ObjectReader").field("size", &self.response.object().size).finish_non_exhaustive()
     }
 }
 
@@ -85,10 +80,7 @@ fn body_read_exception(err: google_cloud_storage::Error) -> Exception {
 }
 
 fn too_large_exception() -> Exception {
-    exception!(
-        code = OBJECT_TOO_LARGE,
-        "object is larger than the 256 MiB limit of into_bytes, so use into_stream",
-    )
+    exception!(code = OBJECT_TOO_LARGE, "object is larger than the 256 MiB limit of into_bytes, so use into_stream",)
 }
 
 #[cfg(test)]
@@ -97,11 +89,7 @@ mod test {
 
     #[test]
     fn an_object_gives_its_meta() {
-        let object = Object::new()
-            .set_name("a.txt")
-            .set_size(7)
-            .set_content_type("text/plain")
-            .set_metadata([("k", "v")]);
+        let object = Object::new().set_name("a.txt").set_size(7).set_content_type("text/plain").set_metadata([("k", "v")]);
         let meta = ObjectMeta::from(object);
         assert_eq!(meta.name, "a.txt");
         assert_eq!(meta.size, 7);

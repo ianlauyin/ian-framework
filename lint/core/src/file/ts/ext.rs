@@ -1,4 +1,9 @@
-use oxc_ast::ast::{ClassElement, JSXAttribute, JSXAttributeItem, JSXOpeningElement, PropertyKey, TSAccessibility};
+use oxc_ast::ast::ClassElement;
+use oxc_ast::ast::JSXAttribute;
+use oxc_ast::ast::JSXAttributeItem;
+use oxc_ast::ast::JSXOpeningElement;
+use oxc_ast::ast::PropertyKey;
+use oxc_ast::ast::TSAccessibility;
 
 pub trait JsxOpeningElementExt<'a> {
     /// The attribute `name` of the tag. A spread is not read.
@@ -39,7 +44,10 @@ mod tests {
 
     use oxc_ast::AstKind;
 
-    use super::{ClassElementExt, JsxOpeningElementExt as _, StrExt};
+    use super::ClassElementExt;
+    use super::JsxOpeningElementExt as _;
+    use super::StrExt;
+
     use crate::file::ts::TsFile;
 
     #[test]
@@ -58,7 +66,7 @@ mod tests {
     #[test]
     fn private_member_has_the_keyword_or_the_hash() {
         let file = TsFile::parse(Path::new("a.ts"), "class A { a() {} private b() {} #c = 1; public d = 2; static {} }").unwrap();
-        let body = file.semantic.nodes().iter().find_map(|node| if let AstKind::ClassBody(body) = node.kind() { Some(body) } else { None });
+        let body = file.class_bodies().next();
         let private: Vec<bool> = body.unwrap().body.iter().map(ClassElementExt::is_private).collect();
         assert_eq!(private, [false, true, true, false, false]);
     }

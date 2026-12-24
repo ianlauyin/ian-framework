@@ -38,10 +38,7 @@ impl PutOptions {
         match &self.content_type {
             Some(value) => {
                 if value.is_empty() || !value.bytes().all(|byte| (0x20..=0x7e).contains(&byte)) {
-                    return Err(exception!(
-                        code = CONTENT_TYPE_INVALID,
-                        "content type is empty or is not printable ASCII",
-                    ));
+                    return Err(exception!(code = CONTENT_TYPE_INVALID, "content type is empty or is not printable ASCII",));
                 }
                 Ok(value)
             }
@@ -51,20 +48,11 @@ impl PutOptions {
 }
 
 pub async fn open_upload_file(path: &Path) -> Result<File, Exception> {
-    let file = File::open(path).await.map_err(|err| {
-        exception!(
-            code = FILE_OPEN_FAILED,
-            "cannot open the file",
-            source = err,
-        )
-    })?;
-    let meta = file.metadata().await.map_err(|err| {
-        exception!(
-            code = FILE_METADATA_FAILED,
-            "cannot read the file metadata",
-            source = err,
-        )
-    })?;
+    let file = File::open(path).await.map_err(|err| exception!(code = FILE_OPEN_FAILED, "cannot open the file", source = err,))?;
+    let meta = file
+        .metadata()
+        .await
+        .map_err(|err| exception!(code = FILE_METADATA_FAILED, "cannot read the file metadata", source = err,))?;
     if !meta.is_file() {
         return Err(exception!(code = NOT_A_FILE, "the path is not a file"));
     }
@@ -74,6 +62,7 @@ pub async fn open_upload_file(path: &Path) -> Result<File, Exception> {
 #[cfg(test)]
 mod test {
     use super::*;
+
     use std::env;
     use std::fs;
     use std::process;
@@ -87,20 +76,12 @@ mod test {
 
     #[test]
     fn the_default_content_type_is_a_byte_stream() {
-        assert_eq!(
-            options(None).content_type_or_default().unwrap(),
-            "application/octet-stream"
-        );
+        assert_eq!(options(None).content_type_or_default().unwrap(), "application/octet-stream");
     }
 
     #[test]
     fn a_content_type_must_be_printable_ascii_and_not_empty() {
-        assert_eq!(
-            options(Some("text/plain"))
-                .content_type_or_default()
-                .unwrap(),
-            "text/plain"
-        );
+        assert_eq!(options(Some("text/plain")).content_type_or_default().unwrap(), "text/plain");
         for bad in ["", "text/\nplain", "text/\u{e9}"] {
             options(Some(bad)).content_type_or_default().unwrap_err();
         }
@@ -119,7 +100,7 @@ mod test {
         let path = env::temp_dir().join(format!("my-app-dir-{}", process::id()));
         fs::create_dir_all(&path).unwrap();
         let error = open_upload_file(&path).await.unwrap_err();
-        let _ = fs::remove_dir(&path);
+        let _: Result<(), _> = fs::remove_dir(&path);
         assert_eq!(error.code(), NOT_A_FILE);
         assert_eq!(error.message(), "the path is not a file");
     }

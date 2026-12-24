@@ -1,6 +1,10 @@
 use std::path::Path;
 
-use oxc_ast::ast::{Argument, Expression, ImportDeclaration, ImportDeclarationSpecifier, Statement};
+use oxc_ast::ast::Argument;
+use oxc_ast::ast::Expression;
+use oxc_ast::ast::ImportDeclaration;
+use oxc_ast::ast::ImportDeclarationSpecifier;
+use oxc_ast::ast::Statement;
 use oxc_span::GetSpan as _;
 
 use ian_lint_core::diagnostic::Diagnostic;
@@ -148,6 +152,7 @@ mod tests {
     use ian_lint_core::diagnostic::Diagnostic;
 
     use super::diagnose;
+
     use crate::ts::tests::with_source;
 
     fn diagnostics(path: &str, source: &str) -> Vec<Diagnostic> {

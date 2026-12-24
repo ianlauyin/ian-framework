@@ -1,8 +1,12 @@
 use std::path::PathBuf;
 
 use oxc_ast::AstKind;
-use oxc_ast::ast::{Expression, TSEnumMember};
-use syn::{Expr, ExprLit, Item, Lit};
+use oxc_ast::ast::Expression;
+use oxc_ast::ast::TSEnumMember;
+use syn::Expr;
+use syn::ExprLit;
+use syn::Item;
+use syn::Lit;
 
 use ian_lint_core::diagnostic::Diagnostic;
 use ian_lint_core::file::File;
@@ -39,7 +43,7 @@ pub fn diagnose(files: &FileTree, srcs: &[PathBuf]) -> Vec<Diagnostic> {
     let (Some((constants_path, constants_source, constants)), Some((enum_path, ts, members))) = (constants, messages) else {
         return Vec::new();
     };
-    let values: Vec<(String, u32, u32)> = constants.ast.items.iter().filter_map(constant_value).collect();
+    let values: Vec<(String, u32, u32)> = constants.items().iter().filter_map(constant_value).collect();
 
     let mut constant_diagnostics = Vec::new();
     for (value, line, column) in &values {
@@ -93,7 +97,8 @@ mod tests {
     use std::path::PathBuf;
 
     use super::diagnose;
-    use crate::fe::tests::tree_of;
+
+    use crate::tests::tree_of;
 
     const CONSTANTS: &str = "pub(crate) const NOT_FOUND: &str = \"not_found\";\npub(crate) const LOGIN_FAILED: &str = \"login_failed\";\nconst LIMIT: u32 = 3;\n";
 

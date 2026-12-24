@@ -19,10 +19,7 @@ pub async fn load_config<T: Config>() -> Option<T> {
     if config.is_none() {
         let events = errors
             .iter()
-            .map(|err| {
-                LogEvent::error(STARTUP_FAILED, "configuration is not valid")
-                    .with_context("cause", err.message())
-            })
+            .map(|err| LogEvent::error(STARTUP_FAILED, "configuration is not valid").with_context("cause", err.message()))
             .collect();
         if let Err(err) = Logger::direct_send(events).await {
             tracing::error!(error = %err, "startup log send failed");
@@ -50,20 +47,13 @@ impl Field for Option<String> {
 
 #[doc(hidden)]
 pub fn env<T: Field>(name: &str, errors: &mut Vec<Exception>) -> Option<T> {
-    env::optional(name)
-        .and_then(|value| T::from_value(name, value))
-        .map_err(|err| errors.push(err))
-        .ok()
+    env::optional(name).and_then(|value| T::from_value(name, value)).map_err(|err| errors.push(err)).ok()
 }
 
 #[cfg(feature = "gcp")]
 #[doc(hidden)]
 pub async fn secret<T: Field>(name: &str, errors: &mut Vec<Exception>) -> Option<T> {
-    read_secret(name)
-        .await
-        .and_then(|value| T::from_value(name, value))
-        .map_err(|err| errors.push(err))
-        .ok()
+    read_secret(name).await.and_then(|value| T::from_value(name, value)).map_err(|err| errors.push(err)).ok()
 }
 
 #[cfg(feature = "gcp")]

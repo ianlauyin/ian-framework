@@ -11,11 +11,7 @@ pub struct Order<M> {
 
 impl<M> Order<M> {
     pub(super) const fn new(column: &'static str, desc: bool) -> Self {
-        Self {
-            column,
-            desc,
-            marker: PhantomData,
-        }
+        Self { column, desc, marker: PhantomData }
     }
 
     pub(crate) fn push_into(&self, builder: &mut PgQueryBuilder) {
