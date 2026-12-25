@@ -40,7 +40,7 @@ The crate is `linter/project`.
 | `project/ajax-tree-and-api-router.md` | `ajax-tree` and `router-folder`: the ajax tree and the API router |
 | `project/comments.md` | `no-comment` and the comments that it permits |
 | `project/components.md` | `no-lone-index`, `component-folder`, `jsx-prop-read`, and `layer-import` |
-| `project/css-rules.md` | `nested-selector`, `single-root-selector`, `no-root-is-where`, `global-prefix`, `page-css`, `component-root-tag`, and `css-import` |
+| `project/css-rules.md` | `nested-selector`, `single-root-selector`, `no-root-is-where`, `global-prefix`, `page-root-selector`, and `root-tag-sync` |
 | `project/modules.md` | `module-shape` and `module-registration` |
 | `project/pages.md` | `page-context` and `page-import` |
 | `project/typescript-import-paths.md` | The import paths that `module-import` and `page-import` check |

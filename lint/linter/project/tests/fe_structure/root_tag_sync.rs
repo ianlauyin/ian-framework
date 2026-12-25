@@ -1,7 +1,16 @@
-use ian_lint::fe_structure::component_root_tag;
+use ian_lint::fe_structure::root_tag_sync;
+use ian_lint_core::lint::rule::StructureDiagnose;
 
 use crate::support::FOOTER;
-use crate::support::check_css as check;
+use crate::support::check_css;
+use crate::support::check_sources;
+
+/// The errors for the `index.css` at `path` and an `index.tsx` that imports it.
+fn check(path: &str, rule: StructureDiagnose, css: &str, tsx: Option<&str>) -> Vec<String> {
+    // The import is on the first line of `tsx`, so that each line keeps its number.
+    let tsx = tsx.map(|tsx| format!("import \"./index.css\"; {tsx}"));
+    check_css(path, rule, css, tsx.as_deref())
+}
 
 /// An `index.tsx` whose exported component returns `jsx`.
 fn footer(jsx: &str) -> String {
@@ -10,7 +19,7 @@ fn footer(jsx: &str) -> String {
 
 #[test]
 fn root_selector_is_the_name_of_the_root_tag() {
-    let rule = component_root_tag::diagnose;
+    let rule = root_tag_sync::diagnose;
     let css = ".main-footer { color: red; }";
     let errors = |tsx: &str| check(FOOTER, rule, css, Some(tsx));
 
@@ -58,7 +67,7 @@ fn root_selector_is_the_name_of_the_root_tag() {
 
 #[test]
 fn tag_of_a_component_of_the_file_is_the_root_tag_of_that_component() {
-    let rule = component_root_tag::diagnose;
+    let rule = root_tag_sync::diagnose;
     let css = ".main-footer { color: red; }";
     let content = |class: &str| {
         format!(
@@ -85,18 +94,16 @@ fn tag_of_a_component_of_the_file_is_the_root_tag_of_that_component() {
 
 #[test]
 fn root_selector_is_an_id_or_a_class_name() {
-    let rule = component_root_tag::diagnose;
+    let rule = root_tag_sync::diagnose;
     let footer_tsx = footer(r#"<div class="main-footer" />"#);
-    for tsx in [None, Some(footer_tsx.as_str())] {
-        let errors = check(FOOTER, rule, "footer { color: red; }", tsx);
-        assert_eq!(errors.len(), 1);
-        assert!(errors[0].contains("is a tag selector, not an id or a class name"));
-    }
+    let errors = check(FOOTER, rule, "footer { color: red; }", Some(&footer_tsx));
+    assert_eq!(errors.len(), 1);
+    assert!(errors[0].contains("is a tag selector, not an id or a class name"));
 }
 
 #[test]
 fn root_name_has_the_same_kind_in_the_two_files() {
-    let rule = component_root_tag::diagnose;
+    let rule = root_tag_sync::diagnose;
 
     let errors = check(FOOTER, rule, "#main-footer { color: red; }", Some(&footer(r#"<div class="main-footer" />"#)));
     assert_eq!(errors.len(), 1);
@@ -112,7 +119,7 @@ fn root_name_has_the_same_kind_in_the_two_files() {
 
 #[test]
 fn root_tag_with_an_id_has_no_class() {
-    let rule = component_root_tag::diagnose;
+    let rule = root_tag_sync::diagnose;
     let css = "#main-footer { color: red; }";
 
     let errors = check(FOOTER, rule, css, Some(&footer(r#"<div id="main-footer" class="wide" />"#)));
@@ -124,8 +131,8 @@ fn root_tag_with_an_id_has_no_class() {
 
 #[test]
 fn ignore_comment_does_not_stop_the_rule() {
-    let rule = component_root_tag::diagnose;
-    let ignore = "ian-lint-ignore --rule component-root-tag: an old name";
+    let rule = root_tag_sync::diagnose;
+    let ignore = "ian-lint-ignore --rule root-tag-sync: an old name";
 
     let css = format!("/* {ignore} */\n.main-footer {{ color: red; }}");
     assert_eq!(check(FOOTER, rule, &css, Some(&footer(r#"<div class="main-header" />"#))).len(), 1);
@@ -136,7 +143,54 @@ fn ignore_comment_does_not_stop_the_rule() {
 
 #[test]
 fn index_css_has_an_index_tsx() {
-    let errors = check(FOOTER, component_root_tag::diagnose, ".main-footer { color: red; }", None);
+    let errors = check(FOOTER, root_tag_sync::diagnose, ".main-footer { color: red; }", None);
     assert_eq!(errors.len(), 1);
     assert!(errors[0].contains("has no `index.tsx` in its folder"));
+}
+
+#[test]
+fn css_file_that_its_component_imports_passes() {
+    let files = [
+        ("src/index.css", ""),
+        ("src/index.tsx", "import \"./index.css\";\n"),
+        ("src/component/Button/index.css", ""),
+        ("src/component/Button/index.tsx", "import {Show} from \"solid-js\";\nimport \"./index.css\";\n"),
+        ("src/page/login/Main/Form/index.css", ".login-page-form { color: red; }"),
+        (
+            "src/page/login/Main/Form/index.tsx",
+            "import \"./index.css\";\nexport function Form(): JSX.Element {\n    return <form class=\"login-page-form\" />;\n}",
+        ),
+        ("src/style/tokens.css", ""),
+        ("other/extra.css", ""),
+    ];
+    assert_eq!(check_sources(root_tag_sync::diagnose, &files), Vec::<String>::new());
+}
+
+#[test]
+fn css_file_with_a_different_name_or_with_no_import_fails() {
+    let files = [
+        ("src/component/Button/button.css", ""),
+        ("src/component/Button/index.tsx", "import \"./button.css\";\n"),
+        ("src/component/Card/index.css", ""),
+        ("src/component/Card/index.tsx", "import \"../Button/index.css\";\n"),
+        ("src/page/login/Main/index.css", ""),
+        ("src/page/login/Main/Form.tsx", "import \"./index.css\";\n"),
+    ];
+    let errors = check_sources(root_tag_sync::diagnose, &files);
+    assert_eq!(errors.len(), 3);
+    assert!(errors[0].starts_with("src/component/Button/button.css:1 The CSS file does not have the name `index.css`."));
+    assert!(errors[1].starts_with("src/component/Card/index.css:1 `index.tsx` in the same folder does not import this CSS file."));
+    assert!(errors[2].starts_with("src/page/login/Main/index.css:1 This `index.css` has no `index.tsx` in its folder."));
+}
+
+#[test]
+fn root_tag_is_checked_in_page() {
+    let rule = root_tag_sync::diagnose;
+    let path = "src/page/login/Main/Form/index.css";
+    let form = footer(r#"<form class="login-page-form" />"#);
+    assert!(check(path, rule, ".login-page-form { color: red; }", Some(&form)).is_empty());
+
+    let errors = check(path, rule, "#login-page { color: red; }", Some(&form));
+    assert_eq!(errors.len(), 1);
+    assert!(errors[0].contains("The root selector is `#login-page`, but the root tag, at line 2 of `index.tsx`, is `.login-page-form`."));
 }

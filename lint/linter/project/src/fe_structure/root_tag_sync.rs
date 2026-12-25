@@ -20,7 +20,7 @@ use ian_lint_core::file_tree::FileTree;
 use ian_lint_core::lint::rule::Rule;
 
 pub const RULE: Rule = Rule {
-    id: "component-root-tag",
+    id: "root-tag-sync",
     reason: Some("A reader finds the styles of a component by the name of its root tag."),
 };
 
@@ -30,7 +30,28 @@ pub fn diagnose(_root: &Path, files: &FileTree) -> Vec<Diagnostic> {
     let mut diagnostics = Vec::new();
     for (css_path, file) in files.files() {
         let File::Css { css, .. } = file else { continue };
-        if !css_path.ends_with("index.css") || !css_path.starts_with("src/component") {
+        if !css_path.starts_with("src") || css_path.starts_with("src/style") {
+            continue;
+        }
+        if !css_path.ends_with("index.css") {
+            let problem = "The CSS file does not have the name `index.css`.";
+            let fix = "Give the file the name `index.css` and put it in the folder of its component, or move it to `style`.";
+            diagnostics.push(Diagnostic::ian_lint(css_path, 1, 1, RULE, problem, fix));
+            continue;
+        }
+        let tsx_path = css_path.with_file_name("index.tsx");
+        let Some(File::Ts { ts: tsx }) = files.get(&tsx_path) else {
+            let problem = "This `index.css` has no `index.tsx` in its folder.";
+            let fix = "Move the component to `index.tsx` in this folder, or move the styles to the component that uses them.";
+            diagnostics.push(Diagnostic::ian_lint(css_path, 1, 1, RULE, problem, fix));
+            continue;
+        };
+        if !tsx.imports().any(|(_, from)| from == "./index.css") {
+            let problem = "`index.tsx` in the same folder does not import this CSS file.";
+            let fix = "Add `import \"./index.css\";` to the `index.tsx` in the same folder, or remove the CSS file.";
+            diagnostics.push(Diagnostic::ian_lint(css_path, 1, 1, RULE, problem, fix));
+        }
+        if !css_path.starts_with("src/component") && !css_path.starts_with("src/page") {
             continue;
         }
         let Some(root_selector) = css.root() else { continue };
@@ -41,13 +62,6 @@ pub fn diagnose(_root: &Path, files: &FileTree) -> Vec<Diagnostic> {
             diagnostics.push(Diagnostic::ian_lint(css_path, root_selector.line, root_selector.column, RULE, problem, fix));
             continue;
         }
-        let tsx_path = css_path.with_file_name("index.tsx");
-        let Some(File::Ts { ts: tsx }) = files.get(&tsx_path) else {
-            let problem = "This `index.css` has no `index.tsx` in its folder, so it has no root tag.";
-            let fix = "Move the component to `index.tsx` in this folder, or move the styles to the component that uses them.";
-            diagnostics.push(Diagnostic::ian_lint(css_path, root_selector.line, root_selector.column, RULE, problem, fix));
-            continue;
-        };
         let Some(exported_component) = tsx.exported_components().next() else { continue };
         let Some(root_tag) = find_root_tag(tsx, exported_component) else {
             let problem = "The component in `index.tsx` returns no tag with an `id` or a `class`.";

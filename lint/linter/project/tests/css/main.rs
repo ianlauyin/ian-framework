@@ -3,6 +3,6 @@
 mod global_prefix;
 mod nested_selector;
 mod no_root_is_where;
-mod page_css;
+mod page_root_selector;
 mod single_root_selector;
 pub(crate) mod support;

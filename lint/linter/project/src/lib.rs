@@ -21,12 +21,11 @@ pub const RULES: Rules = Rules {
         project_structure::error_message_sync::diagnose,
     ],
     fe_structure: &[
-        fe_structure::component_root_tag::diagnose,
-        fe_structure::css_import::diagnose,
         fe_structure::log_secret_param::diagnose,
         fe_structure::module_folder::diagnose,
         fe_structure::no_lone_index::diagnose,
         fe_structure::page_import::diagnose,
+        fe_structure::root_tag_sync::diagnose,
     ],
     rs_structure: &[rs_structure::json_camel_case::diagnose, rs_structure::router_folder::diagnose],
     image: &[image::image_bytes::diagnose],
@@ -34,7 +33,7 @@ pub const RULES: Rules = Rules {
         css::global_prefix::diagnose,
         css::nested_selector::diagnose,
         css::no_root_is_where::diagnose,
-        css::page_css::diagnose,
+        css::page_root_selector::diagnose,
         css::single_root_selector::diagnose,
     ],
     rs: &[
