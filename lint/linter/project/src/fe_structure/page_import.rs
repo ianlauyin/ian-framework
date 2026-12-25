@@ -1,93 +1,49 @@
 use std::ffi::OsStr;
 use std::path::Path;
 
-use oxc_ast::AstKind;
-use oxc_ast::ast::Expression;
-use oxc_ast::ast::StringLiteral;
-
 use ian_lint_core::diagnostic::Diagnostic;
 use ian_lint_core::file::File;
-use ian_lint_core::file::path::PathExt as _;
-use ian_lint_core::file::ts::TsFile;
 use ian_lint_core::file_tree::FileTree;
 use ian_lint_core::lint::lint_ignore::filter_diagnostics;
 use ian_lint_core::lint::rule::Rule;
 
 pub const RULE: Rule = Rule {
     id: "page-import",
-    reason: Some("A page stays apart from its sibling pages, so a change in one page does not break a different page."),
+    reason: Some("A change in one page must not break an unrelated page."),
 };
-
-const FOLDER: &str = "page";
 
 pub fn diagnose(files: &FileTree) -> Vec<Diagnostic> {
     let mut diagnostics = Vec::new();
     for (path, file) in files.files() {
         let File::Ts { ts } = file else { continue };
-        if !is_checked(path) {
-            continue;
-        }
         let parts: Vec<_> = path.iter().filter_map(OsStr::to_str).collect();
         let ["src", folders @ .., _] = &*parts else { continue };
-        let [FOLDER, rest @ ..] = folders else { continue };
-        let page = pages(rest);
-        if page.is_empty() {
-            continue;
-        }
-        let Some(page_folder) = path.parent().and_then(|dir| dir.ancestors().nth(rest.len())) else {
-            continue;
-        };
+        let ["page", ..] = folders else { continue };
+        let own_page = page(folders);
+
         let mut found = Vec::new();
-        for literal in module_paths(ts) {
-            let text = ts.string(literal);
-            let target = if is_relative(text) {
-                let Some(target) = resolve(folders, text) else { continue };
-                target
-            } else {
-                text.split('/').collect()
-            };
-            let [FOLDER, target @ ..] = &*target else { continue };
-            let Some(at) = page.iter().zip(pages(target)).position(|(own, other)| own != other) else {
-                continue;
-            };
-            // The last part can be a file of a parent page, not a sibling page.
-            if at + 1 == target.len() && !files.files_below(&page_folder.join(target.join("/"))).into_iter().any(is_checked) {
+        for (_, literal) in ts.import_sources() {
+            let specifier = ts.string(literal);
+            let Some(target) = target_parts(folders, specifier) else { continue };
+            if !is_unrelated_page(files, &own_page, target) {
                 continue;
             }
             let (line, column) = ts.position(literal.span.start);
-            found.push(Diagnostic::ian_lint(
-                path,
-                line,
-                column,
-                RULE,
-                format!("`{text}` imports a sibling page."),
-                "Move the shared code to a parent page folder, to `component/`, or to `util/`.",
-            ));
+            let problem = format!("`{specifier}` is in an unrelated page.");
+            let fix = "Move the shared code to a common parent page, `component/`, or `util/`.";
+            found.push(Diagnostic::ian_lint(path, line, column, RULE, problem, fix));
         }
         diagnostics.extend(filter_diagnostics(found, ts.semantic.source_text()));
     }
     diagnostics
 }
 
-/// A TypeScript file that is not a `.d.ts` file, or a CSS file. A folder with only other files, such as images, is not
-/// a page folder.
-fn is_checked(path: &Path) -> bool {
-    let name = path.name().unwrap_or_default();
-    name.ends_with(".css") || ((name.ends_with(".ts") || name.ends_with(".tsx")) && !name.ends_with(".d.ts"))
-}
-
-/// The page folders at the start of `parts`: the name of a page folder starts with a lower case letter.
-fn pages<'a>(parts: &'a [&'a str]) -> &'a [&'a str] {
-    let count = parts.iter().take_while(|name| name.starts_with(|first: char| first.is_ascii_lowercase())).count();
-    parts.get(..count).unwrap_or_default()
-}
-
-fn is_relative(specifier: &str) -> bool {
-    specifier == "." || specifier == ".." || specifier.starts_with("./") || specifier.starts_with("../")
-}
-
-/// `None` for a path that goes out of the src folder.
-fn resolve<'a>(folders: &[&'a str], specifier: &'a str) -> Option<Vec<&'a str>> {
+/// The parts of the imported path from the src folder. `None` for a path that goes out of the src folder.
+fn target_parts<'a>(folders: &[&'a str], specifier: &'a str) -> Option<Vec<&'a str>> {
+    let is_relative = matches!(specifier.split('/').next(), Some("." | ".."));
+    if !is_relative {
+        return Some(specifier.split('/').collect());
+    }
     let mut target = folders.to_vec();
     for part in specifier.split('/') {
         match part {
@@ -101,32 +57,31 @@ fn resolve<'a>(folders: &[&'a str], specifier: &'a str) -> Option<Vec<&'a str>> 
     Some(target)
 }
 
-/// The path of each import, each export with `from`, and each `import("./x")`.
-fn module_paths(file: &TsFile) -> impl Iterator<Item = &'static StringLiteral<'static>> {
-    file.semantic.nodes().iter().filter_map(|node| {
-        let kind = node.kind();
-        if let AstKind::ImportDeclaration(import) = kind {
-            Some(&import.source)
-        } else if let AstKind::ExportFromDeclaration(export) = kind {
-            Some(&export.source)
-        } else if let AstKind::ExportAllDeclaration(export) = kind {
-            Some(&export.source)
-        } else if let AstKind::ImportExpression(import) = kind
-            && let Expression::StringLiteral(literal) = &import.source
-        {
-            Some(&**literal)
-        } else {
-            None
-        }
-    })
+/// An unrelated page is not the own page, a parent page, or a child page.
+///
+/// Example: `own_page` is `[page, account, login]`, and `target` is `[page, account, signup, Main, Header]`.
+fn is_unrelated_page(files: &FileTree, own_page: &[&str], mut target: Vec<&str>) -> bool {
+    if target.first() != Some(&"page") {
+        return false;
+    }
+    // Remove the name of a file, such as `../shared` or `../shared.css`.
+    let path = Path::new("src").join(target.join("/"));
+    if files.has_file(&path) || !files.has_dir(&path) {
+        target.pop();
+    }
+    let target_page = page(&target);
+    !own_page.starts_with(&target_page) && !target_page.starts_with(own_page)
+}
+
+/// `["page", "order"]` for `["page", "order", "Main", "Form"]`. `component-folder` gives a component folder, such as
+/// `Main`, an uppercase first letter.
+fn page<'a>(folders: &[&'a str]) -> Vec<&'a str> {
+    folders.iter().copied().take_while(|name| name.starts_with(char::is_lowercase)).collect()
 }
 
 #[cfg(test)]
 mod tests {
-    use std::path::Path;
-
     use ian_lint_core::diagnostic::Diagnostic;
-    use ian_lint_core::file::File;
 
     use super::diagnose;
 
@@ -189,7 +144,7 @@ import {Dialog} from \"page/order/Main/Dialog\";
     }
 
     #[test]
-    fn a_component_folder_of_a_sibling_page_fails() {
+    fn a_component_folder_of_an_unrelated_page_fails() {
         assert_eq!(diagnostics("src/page/order/detail/Main/index.tsx", "import {Header} from \"../../list/Main/Header\";\n").len(), 1);
     }
 
@@ -199,7 +154,7 @@ import {Dialog} from \"page/order/Main/Dialog\";
     }
 
     #[test]
-    fn a_sibling_page_fails() {
+    fn an_unrelated_page_fails() {
         let source = "\
 import {Signup} from \"../signup/index\";
 export {signupPage} from \"page/account/signup/context\";
@@ -213,15 +168,12 @@ const lazy = import(\"../signup/Form\");
         let columns: Vec<_> = found.iter().map(|item| item.column).collect();
         assert_eq!(columns, [22, 26, 15, 26, 21]);
         assert_eq!(found[0].rule.id, "page-import");
-        assert_eq!(found[0].problem, "`../signup/index` imports a sibling page.");
-        assert_eq!(
-            found[0].fix.as_deref().unwrap_or_default(),
-            "Move the shared code to a parent page folder, to `component/`, or to `util/`."
-        );
+        assert_eq!(found[0].problem, "`../signup/index` is in an unrelated page.");
+        assert_eq!(found[0].fix.as_deref().unwrap_or_default(), "Move the shared code to a common parent page, `component/`, or `util/`.");
     }
 
     #[test]
-    fn a_sibling_page_folder_fails_and_a_parent_file_passes() {
+    fn an_unrelated_page_folder_fails_and_a_parent_file_passes() {
         let source = "\
 import {Signup} from \"../signup\";
 import {shared} from \"../shared\";
@@ -248,14 +200,11 @@ import {Signup} from \"../signup/index\";
     }
 
     #[test]
-    fn a_file_that_no_rule_reads_is_not_checked() {
-        let source = "import {Signup} from \"../signup\";\n";
-        let others = ["src/page/account/signup/signup.d.ts", "src/page/account/login/login.d.ts", "page/account/login/index.tsx"];
-        let mut files: Vec<_> = others.iter().map(|other| (*other, source)).collect();
-        files.push(("src/page/account/login/index.tsx", source));
-        let mut files = tree_of(&files);
-        files.files.insert(Path::new("src/page/account/signup/README.md").to_path_buf(), File::Other.into());
-        files.files.insert(Path::new("src/page/account/signup/logo.svg").to_path_buf(), File::Image { bytes: 1 }.into());
-        assert!(diagnose(&files).is_empty());
+    fn a_file_with_an_extension_of_a_parent_page_passes() {
+        let source = "import \"../shared.css\";\nimport \"../signup/index.css\";\n";
+        let others = ["src/page/account/shared.css", "src/page/account/signup/index.css"];
+        let found = diagnostics_with("src/page/account/login/index.tsx", source, &others);
+        let lines: Vec<_> = found.iter().map(|item| item.line).collect();
+        assert_eq!(lines, [2]);
     }
 }

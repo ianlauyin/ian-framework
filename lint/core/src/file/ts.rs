@@ -160,6 +160,28 @@ impl TsFile {
         })
     }
 
+    /// The path literal of each import, each export with `from`, and each `import("./x")`.
+    ///
+    /// Returns `(is_type, literal)` for each one. `is_type` is true for `import type` and `export type`.
+    pub fn import_sources(&self) -> impl Iterator<Item = (bool, &'static StringLiteral<'static>)> {
+        self.semantic.nodes().iter().filter_map(|node| {
+            let kind = node.kind();
+            if let AstKind::ImportDeclaration(import) = kind {
+                Some((import.import_kind.is_type(), &import.source))
+            } else if let AstKind::ExportFromDeclaration(export) = kind {
+                Some((export.export_kind.is_type(), &export.source))
+            } else if let AstKind::ExportAllDeclaration(export) = kind {
+                Some((export.export_kind.is_type(), &export.source))
+            } else if let AstKind::ImportExpression(import) = kind
+                && let Expression::StringLiteral(literal) = &import.source
+            {
+                Some((false, &**literal))
+            } else {
+                None
+            }
+        })
+    }
+
     /// The source text of the node.
     pub fn text(&self, node: &impl GetSpan) -> &'static str {
         node.span().source_text(self.semantic.source_text())
@@ -241,6 +263,23 @@ mod tests {
             })
             .collect();
         assert_eq!(symbols, [true, false]);
+    }
+
+    #[test]
+    fn import_sources_are_the_paths_of_imports_and_exports() {
+        let source = "\
+import {a} from \"a\";
+import type {B} from \"b\";
+export {c} from \"c\";
+export type {D} from \"d\";
+export * from \"e\";
+const f = () => import(\"f\");
+const g = import(f);
+export {f};
+";
+        let file = TsFile::parse(Path::new("a.ts"), source).unwrap();
+        let sources: Vec<_> = file.import_sources().map(|(is_type, literal)| (is_type, file.string(literal))).collect();
+        assert_eq!(sources, [(false, "a"), (true, "b"), (false, "c"), (true, "d"), (false, "e"), (false, "f")]);
     }
 
     #[test]

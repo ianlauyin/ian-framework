@@ -1,10 +1,6 @@
 use std::ffi::OsStr;
 use std::path::Path;
 
-use oxc_ast::AstKind;
-use oxc_ast::ast::Expression;
-use oxc_ast::ast::StringLiteral;
-
 use ian_lint_core::diagnostic::Diagnostic;
 use ian_lint_core::file::ts::TsFile;
 use ian_lint_core::lint::rule::Rule;
@@ -27,7 +23,10 @@ pub fn diagnose(path: &Path, file: &TsFile) -> Vec<Diagnostic> {
     let Some((_, folders)) = parts.split_last() else { return Vec::new() };
     let own = if let [FOLDER, name, ..] = folders { Some(*name) } else { None };
     let mut diagnostics = Vec::new();
-    for literal in module_paths(file) {
+    for (is_type, literal) in file.import_sources() {
+        if is_type {
+            continue;
+        }
         let text = file.string(literal);
         let target = if is_relative(text) {
             let Some(target) = resolve(folders, text) else { continue };
@@ -64,27 +63,6 @@ fn resolve<'a>(folders: &[&'a str], specifier: &'a str) -> Option<Vec<&'a str>> 
         }
     }
     Some(target)
-}
-
-/// The path of each import, each export with `from`, and each `import("./x")`. An import or an export of only types
-/// is not in the list.
-fn module_paths(file: &TsFile) -> impl Iterator<Item = &'static StringLiteral<'static>> {
-    file.semantic.nodes().iter().filter_map(|node| {
-        let kind = node.kind();
-        if let AstKind::ImportDeclaration(import) = kind {
-            import.import_kind.is_value().then_some(&import.source)
-        } else if let AstKind::ExportFromDeclaration(export) = kind {
-            export.export_kind.is_value().then_some(&export.source)
-        } else if let AstKind::ExportAllDeclaration(export) = kind {
-            export.export_kind.is_value().then_some(&export.source)
-        } else if let AstKind::ImportExpression(import) = kind
-            && let Expression::StringLiteral(literal) = &import.source
-        {
-            Some(&**literal)
-        } else {
-            None
-        }
-    })
 }
 
 #[cfg(test)]
