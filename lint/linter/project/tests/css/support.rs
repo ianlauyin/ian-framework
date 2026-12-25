@@ -1,4 +1,3 @@
-use std::path::Path;
 use std::path::PathBuf;
 
 use ian_lint_core::file::File;
@@ -19,7 +18,7 @@ pub(crate) fn check(path: &str, diagnose: CssDiagnose, css: &str) -> Vec<String>
         css: CssFile::parse(css).expect("the source is parsed"),
     };
     let files = FileTree { files: [(path, file.into())].into() };
-    check_fe_rules(Path::new(""), &files, &[&Rules { css: &[diagnose], ..Rules::default() }])
+    check_fe_rules(&files, &[&Rules { css: &[diagnose], ..Rules::default() }])
         .into_iter()
         .map(|diagnostic| format!("{}:{} {} | {}", diagnostic.path.display(), diagnostic.line, diagnostic.problem, diagnostic.fix.unwrap_or_default()))
         .collect()

@@ -20,7 +20,7 @@ pub const RULE: Rule = Rule {
 
 const FOLDER: &str = "page";
 
-pub fn diagnose(_root: &Path, files: &FileTree) -> Vec<Diagnostic> {
+pub fn diagnose(files: &FileTree) -> Vec<Diagnostic> {
     let mut diagnostics = Vec::new();
     for (path, file) in files.files() {
         let File::Ts { ts } = file else { continue };
@@ -140,7 +140,7 @@ mod tests {
     fn diagnostics_with(path: &str, source: &str, others: &[&str]) -> Vec<Diagnostic> {
         let mut files: Vec<_> = others.iter().map(|other| (*other, "")).collect();
         files.push((path, source));
-        diagnose(Path::new(""), &tree_of(&files))
+        diagnose(&tree_of(&files))
     }
 
     #[test]
@@ -256,6 +256,6 @@ import {Signup} from \"../signup/index\";
         let mut files = tree_of(&files);
         files.files.insert(Path::new("src/page/account/signup/README.md").to_path_buf(), File::Other.into());
         files.files.insert(Path::new("src/page/account/signup/logo.svg").to_path_buf(), File::Image { bytes: 1 }.into());
-        assert!(diagnose(Path::new(""), &files).is_empty());
+        assert!(diagnose(&files).is_empty());
     }
 }

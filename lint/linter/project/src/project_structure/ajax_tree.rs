@@ -5,15 +5,15 @@ use ian_lint_core::file::path::PathExt as _;
 use ian_lint_core::file_tree::FileTree;
 use ian_lint_core::lint::rule::Rule;
 
-use crate::project_structure::ajax_pair::has_source;
-use crate::project_structure::ajax_pair::is_source;
+use crate::project_structure::source::has_source;
+use crate::project_structure::source::is_source;
 
 pub const RULE: Rule = Rule {
     id: "ajax-tree",
     reason: Some("The ajax tree matches the router tree, so the path of a call gives its handler."),
 };
 
-pub fn diagnose(_root: &Path, frontend: &FileTree, backend: &FileTree) -> Vec<Diagnostic> {
+pub fn diagnose(frontend: &FileTree, backend: &FileTree) -> Vec<Diagnostic> {
     let router = Path::new("src/router/api");
     let api = Path::new("src/util/ajax/api");
     let mut diagnostics = Vec::new();

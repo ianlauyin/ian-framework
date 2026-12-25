@@ -9,13 +9,16 @@ use syn::ExprLit;
 use syn::Lit;
 
 use ian_lint_core::diagnostic::Diagnostic;
+use ian_lint_core::file::File;
+use ian_lint_core::file::path::PathExt as _;
 use ian_lint_core::file::rs::RsFile;
 use ian_lint_core::file::rs::node::Node;
 use ian_lint_core::file_tree::FileTree;
 use ian_lint_core::lint::lint_ignore::filter_diagnostics;
 use ian_lint_core::lint::rule::Rule;
 
-use crate::project_structure::ajax_pair::ajax_pairs;
+use crate::project_structure::source::has_source;
+use crate::project_structure::source::is_source;
 
 pub const RULE: Rule = Rule {
     id: "ajax-path",
@@ -28,24 +31,43 @@ const UPLOAD: &str = "upload";
 const UPLOAD_PREFIX: &str = "/api";
 const METHODS: &[&str] = &["get", "post", "put", "delete", "patch"];
 
-pub fn diagnose(_root: &Path, frontend: &FileTree, backend: &FileTree) -> Vec<Diagnostic> {
+pub fn diagnose(frontend: &FileTree, backend: &FileTree) -> Vec<Diagnostic> {
     let mut diagnostics = Vec::new();
-    for pair in ajax_pairs(frontend, backend) {
-        let routes = routes(pair.rs);
-        let handler_file = pair.rs_path.display();
+    let router = Path::new("src/router/api");
+    let api = Path::new("src/util/ajax/api");
+    for ts_path in frontend.files_below(api) {
+        let Some(File::Ts { ts }) = frontend.get(ts_path) else { continue };
+        let Ok(relative) = ts_path.strip_prefix(api) else { continue };
+        if !is_source(ts_path) || !ts_path.name().is_some_and(|name| name.ends_with(".ts")) {
+            continue;
+        }
+        // `ajax-tree` reports a service file with no handler file.
+        let Some((rs_path, rs)) = relative.ancestors().find_map(|place| {
+            // A file with a folder of the same name adjacent to it is a module file.
+            if has_source(backend, &router.join(place.with_extension(""))) {
+                return None;
+            }
+            let rs_path = router.join(place.with_extension("rs"));
+            let File::Rs { rs, .. } = backend.get(&rs_path)? else { return None };
+            Some((Path::new("backend").join(rs_path), rs))
+        }) else {
+            continue;
+        };
+        let routes = routes(rs);
+        let handler_file = rs_path.display();
         let mut found = Vec::new();
-        for node in pair.ts.semantic.nodes().iter() {
+        for node in ts.semantic.nodes().iter() {
             let AstKind::CallExpression(call) = node.kind() else { continue };
             let Expression::Identifier(callee) = &call.callee else { continue };
             let function = callee.name.as_str();
             if function != AJAX && function != UPLOAD {
                 continue;
             }
-            let (line, column) = pair.ts.position(call.span.start);
+            let (line, column) = ts.position(call.span.start);
             let mut arguments = call.arguments.iter();
             let Some(Argument::StringLiteral(text)) = arguments.next() else {
                 found.push(Diagnostic::ian_lint(
-                    pair.ts_path,
+                    ts_path,
                     line,
                     column,
                     RULE,
@@ -54,17 +76,17 @@ pub fn diagnose(_root: &Path, frontend: &FileTree, backend: &FileTree) -> Vec<Di
                 ));
                 continue;
             };
-            let text = pair.ts.string(text);
+            let text = ts.string(text);
             let (path, method) = if function == UPLOAD {
                 (text.strip_prefix(UPLOAD_PREFIX).unwrap_or(text), Some("post".to_owned()))
             } else if let Some(Argument::StringLiteral(method)) = arguments.next() {
-                (text, Some(pair.ts.string(method).to_ascii_lowercase()))
+                (text, Some(ts.string(method).to_ascii_lowercase()))
             } else {
                 (text, None)
             };
             let Some(methods) = routes.get(path) else {
                 found.push(Diagnostic::ian_lint(
-                    pair.ts_path,
+                    ts_path,
                     line,
                     column,
                     RULE,
@@ -75,7 +97,7 @@ pub fn diagnose(_root: &Path, frontend: &FileTree, backend: &FileTree) -> Vec<Di
             };
             if let Some(method) = method.filter(|method| !methods.contains(method)) {
                 found.push(Diagnostic::ian_lint(
-                    pair.ts_path,
+                    ts_path,
                     line,
                     column,
                     RULE,
@@ -84,7 +106,7 @@ pub fn diagnose(_root: &Path, frontend: &FileTree, backend: &FileTree) -> Vec<Di
                 ));
             }
         }
-        diagnostics.extend(filter_diagnostics(found, pair.ts.semantic.source_text()));
+        diagnostics.extend(filter_diagnostics(found, ts.semantic.source_text()));
     }
     diagnostics
 }
@@ -119,6 +141,10 @@ fn routes(file: &RsFile) -> BTreeMap<String, Vec<String>> {
 
 #[cfg(test)]
 mod tests {
+    use std::path::Path;
+
+    use ian_lint_core::file::File;
+
     use super::diagnose;
 
     use crate::project_structure::tests::check;
@@ -194,6 +220,29 @@ export function clientListAjax(path) {
         assert_eq!(
             places,
             [(Some("src/util/ajax/api/client.ts"), 2, 12, "The path `/client` is not a route in `backend/src/router/api/client.rs`.")]
+        );
+    }
+
+    #[test]
+    fn the_handler_file_has_the_path_of_the_service_file_or_of_its_folder() {
+        let service = "ajax(\"/none\", \"GET\");\n";
+        let mut files = tree_of(&[
+            ("src/util/ajax/api/client/policy/list.ts", service),
+            ("src/util/ajax/api/client/global.d.ts", service),
+            ("src/util/ajax/api/client/Form.tsx", service),
+            ("src/util/ajax/api/account/other.ts", service),
+            ("backend/src/router/api/client.rs", ""),
+            ("backend/src/router/api/account.rs", ""),
+            ("backend/src/router/api/account/login.rs", ""),
+        ]);
+        files.files.insert(Path::new("backend/src/router/api/client/README.md").to_path_buf(), File::Other.into());
+        let found: Vec<_> = check(diagnose, &files).into_iter().map(|item| (item.path, item.problem)).collect();
+        assert_eq!(
+            found,
+            [(
+                Path::new("src/util/ajax/api/client/policy/list.ts").to_path_buf(),
+                "The path `/none` is not a route in `backend/src/router/api/client.rs`.".to_owned()
+            )]
         );
     }
 }

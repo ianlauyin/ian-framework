@@ -11,7 +11,7 @@ pub const RULE: Rule = Rule {
     reason: Some("A test is easy to match with its source only when its folder path in `test/` is the same as in `src/`."),
 };
 
-pub fn diagnose(_root: &Path, files: &FileTree) -> Vec<Diagnostic> {
+pub fn diagnose(files: &FileTree) -> Vec<Diagnostic> {
     let mut diagnostics = Vec::new();
     for (path, file) in files.files() {
         let File::Ts { .. } = file else { continue };

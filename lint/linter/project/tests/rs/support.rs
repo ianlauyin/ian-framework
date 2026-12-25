@@ -1,4 +1,3 @@
-use std::path::Path;
 use std::path::PathBuf;
 
 use ian_lint_core::file::File;
@@ -16,7 +15,7 @@ pub(crate) fn check(path: &str, diagnose: RsDiagnose, source: &str) -> Vec<Strin
         rs: RsFile::parse(source).expect("the source is parsed"),
     };
     let files = FileTree { files: [(path, file.into())].into() };
-    check_rs(Path::new(""), &files, &[&Rules { rs: &[diagnose], ..Rules::default() }])
+    check_rs(&files, &[&Rules { rs: &[diagnose], ..Rules::default() }])
         .into_iter()
         .map(|diagnostic| format!("{} {} | {}", diagnostic.line, diagnostic.problem, diagnostic.fix.unwrap_or_default()))
         .collect()

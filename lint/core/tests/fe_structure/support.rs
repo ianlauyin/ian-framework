@@ -1,4 +1,3 @@
-use std::path::Path;
 use std::path::PathBuf;
 
 use ian_lint_core::file::File;
@@ -13,7 +12,7 @@ pub(crate) fn check(diagnose: StructureDiagnose, paths: &[&str]) -> Vec<String> 
         let ts = TsFile::parse(&path, "").expect("the source is parsed");
         (path, File::Ts { ts: Box::new(ts) }.into())
     });
-    diagnose(Path::new(""), &FileTree { files: files.collect() })
+    diagnose(&FileTree { files: files.collect() })
         .into_iter()
         .map(|diagnostic| format!("{} {} | {}", diagnostic.path.display(), diagnostic.problem, diagnostic.fix.unwrap_or_default()))
         .collect()

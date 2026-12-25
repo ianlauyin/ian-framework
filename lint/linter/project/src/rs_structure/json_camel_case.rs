@@ -18,7 +18,7 @@ use crate::rs::json_camel_case::report;
 
 /// The types that a handler file imports from a file of the crate. `rs/json_camel_case.rs` checks the types of the
 /// handler file.
-pub fn diagnose(_root: &Path, files: &FileTree) -> Vec<Diagnostic> {
+pub fn diagnose(files: &FileTree) -> Vec<Diagnostic> {
     let src = Path::new("src");
     let mut reported = BTreeSet::new();
     let mut diagnostics = Vec::new();
@@ -111,7 +111,7 @@ async fn create(Json(form): Json<ClientForm>, Json(outside): Json<Outside>) -> J
 ";
 
     fn problems(files: &[(&str, &str)]) -> Vec<(String, u32, String)> {
-        let found = diagnose(Path::new(""), &tree_of(files));
+        let found = diagnose(&tree_of(files));
         found.into_iter().map(|item| (item.path.display().to_string(), item.line, item.problem)).collect()
     }
 

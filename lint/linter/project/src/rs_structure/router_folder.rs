@@ -12,7 +12,7 @@ pub const RULE: Rule = Rule {
 
 const TIERS: [&str; 2] = ["public", "protected"];
 
-pub fn diagnose(_root: &Path, files: &FileTree) -> Vec<Diagnostic> {
+pub fn diagnose(files: &FileTree) -> Vec<Diagnostic> {
     let api = Path::new("src/router/api");
     let mut diagnostics = Vec::new();
     for folder in files.dirs() {
@@ -52,25 +52,25 @@ mod tests {
             "src/router/api/account/login.rs",
             "src/router/api/team/member/invite.rs",
         ]);
-        assert!(diagnose(Path::new(""), &files).is_empty());
+        assert!(diagnose(&files).is_empty());
     }
 
     #[test]
     fn a_folder_outside_the_api_router_passes() {
         let files = tree(&["src/public/page.rs", "src/ops/router/api/public/password.rs", "src/ops/router/api/password.rs"]);
-        assert!(diagnose(Path::new(""), &files).is_empty());
+        assert!(diagnose(&files).is_empty());
     }
 
     #[test]
     fn a_feature_file_directly_in_the_api_router_passes() {
         let files = tree(&["src/router/api.rs", "src/router/api/account.rs", "src/router/api/client.rs", "src/router/api/account/logout.rs"]);
-        assert!(diagnose(Path::new(""), &files).is_empty());
+        assert!(diagnose(&files).is_empty());
     }
 
     #[test]
     fn an_access_tier_folder_fails() {
         let files = tree(&["src/router/api/public/account/login.rs", "src/router/api/account/protected/logout.rs"]);
-        let found = diagnose(Path::new(""), &files);
+        let found = diagnose(&files);
         let problems: Vec<_> = found.iter().map(|item| (item.path.to_str(), item.problem.as_str())).collect();
         assert_eq!(
             problems,
@@ -89,6 +89,6 @@ mod tests {
     #[test]
     fn an_access_tier_folder_with_no_rust_file_passes() {
         let files = tree(&["src/router/api/public/account/login.ts", "src/router/api/account.rs"]);
-        assert!(diagnose(Path::new(""), &files).is_empty());
+        assert!(diagnose(&files).is_empty());
     }
 }

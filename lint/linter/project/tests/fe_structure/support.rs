@@ -22,7 +22,7 @@ pub(crate) fn check_sources(diagnose: StructureDiagnose, sources: &[(&str, &str)
         };
         (path, file.into())
     });
-    diagnose(Path::new(""), &FileTree { files: files.collect() })
+    diagnose(&FileTree { files: files.collect() })
         .into_iter()
         .map(|diagnostic| format!("{}:{} {} | {}", diagnostic.path.display(), diagnostic.line, diagnostic.problem, diagnostic.fix.unwrap_or_default()))
         .collect()

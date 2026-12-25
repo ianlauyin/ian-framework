@@ -5,15 +5,15 @@ use ian_lint_core::diagnostic::Diagnostic;
 use ian_lint_core::file_tree::FileTree;
 use ian_lint_core::lint::rule::Rule;
 
-use crate::project_structure::ajax_pair::has_source;
-use crate::project_structure::ajax_pair::is_source;
+use crate::project_structure::source::has_source;
+use crate::project_structure::source::is_source;
 
 pub const RULE: Rule = Rule {
     id: "ajax-view-tree",
     reason: Some("Each view of the backend has one type file in the frontend with the same name, so a change of a view shows the file to change."),
 };
 
-pub fn diagnose(_root: &Path, frontend: &FileTree, backend: &FileTree) -> Vec<Diagnostic> {
+pub fn diagnose(frontend: &FileTree, backend: &FileTree) -> Vec<Diagnostic> {
     let ajax_view = Path::new("src/util/ajax/view");
     let view = Path::new("src/view");
     let mut diagnostics = Vec::new();

@@ -13,14 +13,13 @@ pub struct Rule {
     pub reason: Option<&'static str>,
 }
 
-/// A rule that needs more than one file. It loops over the file tree itself. The path is the
-/// absolute path of the folder of the side.
-pub type StructureDiagnose = fn(&Path, &FileTree) -> Vec<Diagnostic>;
+/// A rule that needs more than one file. It loops over the file tree itself.
+pub type StructureDiagnose = fn(&FileTree) -> Vec<Diagnostic>;
 /// A rule that checks the two sides of a project against each other.
 ///
-/// The arguments are the absolute path of the root, the files of the frontend, and the files of the backend.
+/// The arguments are the files of the frontend and the files of the backend.
 /// The path of a diagnostic is relative to the frontend folder.
-pub type ProjectStructureDiagnose = fn(&Path, &FileTree, &FileTree) -> Vec<Diagnostic>;
+pub type ProjectStructureDiagnose = fn(&FileTree, &FileTree) -> Vec<Diagnostic>;
 /// The arguments are the path and the size in bytes of an image.
 pub type ImageDiagnose = fn(&Path, u64) -> Vec<Diagnostic>;
 pub type CssDiagnose = fn(&Path, &CssFile) -> Vec<Diagnostic>;

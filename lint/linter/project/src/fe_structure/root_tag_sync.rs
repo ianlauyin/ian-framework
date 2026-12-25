@@ -1,4 +1,3 @@
-use std::path::Path;
 use std::ptr;
 
 use oxc_ast::AstKind;
@@ -26,7 +25,7 @@ pub const RULE: Rule = Rule {
 
 type Tag = JSXOpeningElement<'static>;
 
-pub fn diagnose(_root: &Path, files: &FileTree) -> Vec<Diagnostic> {
+pub fn diagnose(files: &FileTree) -> Vec<Diagnostic> {
     let mut diagnostics = Vec::new();
     for (css_path, file) in files.files() {
         let File::Css { css, .. } = file else { continue };

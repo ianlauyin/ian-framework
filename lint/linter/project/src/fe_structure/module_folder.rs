@@ -11,18 +11,14 @@ pub const RULE: Rule = Rule {
     reason: Some("Each module is a folder, so a file imports the module by the folder name and its types from `type.ts`."),
 };
 
-const FOLDER: &str = "src/module";
-const INDEX: &str = "index.ts";
-const FILES: [&str; 2] = [INDEX, "type.ts"];
-
-pub fn diagnose(_root: &Path, files: &FileTree) -> Vec<Diagnostic> {
-    let module = Path::new(FOLDER);
+pub fn diagnose(files: &FileTree) -> Vec<Diagnostic> {
+    let module = Path::new("src/module");
     let checked: Vec<&Path> = files.files_below(module).into_iter().filter(|path| is_checked(path)).collect();
     let mut diagnostics = Vec::new();
     if checked.is_empty() {
         return diagnostics;
     }
-    if !files.has_file(&module.join(INDEX)) {
+    if !files.has_file(&module.join("index.ts")) {
         diagnostics.push(Diagnostic::ian_lint(
             module,
             1,
@@ -39,7 +35,7 @@ pub fn diagnose(_root: &Path, files: &FileTree) -> Vec<Diagnostic> {
             continue;
         }
         let name = path.name().unwrap_or_default();
-        if name != INDEX && !name.ends_with(".css") {
+        if name != "index.ts" && !name.ends_with(".css") {
             diagnostics.push(Diagnostic::ian_lint(
                 path,
                 1,
@@ -51,7 +47,7 @@ pub fn diagnose(_root: &Path, files: &FileTree) -> Vec<Diagnostic> {
         }
     }
     for folder in folders {
-        for name in FILES {
+        for name in ["index.ts", "type.ts"] {
             if !files.has_file(&folder.join(name)) {
                 diagnostics.push(Diagnostic::ian_lint(
                     folder,
@@ -88,19 +84,19 @@ mod tests {
     #[test]
     fn a_module_folder_with_the_two_files_passes() {
         let files = tree(&["src/module/index.ts", "src/module/account/index.ts", "src/module/account/type.ts"]);
-        assert!(diagnose(Path::new(""), &files).is_empty());
+        assert!(diagnose(&files).is_empty());
     }
 
     #[test]
     fn a_module_folder_with_the_index_passes() {
         let files = tree(&["src/module/index.ts"]);
-        assert!(diagnose(Path::new(""), &files).is_empty());
+        assert!(diagnose(&files).is_empty());
     }
 
     #[test]
     fn a_module_folder_without_the_index_fails() {
         let files = tree(&["src/module/account/index.ts", "src/module/account/type.ts"]);
-        let found = diagnose(Path::new(""), &files);
+        let found = diagnose(&files);
         assert_eq!(found.len(), 1);
         assert_eq!(found[0].path, PathBuf::from("src/module"));
         assert_eq!(found[0].rule.id, "module-shape");
@@ -111,7 +107,7 @@ mod tests {
     #[test]
     fn a_typescript_file_directly_in_the_module_folder_fails() {
         let files = tree(&["src/module/index.ts", "src/module/account.ts"]);
-        let found = diagnose(Path::new(""), &files);
+        let found = diagnose(&files);
         assert_eq!(found.len(), 1);
         assert_eq!(found[0].path, PathBuf::from("src/module/account.ts"));
         assert_eq!(found[0].problem, "The file `account.ts` is directly in the `module` folder.");
@@ -127,13 +123,13 @@ mod tests {
             "src/module/account/part/helper.ts",
             "src/page/login/context.ts",
         ]);
-        assert!(diagnose(Path::new(""), &files).is_empty());
+        assert!(diagnose(&files).is_empty());
     }
 
     #[test]
     fn a_module_folder_without_a_file_fails() {
         let files = tree(&["src/module/index.ts", "src/module/account/index.tsx"]);
-        let found = diagnose(Path::new(""), &files);
+        let found = diagnose(&files);
         let problems: Vec<_> = found.iter().map(|item| item.problem.as_str()).collect();
         assert_eq!(problems, ["The module folder has no `index.ts`.", "The module folder has no `type.ts`.",]);
         assert_eq!(found[0].path, PathBuf::from("src/module/account"));
@@ -152,10 +148,10 @@ mod tests {
         ]);
         files.files.insert(Path::new("src/module/README.md").to_path_buf(), File::Other.into());
         files.files.insert(Path::new("src/module/asset/logo.svg").to_path_buf(), File::Image { bytes: 1 }.into());
-        assert!(diagnose(Path::new(""), &files).is_empty());
+        assert!(diagnose(&files).is_empty());
 
         let mut other_files = tree(&["src/index.tsx"]);
         other_files.files.insert(Path::new("src/module/account/README.md").to_path_buf(), File::Other.into());
-        assert!(diagnose(Path::new(""), &other_files).is_empty());
+        assert!(diagnose(&other_files).is_empty());
     }
 }

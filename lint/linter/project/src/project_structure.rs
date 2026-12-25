@@ -2,16 +2,15 @@
 //! diagnostic is in the frontend.
 
 pub mod ajax_handler;
-pub(crate) mod ajax_pair;
 pub mod ajax_path;
 pub mod ajax_tree;
 pub mod ajax_type;
 pub mod ajax_view_tree;
 pub mod error_message_sync;
+pub(crate) mod source;
 
 #[cfg(test)]
 pub(crate) mod tests {
-    use std::path::Path;
     use std::rc::Rc;
 
     use ian_lint_core::diagnostic::Diagnostic;
@@ -32,6 +31,6 @@ pub(crate) mod tests {
 
     pub(crate) fn check(diagnose: ProjectStructureDiagnose, files: &FileTree) -> Vec<Diagnostic> {
         let (frontend, backend) = sides(files);
-        diagnose(Path::new(""), &frontend, &backend)
+        diagnose(&frontend, &backend)
     }
 }

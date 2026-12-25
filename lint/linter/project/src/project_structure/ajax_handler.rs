@@ -5,12 +5,15 @@ use oxc_ast::ast::Statement;
 use syn::Item;
 
 use ian_lint_core::diagnostic::Diagnostic;
+use ian_lint_core::file::File;
 use ian_lint_core::file::case::Case;
+use ian_lint_core::file::path::PathExt as _;
 use ian_lint_core::file_tree::FileTree;
 use ian_lint_core::lint::lint_ignore::filter_diagnostics;
 use ian_lint_core::lint::rule::Rule;
 
-use crate::project_structure::ajax_pair::ajax_pairs;
+use crate::project_structure::source::has_source;
+use crate::project_structure::source::is_source;
 
 pub const RULE: Rule = Rule {
     id: "ajax-handler",
@@ -19,12 +22,31 @@ pub const RULE: Rule = Rule {
 
 const SUFFIX: &str = "Ajax";
 
-pub fn diagnose(_root: &Path, frontend: &FileTree, backend: &FileTree) -> Vec<Diagnostic> {
+pub fn diagnose(frontend: &FileTree, backend: &FileTree) -> Vec<Diagnostic> {
     let mut diagnostics = Vec::new();
-    for pair in ajax_pairs(frontend, backend) {
-        let prefix = Case::Camel.convert(&pair.handler_parts.join("-"));
-        let handlers: Vec<String> = pair
-            .rs
+    let router = Path::new("src/router/api");
+    let api = Path::new("src/util/ajax/api");
+    for ts_path in frontend.files_below(api) {
+        let Some(File::Ts { ts }) = frontend.get(ts_path) else { continue };
+        let Ok(relative) = ts_path.strip_prefix(api) else { continue };
+        if !is_source(ts_path) || !ts_path.name().is_some_and(|name| name.ends_with(".ts")) {
+            continue;
+        }
+        // `ajax-tree` reports a service file with no handler file.
+        let Some((place, rs_path, rs)) = relative.ancestors().find_map(|place| {
+            // A file with a folder of the same name adjacent to it is a module file.
+            if has_source(backend, &router.join(place.with_extension(""))) {
+                return None;
+            }
+            let rs_path = router.join(place.with_extension("rs"));
+            let File::Rs { rs, .. } = backend.get(&rs_path)? else { return None };
+            Some((place.with_extension(""), Path::new("backend").join(rs_path), rs))
+        }) else {
+            continue;
+        };
+        let handler_parts: Vec<&str> = place.iter().filter_map(|part| part.to_str()).collect();
+        let prefix = Case::Camel.convert(&handler_parts.join("-"));
+        let handlers: Vec<String> = rs
             .items()
             .iter()
             .filter_map(|item| if let Item::Fn(function) = item { Some(function) } else { None })
@@ -32,7 +54,7 @@ pub fn diagnose(_root: &Path, frontend: &FileTree, backend: &FileTree) -> Vec<Di
             .map(|function| function.sig.ident.to_string())
             .collect();
         let mut found = Vec::new();
-        for statement in &pair.ts.semantic.nodes().program().body {
+        for statement in &ts.semantic.nodes().program().body {
             let Statement::ExportDeclaration(export) = statement else { continue };
             let Declaration::FunctionDeclaration(function) = &export.declaration else { continue };
             let Some(name) = function.id.as_ref().map(|id| id.name.as_str()) else { continue };
@@ -41,29 +63,33 @@ pub fn diagnose(_root: &Path, frontend: &FileTree, backend: &FileTree) -> Vec<Di
                 continue;
             };
             let handler = if tail.is_empty() {
-                pair.handler_parts.last().map_or_default(|last| last.replace('-', "_"))
+                handler_parts.last().map_or_default(|last| last.replace('-', "_"))
             } else {
                 Case::Kebab.convert(tail).replace('-', "_")
             };
             if !handlers.contains(&handler) {
-                let (line, column) = pair.ts.position(export.span.start);
+                let (line, column) = ts.position(export.span.start);
                 found.push(Diagnostic::ian_lint(
-                    pair.ts_path,
+                    ts_path,
                     line,
                     column,
                     RULE,
-                    format!("The function `{name}` has no handler `{handler}` in `{}`.", pair.rs_path.display()),
+                    format!("The function `{name}` has no handler `{handler}` in `{}`.", rs_path.display()),
                     "Name the function from the handler, or add the handler to the handler file.",
                 ));
             }
         }
-        diagnostics.extend(filter_diagnostics(found, pair.ts.semantic.source_text()));
+        diagnostics.extend(filter_diagnostics(found, ts.semantic.source_text()));
     }
     diagnostics
 }
 
 #[cfg(test)]
 mod tests {
+    use std::path::Path;
+
+    use ian_lint_core::file::File;
+
     use super::diagnose;
 
     use crate::project_structure::tests::check;
@@ -120,5 +146,28 @@ export function otherAjax() {}
         let found = check(diagnose, &tree_of(&files));
         let places: Vec<_> = found.iter().map(|item| (item.path.to_str(), item.line, item.column)).collect();
         assert_eq!(places, [(Some("src/util/ajax/api/client.ts"), 2, 3)]);
+    }
+
+    #[test]
+    fn the_handler_file_has_the_path_of_the_service_file_or_of_its_folder() {
+        let service = "export function clientNoneAjax() {}\n";
+        let mut files = tree_of(&[
+            ("src/util/ajax/api/client/policy/list.ts", service),
+            ("src/util/ajax/api/client/global.d.ts", service),
+            ("src/util/ajax/api/client/Form.tsx", service),
+            ("src/util/ajax/api/account/other.ts", service),
+            ("backend/src/router/api/client.rs", ""),
+            ("backend/src/router/api/account.rs", ""),
+            ("backend/src/router/api/account/login.rs", ""),
+        ]);
+        files.files.insert(Path::new("backend/src/router/api/client/README.md").to_path_buf(), File::Other.into());
+        let found: Vec<_> = check(diagnose, &files).into_iter().map(|item| (item.path, item.problem)).collect();
+        assert_eq!(
+            found,
+            [(
+                Path::new("src/util/ajax/api/client/policy/list.ts").to_path_buf(),
+                "The function `clientNoneAjax` has no handler `none` in `backend/src/router/api/client.rs`.".to_owned()
+            )]
+        );
     }
 }

@@ -10,7 +10,7 @@ pub const RULE: Rule = Rule {
     reason: Some("The linter checks one package, and the rules for `src` do not check a package inside it."),
 };
 
-pub fn diagnose(_root: &Path, files: &FileTree) -> Vec<Diagnostic> {
+pub fn diagnose(files: &FileTree) -> Vec<Diagnostic> {
     let manifest = Path::new("package.json");
     let nested = files.files().filter(|(path, _)| path.name() == Some("package.json") && *path != manifest);
     nested
@@ -32,7 +32,7 @@ mod tests {
 
     fn problems(paths: &[&str]) -> Vec<(String, String)> {
         let files = paths.iter().map(|path| (PathBuf::from(path), File::Other.into()));
-        let found = diagnose(Path::new(""), &FileTree { files: files.collect() });
+        let found = diagnose(&FileTree { files: files.collect() });
         found.into_iter().map(|item| (item.path.display().to_string(), item.problem)).collect()
     }
 

@@ -19,7 +19,7 @@ pub const RULE: Rule = Rule {
     reason: Some("The log masks a value only by its key in an object, so a secret parameter of a `@Log` method goes to the log as plain text."),
 };
 
-pub fn diagnose(_root: &Path, files: &FileTree) -> Vec<Diagnostic> {
+pub fn diagnose(files: &FileTree) -> Vec<Diagnostic> {
     let patterns = mask_patterns(files);
     if patterns.is_empty() {
         return Vec::new();

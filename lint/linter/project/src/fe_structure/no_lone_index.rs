@@ -1,5 +1,3 @@
-use std::path::Path;
-
 use ian_lint_core::diagnostic::Diagnostic;
 use ian_lint_core::file::path::PathExt as _;
 use ian_lint_core::file_tree::FileTree;
@@ -10,7 +8,7 @@ pub const RULE: Rule = Rule {
     reason: Some("A folder with one file adds a level to the path and gives no information."),
 };
 
-pub fn diagnose(_root: &Path, files: &FileTree) -> Vec<Diagnostic> {
+pub fn diagnose(files: &FileTree) -> Vec<Diagnostic> {
     let mut diagnostics = Vec::new();
     for (path, _) in files.files() {
         if !path.starts_with("src") || !path.ends_with("index.tsx") {

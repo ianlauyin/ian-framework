@@ -1,6 +1,5 @@
 use std::env;
 use std::fs;
-use std::path::Path;
 use std::path::PathBuf;
 use std::process;
 
@@ -26,7 +25,7 @@ fn check(path: &str, bytes: u64) -> Vec<Diagnostic> {
     let files = FileTree {
         files: [(PathBuf::from(path), File::Image { bytes }.into())].into(),
     };
-    check_fe_rules(Path::new(""), &files, &[&RULES])
+    check_fe_rules(&files, &[&RULES])
 }
 
 #[test]
@@ -66,7 +65,7 @@ fn size_is_read_from_the_file() {
         fs::create_dir_all(path.parent().unwrap()).unwrap();
         fs::write(path, vec![0_u8; usize::try_from(bytes).unwrap()]).unwrap();
     }
-    let errors = check_fe_rules(Path::new(""), &FileTree::walk(&root).unwrap(), &[&RULES]);
+    let errors = check_fe_rules(&FileTree::walk(&root).unwrap(), &[&RULES]);
     let big_errors: Vec<_> = errors.iter().filter(|diagnostic| diagnostic.path == big).cloned().collect();
     fs::remove_dir_all(&root).unwrap();
     assert_eq!(big_errors.len(), 1);

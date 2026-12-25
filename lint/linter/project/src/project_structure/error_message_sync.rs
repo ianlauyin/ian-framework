@@ -22,7 +22,7 @@ pub const RULE: Rule = Rule {
 
 const ENUM: &str = "ErrorMessage";
 
-pub fn diagnose(_root: &Path, frontend: &FileTree, backend: &FileTree) -> Vec<Diagnostic> {
+pub fn diagnose(frontend: &FileTree, backend: &FileTree) -> Vec<Diagnostic> {
     let constants_path = Path::new("src/error_message.rs");
     let enum_path = Path::new("src/util/ajax/error-message.ts");
     // A project with only one of the two files does not have this structure.

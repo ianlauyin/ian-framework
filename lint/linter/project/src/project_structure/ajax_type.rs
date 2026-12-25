@@ -5,22 +5,43 @@ use oxc_ast::ast::Statement;
 use syn::Item;
 
 use ian_lint_core::diagnostic::Diagnostic;
+use ian_lint_core::file::File;
+use ian_lint_core::file::path::PathExt as _;
 use ian_lint_core::file_tree::FileTree;
 use ian_lint_core::lint::lint_ignore::filter_diagnostics;
 use ian_lint_core::lint::rule::Rule;
 
-use crate::project_structure::ajax_pair::ajax_pairs;
+use crate::project_structure::source::has_source;
+use crate::project_structure::source::is_source;
 
 pub const RULE: Rule = Rule {
     id: "ajax-type",
     reason: Some("A service file has only the request and response types of its handler file, with the same names."),
 };
 
-pub fn diagnose(_root: &Path, frontend: &FileTree, backend: &FileTree) -> Vec<Diagnostic> {
+pub fn diagnose(frontend: &FileTree, backend: &FileTree) -> Vec<Diagnostic> {
     let mut diagnostics = Vec::new();
-    for pair in ajax_pairs(frontend, backend) {
-        let types: Vec<String> = pair
-            .rs
+    let router = Path::new("src/router/api");
+    let api = Path::new("src/util/ajax/api");
+    for ts_path in frontend.files_below(api) {
+        let Some(File::Ts { ts }) = frontend.get(ts_path) else { continue };
+        let Ok(relative) = ts_path.strip_prefix(api) else { continue };
+        if !is_source(ts_path) || !ts_path.name().is_some_and(|name| name.ends_with(".ts")) {
+            continue;
+        }
+        // `ajax-tree` reports a service file with no handler file.
+        let Some((rs_path, rs)) = relative.ancestors().find_map(|place| {
+            // A file with a folder of the same name adjacent to it is a module file.
+            if has_source(backend, &router.join(place.with_extension(""))) {
+                return None;
+            }
+            let rs_path = router.join(place.with_extension("rs"));
+            let File::Rs { rs, .. } = backend.get(&rs_path)? else { return None };
+            Some((Path::new("backend").join(rs_path), rs))
+        }) else {
+            continue;
+        };
+        let types: Vec<String> = rs
             .items()
             .iter()
             .filter_map(|item| {
@@ -34,7 +55,7 @@ pub fn diagnose(_root: &Path, frontend: &FileTree, backend: &FileTree) -> Vec<Di
             })
             .collect();
         let mut found = Vec::new();
-        for statement in &pair.ts.semantic.nodes().program().body {
+        for statement in &ts.semantic.nodes().program().body {
             let Statement::ExportDeclaration(export) = statement else { continue };
             let id = if let Declaration::TSTypeAliasDeclaration(alias) = &export.declaration {
                 &alias.id
@@ -47,24 +68,28 @@ pub fn diagnose(_root: &Path, frontend: &FileTree, backend: &FileTree) -> Vec<Di
             };
             let name = id.name.as_str();
             if !types.iter().any(|item| item == name) {
-                let (line, column) = pair.ts.position(export.span.start);
+                let (line, column) = ts.position(export.span.start);
                 found.push(Diagnostic::ian_lint(
-                    pair.ts_path,
+                    ts_path,
                     line,
                     column,
                     RULE,
-                    format!("The type `{name}` is not a struct or an enum in `{}`.", pair.rs_path.display()),
+                    format!("The type `{name}` is not a struct or an enum in `{}`.", rs_path.display()),
                     "Give the type the name of the struct or the enum of the handler file, or move it out of the service file.",
                 ));
             }
         }
-        diagnostics.extend(filter_diagnostics(found, pair.ts.semantic.source_text()));
+        diagnostics.extend(filter_diagnostics(found, ts.semantic.source_text()));
     }
     diagnostics
 }
 
 #[cfg(test)]
 mod tests {
+    use std::path::Path;
+
+    use ian_lint_core::file::File;
+
     use super::diagnose;
 
     use crate::project_structure::tests::check;
@@ -104,5 +129,28 @@ mod tests {
         let found = check(diagnose, &tree_of(&files));
         let places: Vec<_> = found.iter().map(|item| (item.path.to_str(), item.line, item.column)).collect();
         assert_eq!(places, [(Some("src/util/ajax/api/client.ts"), 3, 3)]);
+    }
+
+    #[test]
+    fn the_handler_file_has_the_path_of_the_service_file_or_of_its_folder() {
+        let service = "export type None = string;\n";
+        let mut files = tree_of(&[
+            ("src/util/ajax/api/client/policy/list.ts", service),
+            ("src/util/ajax/api/client/global.d.ts", service),
+            ("src/util/ajax/api/client/Form.tsx", service),
+            ("src/util/ajax/api/account/other.ts", service),
+            ("backend/src/router/api/client.rs", ""),
+            ("backend/src/router/api/account.rs", ""),
+            ("backend/src/router/api/account/login.rs", ""),
+        ]);
+        files.files.insert(Path::new("backend/src/router/api/client/README.md").to_path_buf(), File::Other.into());
+        let found: Vec<_> = check(diagnose, &files).into_iter().map(|item| (item.path, item.problem)).collect();
+        assert_eq!(
+            found,
+            [(
+                Path::new("src/util/ajax/api/client/policy/list.ts").to_path_buf(),
+                "The type `None` is not a struct or an enum in `backend/src/router/api/client.rs`.".to_owned()
+            )]
+        );
     }
 }
