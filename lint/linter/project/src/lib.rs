@@ -22,7 +22,6 @@ pub const RULES: Rules = Rules {
     ],
     fe_structure: &[
         fe_structure::log_secret_param::diagnose,
-        fe_structure::module_folder::diagnose,
         fe_structure::no_lone_index::diagnose,
         fe_structure::page_import::diagnose,
         fe_structure::root_tag_sync::diagnose,

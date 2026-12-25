@@ -25,5 +25,5 @@
 - A rule that reads `modules` gets the item list of the file first and then the item list of each inline module. Thus it reports the errors of an inline module after the errors of the file. An inline module in a function body is also in `modules`.
 - The rule code does not index a slice and does not use a `_` arm for an enum, because the clippy list of the workspace does not permit them.
 - `linter/project/src/project_structure/source.rs` is not a rule. It tells the `project_structure` rules which files a rule reads. The rules `ajax-handler`, `ajax-path`, and `ajax-type` each find the handler file of a service file.
-- A rule id can have a file rule and a structure rule: `module-shape` and `json-camel-case`.
+- A rule id can have a file rule and a structure rule: `json-camel-case`.
 - The tests of a rule that came from the newer linter are in `tests/<group>/<rule>.rs` of its crate, with the helpers in `tests/<group>/support.rs`. The tests of each other rule are in `#[cfg(test)] mod tests` at the end of the rule file, with the helpers in the `tests` module of the group module file. The helpers that make a file tree are in the `tests` module of `linter/project/src/lib.rs`, because the structure groups use them. The tests of the other code of `core` are in the source files.
