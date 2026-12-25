@@ -2,4 +2,5 @@
 
 mod component_root_tag;
 mod log_secret_param;
+mod no_lone_index;
 pub(crate) mod support;

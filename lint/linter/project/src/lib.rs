@@ -21,11 +21,11 @@ pub const RULES: Rules = Rules {
         project_structure::error_message_sync::diagnose,
     ],
     fe_structure: &[
-        fe_structure::component_folder::diagnose,
         fe_structure::component_root_tag::diagnose,
         fe_structure::css_import::diagnose,
         fe_structure::log_secret_param::diagnose,
         fe_structure::module_folder::diagnose,
+        fe_structure::no_lone_index::diagnose,
         fe_structure::page_import::diagnose,
     ],
     rs_structure: &[rs_structure::json_camel_case::diagnose, rs_structure::router_folder::diagnose],

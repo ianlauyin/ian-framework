@@ -17,7 +17,7 @@ use ian_lint_core::lint::rule::Rule;
 pub const RULE: Rule = Rule {
     id: "component-folder",
     reason: Some(
-        "The folder name gives the component name, and each component has the same name for its props type. An exported props type before the component lets a caller read the props first and import them.",
+        "The path gives the component name, and each component has the same name for its props type. An exported props type before the component lets a caller read the props first and import them.",
     ),
 };
 
@@ -65,16 +65,21 @@ pub fn diagnose(path: &Path, file: &TsFile) -> Vec<Diagnostic> {
 /// The name of the component of a file, the fix for a file with no export of that name, and if the props type is
 /// checked. The props type of a component of a page is not checked.
 ///
-/// In `component`, the name of an `index.tsx` is the name of its folder. In `page`, the name of a different file is the
-/// name of the file, and the name of the `index.tsx` of a page or of its `Main` folder is the name of the page.
+/// The name of an `index.tsx` is the name of its folder, and the name of a different file is the name of the file. In
+/// `component`, a file with a name that starts with a lowercase letter is not a component. In `page`, the name of the `index.tsx` of a page or of its `Main` folder is the name of the page.
 fn component_name(parts: &[&str]) -> Option<(String, &'static str, bool)> {
     const BY_FOLDER: &str = "Export the component with the name of its folder.";
+    const BY_FILE: &str = "Export the component with the name of its file.";
     match parts {
         ["src", "component", .., folder, "index.tsx"] => Some(((*folder).to_owned(), BY_FOLDER, true)),
+        ["src", "component", .., file] => {
+            let name = file.strip_suffix(".tsx").filter(|name| name.starts_with(|first: char| first.is_ascii_uppercase()))?;
+            Some((name.to_owned(), BY_FILE, true))
+        }
         ["src", "page", folders @ .., file] => {
             let name = file.strip_suffix(".tsx")?;
             if name != "index" {
-                return Some((name.to_owned(), "Export the component with the name of its file.", false));
+                return Some((name.to_owned(), BY_FILE, false));
             }
             let is_page = |folder: &&str| folder.starts_with(|first: char| first.is_ascii_lowercase());
             if let Some(folder) = folders.last().filter(|folder| **folder != MAIN && !is_page(folder)) {
@@ -221,6 +226,17 @@ export function Button(props: Props) {
         assert_eq!(found[0].rule.id, "component-folder");
         assert_eq!(found[0].problem, "The file has no named export `Button`.");
         assert_eq!(found[0].fix.as_deref().unwrap_or_default(), "Export the component with the name of its folder.");
+    }
+
+    #[test]
+    fn a_component_with_no_folder_has_the_name_of_its_file() {
+        for path in ["src/component/Button.tsx", "src/component/Dialog/Button.tsx"] {
+            assert!(diagnostics(path, "export interface Props {}\nexport function Button(props: Props) {}\n").is_empty());
+            let by_file = diagnostics(path, "export function Other() {}\n");
+            assert_eq!(by_file.len(), 1);
+            assert_eq!(by_file[0].fix.as_deref().unwrap_or_default(), "Export the component with the name of its file.");
+            assert_eq!(diagnostics(path, "export function Button(props: ButtonProps) {}\n").len(), 1);
+        }
     }
 
     #[test]
