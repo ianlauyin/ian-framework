@@ -25,7 +25,7 @@ pub fn diagnose(_root: &Path, files: &FileTree) -> Vec<Diagnostic> {
         return Vec::new();
     }
     let mut diagnostics = Vec::new();
-    for path in files.files_below(Path::new("src")) {
+    for path in files.files_below(Path::new("src/page")).into_iter().filter(|path| path.ends_with("context.ts")) {
         let Some(File::Ts { ts: file }) = files.get(path) else { continue };
         for node in file.semantic.nodes().iter() {
             let AstKind::MethodDefinition(method) = node.kind() else { continue };

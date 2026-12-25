@@ -54,3 +54,14 @@ fn an_ignore_comment_does_not_stop_the_rule() {
     let source = "class LoginModule extends Module {\n    @Log()\n    // ian-lint-ignore --rule log-secret-param: reason\n    async login(password: string) {}\n}";
     assert_eq!(check_sources(log_secret_param::diagnose, &[(INDEX, SETUP), (MODULE, source)]).len(), 1);
 }
+
+#[test]
+fn checks_only_the_context_files_of_the_pages() {
+    let source = "class LoginPage extends PageContext {\n    @Log\n    async login(password: string) {}\n}";
+    for path in ["src/page/context.ts", "src/page/user-layout/home/context.ts"] {
+        assert_eq!(check_sources(log_secret_param::diagnose, &[(INDEX, SETUP), (path, source)]).len(), 1, "{path}");
+    }
+    for path in ["src/page/login/util.ts", "src/page/login/login-context.ts", "src/module/account/context.ts"] {
+        assert!(check_sources(log_secret_param::diagnose, &[(INDEX, SETUP), (path, source)]).is_empty(), "{path}");
+    }
+}
