@@ -2,6 +2,8 @@
 
 The ajax tree is `util/ajax/api` directly in a src folder. The API router is `router/api` directly in a src folder. A cross rule is a `project_structure` rule that checks the frontend against the backend (`../../linters-and-rule-lists.md`): the src folders are `src` of the frontend package and `src` of the backend crate.
 
+The text of a diagnostic names a backend file as "the backend file" with a path that is relative to the backend crate, such as `src/error_message.rs`. It does not show the folder of the crate, because `lint.config.json` can give a different folder (`../../core/program.md`).
+
 ## Comparison of types
 
 `ajax-backend-sync`, `shared-type-sync`, and `view-sync` compare an interface with a struct that has named fields, and an `enum` with a backend enum that has only unit variants. `TypeSync` in `linter/project/src/file/type_sync.rs` does this for the three rules. Each rule selects the pairs of types.

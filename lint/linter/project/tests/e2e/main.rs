@@ -19,7 +19,7 @@ fn run(name: &str, files: &[(&str, &str)]) -> (Option<i32>, String, String) {
         fs::create_dir_all(path.parent().unwrap()).unwrap();
         fs::write(path, text).unwrap();
     }
-    let output = Command::new(env!("CARGO_BIN_EXE_ian-lint")).arg(&root).output().unwrap();
+    let output = Command::new(env!("CARGO_BIN_EXE_ian-lint")).current_dir(&root).output().unwrap();
     fs::remove_dir_all(root).unwrap();
     let text = |bytes: Vec<u8>| String::from_utf8(bytes).unwrap();
     (output.status.code(), text(output.stdout), text(output.stderr))
@@ -54,4 +54,21 @@ fn a_root_with_no_side_gives_the_code_2() {
     let (code, stdout, stderr) = run("no-side", &[("src/app.rs", "")]);
     assert_eq!((code, stdout.as_str()), (Some(2), ""));
     assert!(stderr.contains("The root has no frontend folder and no backend folder."), "{stderr}");
+}
+
+#[test]
+fn the_config_file_gives_the_folder_of_a_side() {
+    let files = [("lint.config.json", r#"{"be": "."}"#), ("src/app.rs", "fn run() {\n    panic!();\n}\n")];
+    let (code, stdout, _) = run("config", &files);
+    assert_eq!(code, Some(1));
+    assert!(stdout.starts_with("./src/app.rs:2:5 ian-lint/no-panic: "), "{stdout}");
+}
+
+#[test]
+fn a_config_file_that_is_not_correct_gives_the_code_2() {
+    for (name, text, error) in [("config-json", "{", "EOF"), ("config-type", r#"{"be": 1}"#, "`be` is not a string.")] {
+        let (code, stdout, stderr) = run(name, &[("lint.config.json", text), ("backend/src/app.rs", "")]);
+        assert_eq!((code, stdout.as_str()), (Some(2), ""));
+        assert!(stderr.contains("lint.config.json: ") && stderr.contains(error), "{stderr}");
+    }
 }

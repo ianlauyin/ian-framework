@@ -1,9 +1,8 @@
 use std::collections::BTreeMap;
-use std::env;
 use std::io::IsTerminal as _;
 use std::io::stderr;
 use std::io::stdout;
-use std::path::PathBuf;
+use std::path::Path;
 use std::process::ExitCode;
 
 use crate::color::GREEN;
@@ -15,16 +14,15 @@ use crate::lint::rule::Rules;
 
 /// The program of a linter.
 ///
-/// Usage: `<linter> [root]`. The default root is the current folder. `config` gives the frontend and the backend of the root.
+/// The program has no argument: the root is the current folder. `config` gives the frontend and the backend of the root.
 /// Exit code: 0 for no errors, 1 for lint errors, 2 when a linter did not run correctly or this program cannot read or parse a file.
 /// The output is text, not JSON: its reader is an AI agent, and text costs fewer tokens.
 #[allow(clippy::print_stdout, clippy::print_stderr, reason = "This program writes the lint report to the terminal.")]
 pub fn run(rules: &Rules, config: &LintConfig) -> ExitCode {
-    let root = env::args_os().nth(1).map_or_else(|| PathBuf::from("."), PathBuf::from);
     let out_color = stdout().is_terminal();
     let err_color = stderr().is_terminal();
 
-    let diagnostics = match lint(&root, rules, config) {
+    let diagnostics = match lint(Path::new("."), rules, config) {
         Ok(diagnostics) => diagnostics,
         Err(error) => {
             eprintln!("{error}");

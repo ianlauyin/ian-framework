@@ -60,7 +60,7 @@ fn diagnose_file_name(ajax_file_path: &Path) -> Vec<Diagnostic> {
 fn diagnose_ajax_file(ajax_file_path: &Path, path_in_api: &Path, ajax_file: &TsFile, backend: &FileTree, serde_tag_fields: &BTreeMap<&'static Ident, String>) -> Vec<Diagnostic> {
     let route_file_path = Path::new("src/router/api").join(path_in_api.rust_path());
     let Some(route_file) = backend.get(&route_file_path).and_then(File::rs) else {
-        let problem = format!("The ajax file has no route file `backend/{}`.", route_file_path.display());
+        let problem = format!("The ajax file has no backend route file `{}`.", route_file_path.display());
         let fix = "Remove the file. Put each call that you use in the ajax file with the path of its route file, with `-` for each `_`.";
         return vec![Diagnostic::ian_lint(ajax_file_path, 1, 1, RULE, problem, fix)];
     };
@@ -103,7 +103,7 @@ fn diagnose_functions(ajax_file_path: &Path, path_in_api: &Path, ajax_file: &TsF
         let handler_name = Case::Snake.convert(handler_in_name);
         let has_handler = route_file.handlers().any(|handler| handler.sig.ident == handler_name);
         if !has_handler {
-            let problem = format!("The function `{function_name}` has no handler `{handler_name}` in `backend/{}`.", route_file_path.display());
+            let problem = format!("The function `{function_name}` has no handler `{handler_name}` in the backend file `{}`.", route_file_path.display());
             let fix = "Name the function from the handler, or add the handler to the route file.";
             diagnostics.push(Diagnostic::ian_lint(ajax_file_path, line, column, RULE, problem, fix));
         }
@@ -144,7 +144,7 @@ fn diagnose_calls(ajax_file_path: &Path, ajax_file: &TsFile, route_file_path: &P
         }
 
         let Some(route_methods) = methods_by_route.get(url) else {
-            let problem = format!("The path `{url}` is not a route in `backend/{}`.", route_file_path.display());
+            let problem = format!("The path `{url}` is not a route in the backend file `{}`.", route_file_path.display());
             let fix = "Use the path of a route of the route file.";
             diagnostics.push(Diagnostic::ian_lint(ajax_file_path, line, column, RULE, problem, fix));
             continue;
@@ -152,7 +152,7 @@ fn diagnose_calls(ajax_file_path: &Path, ajax_file: &TsFile, route_file_path: &P
         if let Some(call_method) = call_method
             && !route_methods.contains(&call_method.to_ascii_lowercase())
         {
-            let problem = format!("The route `{url}` in `backend/{}` has no `{call_method}` handler.", route_file_path.display());
+            let problem = format!("The route `{url}` in the backend file `{}` has no `{call_method}` handler.", route_file_path.display());
             let fix = "Use the method of the route.";
             diagnostics.push(Diagnostic::ian_lint(ajax_file_path, line, column, RULE, problem, fix));
         }
@@ -193,17 +193,17 @@ fn diagnose_types(ajax_file_path: &Path, ajax_file: &TsFile, route_file_path: &P
                 let (line, column) = (difference.line, difference.column);
                 match difference.kind {
                     DifferenceKind::OnlyInBackend(member) => {
-                        let problem = format!("The type `{type_name}` does not have `{member}` of `backend/{route_file_display}`.");
+                        let problem = format!("The type `{type_name}` does not have `{member}` of the backend file `{route_file_display}`.");
                         let fix = format!("Add `{member}` to the type.");
                         diagnostics.push(Diagnostic::ian_lint(ajax_file_path, line, column, RULE, problem, fix));
                     }
                     DifferenceKind::OnlyInFrontend(member) => {
-                        let problem = format!("`{member}` of the type `{type_name}` is not in `backend/{route_file_display}`.");
+                        let problem = format!("`{member}` of the type `{type_name}` is not in the backend file `{route_file_display}`.");
                         let fix = format!("Remove `{member}`, or add it to the backend type.");
                         diagnostics.push(Diagnostic::ian_lint(ajax_file_path, line, column, RULE, problem, fix));
                     }
                     DifferenceKind::FieldType { field, actual, expected } => {
-                        let problem = format!("The field `{field}` of `{type_name}` has the type `{actual}`, but `backend/{route_file_display}` gives `{expected}`.");
+                        let problem = format!("The field `{field}` of `{type_name}` has the type `{actual}`, but the backend file `{route_file_display}` gives `{expected}`.");
                         let fix = format!("Write `{field}: {expected}`.");
                         diagnostics.push(Diagnostic::ian_lint(ajax_file_path, line, column, RULE, problem, fix));
                     }
@@ -217,7 +217,7 @@ fn diagnose_types(ajax_file_path: &Path, ajax_file: &TsFile, route_file_path: &P
             continue;
         }
         let (line, column) = ajax_file.position(export.span.start);
-        let problem = format!("The type `{type_name}` is not a struct or an enum in `backend/{route_file_display}`.");
+        let problem = format!("The type `{type_name}` is not a struct or an enum in the backend file `{route_file_display}`.");
         let fix = "Give the type the name of its struct or its enum in the route file. If it is a view of the backend, move it to `util/ajax/view`.";
         diagnostics.push(Diagnostic::ian_lint(ajax_file_path, line, column, RULE, problem, fix));
     }

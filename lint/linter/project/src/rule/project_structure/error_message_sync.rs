@@ -31,7 +31,7 @@ pub fn diagnose(frontend: &FileTree, backend: &FileTree) -> Vec<Diagnostic> {
         diagnostics.push(Diagnostic::ian_lint(path, 1, 1, RULE, problem, fix));
     }
     if backend_file.is_none() {
-        let problem = "The backend has no file `backend/src/error_message.rs`.";
+        let problem = "The backend has no file `src/error_message.rs`.";
         let fix = "Add the file with a string constant for each message.";
         diagnostics.push(Diagnostic::ian_lint(path, 1, 1, RULE, problem, fix));
     }
@@ -52,7 +52,7 @@ pub fn diagnose(frontend: &FileTree, backend: &FileTree) -> Vec<Diagnostic> {
         if members.iter().any(|member| ts.enum_value(member) == Some(constant.as_str())) {
             continue;
         }
-        let problem = format!("The enum `ErrorMessage` does not have the message `{constant}` of `backend/src/error_message.rs`.");
+        let problem = format!("The enum `ErrorMessage` does not have the message `{constant}` of the backend file `src/error_message.rs`.");
         let fix = "Add the message to the enum.";
         diagnostics.push(Diagnostic::ian_lint(path, enum_line, enum_column, RULE, problem, fix));
     }
@@ -62,7 +62,7 @@ pub fn diagnose(frontend: &FileTree, backend: &FileTree) -> Vec<Diagnostic> {
             continue;
         }
         let (line, column) = ts.position(member.span.start);
-        let problem = format!("The message `{message}` is not a constant in `backend/src/error_message.rs`.");
+        let problem = format!("The message `{message}` is not a constant in the backend file `src/error_message.rs`.");
         let fix = "Remove the message from the enum.";
         diagnostics.push(Diagnostic::ian_lint(path, line, column, RULE, problem, fix));
     }

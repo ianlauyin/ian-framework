@@ -57,7 +57,7 @@ pub fn diagnose(frontend: &FileTree, backend: &FileTree) -> Vec<Diagnostic> {
         };
         if let Some((second_path, _)) = backend_types.next() {
             let (line, column) = ts.position(declaration.span().start);
-            let problem = format!("`backend/{}` and `backend/{}` have a type with the name `{name}`.", rs_path.display(), second_path.display());
+            let problem = format!("The backend files `{}` and `{}` have a type with the name `{name}`.", rs_path.display(), second_path.display());
             let fix = "Give each backend type a different name.";
             diagnostics.push(Diagnostic::ian_lint(path, line, column, RULE, problem, fix));
             continue;
@@ -67,17 +67,17 @@ pub fn diagnose(frontend: &FileTree, backend: &FileTree) -> Vec<Diagnostic> {
             let (line, column) = (difference.line, difference.column);
             match difference.kind {
                 DifferenceKind::OnlyInBackend(member) => {
-                    let problem = format!("The type `{name}` does not have `{member}` of `backend/{rs_file}`.");
+                    let problem = format!("The type `{name}` does not have `{member}` of the backend file `{rs_file}`.");
                     let fix = format!("Add `{member}` to the type.");
                     diagnostics.push(Diagnostic::ian_lint(path, line, column, RULE, problem, fix));
                 }
                 DifferenceKind::OnlyInFrontend(member) => {
-                    let problem = format!("`{member}` of the type `{name}` is not in `backend/{rs_file}`.");
+                    let problem = format!("`{member}` of the type `{name}` is not in the backend file `{rs_file}`.");
                     let fix = format!("Remove `{member}`, or add it to the backend type.");
                     diagnostics.push(Diagnostic::ian_lint(path, line, column, RULE, problem, fix));
                 }
                 DifferenceKind::FieldType { field, actual, expected } => {
-                    let problem = format!("The field `{field}` of `{name}` has the type `{actual}`, but `backend/{rs_file}` gives `{expected}`.");
+                    let problem = format!("The field `{field}` of `{name}` has the type `{actual}`, but the backend file `{rs_file}` gives `{expected}`.");
                     let fix = format!("Write `{field}: {expected}`.");
                     diagnostics.push(Diagnostic::ian_lint(path, line, column, RULE, problem, fix));
                 }

@@ -19,7 +19,7 @@ fn run(name: &str, files: &[(&str, &str)]) -> (Option<i32>, String, String) {
         fs::create_dir_all(path.parent().unwrap()).unwrap();
         fs::write(path, text).unwrap();
     }
-    let output = Command::new(env!("CARGO_BIN_EXE_ian-lint-framework-rs")).arg(&root).output().unwrap();
+    let output = Command::new(env!("CARGO_BIN_EXE_ian-lint-framework-rs")).current_dir(&root).output().unwrap();
     fs::remove_dir_all(root).unwrap();
     let text = |bytes: Vec<u8>| String::from_utf8(bytes).unwrap();
     (output.status.code(), text(output.stdout), text(output.stderr))

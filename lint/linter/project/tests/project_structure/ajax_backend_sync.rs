@@ -72,7 +72,7 @@ fn a_service_file_has_the_path_of_its_route_file() {
         paths_and_problems(&files),
         [(
             "src/util/ajax/api/client/list.ts".to_owned(),
-            "The ajax file has no route file `backend/src/router/api/client/list.rs`.".to_owned()
+            "The ajax file has no backend route file `src/router/api/client/list.rs`.".to_owned()
         )]
     );
 }
@@ -85,7 +85,7 @@ fn a_service_file_with_no_route_file_has_only_the_error_to_remove_it() {
     ]);
     let found = check_sides(diagnose, &files);
     let problems: Vec<_> = found.iter().map(|item| item.problem.as_str()).collect();
-    assert_eq!(problems, ["The ajax file has no route file `backend/src/router/api/client.rs`."]);
+    assert_eq!(problems, ["The ajax file has no backend route file `src/router/api/client.rs`."]);
     assert!(found[0].fix.as_deref().unwrap().starts_with("Remove the file."));
 }
 
@@ -124,7 +124,7 @@ export function clientDeleteAjax() {}
   export function clientHelperAjax() {}
 ";
     let name_problem = |name: &str| format!("The function `{name}` does not have a name that starts with `client` and ends with `Ajax`.");
-    let handler_problem = |name: &str, handler: &str| format!("The function `{name}` has no handler `{handler}` in `backend/src/router/api/client.rs`.");
+    let handler_problem = |name: &str, handler: &str| format!("The function `{name}` has no handler `{handler}` in the backend file `src/router/api/client.rs`.");
     assert_eq!(
         problems(service),
         [
@@ -157,11 +157,11 @@ upload(\"/api/clients/{id}\", \"file\", file);
     assert_eq!(
         problems(service),
         [
-            (1, 1, "The path `/client` is not a route in `backend/src/router/api/client.rs`."),
-            (2, 1, "The route `/clients` in `backend/src/router/api/client.rs` has no `DELETE` handler."),
+            (1, 1, "The path `/client` is not a route in the backend file `src/router/api/client.rs`."),
+            (2, 1, "The route `/clients` in the backend file `src/router/api/client.rs` has no `DELETE` handler."),
             (3, 1, "The path of `ajax` is not a string literal."),
             (4, 3, "The path of `ajax` is not a string literal."),
-            (6, 1, "The route `/clients/{id}` in `backend/src/router/api/client.rs` has no `POST` handler."),
+            (6, 1, "The route `/clients/{id}` in the backend file `src/router/api/client.rs` has no `POST` handler."),
         ]
         .map(|(line, column, problem)| (line, column, problem.to_owned()))
     );
@@ -172,7 +172,7 @@ fn an_exported_type_that_the_route_file_does_not_have_fails() {
     let service = "export interface ClientRequest {}\nexport enum Kind { One = \"one\" }\n";
     assert_eq!(
         problems(service),
-        [(1, "ClientRequest"), (2, "Kind")].map(|(line, name)| (line, 1, format!("The type `{name}` is not a struct or an enum in `backend/src/router/api/client.rs`.")))
+        [(1, "ClientRequest"), (2, "Kind")].map(|(line, name)| (line, 1, format!("The type `{name}` is not a struct or an enum in the backend file `src/router/api/client.rs`.")))
     );
 }
 
@@ -229,13 +229,13 @@ export enum Kind { One = \"one\", Three = \"three\" }";
     assert_eq!(
         type_problems(types),
         [
-            "The field `planName` of `PlanRequest` has the type `string`, but `backend/src/router/api/plan.rs` gives `string | null`.",
+            "The field `planName` of `PlanRequest` has the type `string`, but the backend file `src/router/api/plan.rs` gives `string | null`.",
             "The type `Status` of the field `status` is not imported from `util/ajax/shared-type`.",
-            "The field `part` of `PlanRequest` has the type `string`, but `backend/src/router/api/plan.rs` gives `Part`.",
-            "`old` of the type `PlanRequest` is not in `backend/src/router/api/plan.rs`.",
-            "The type `PlanResponse` does not have `funds` of `backend/src/router/api/plan.rs`.",
-            "The type `Kind` does not have `two` of `backend/src/router/api/plan.rs`.",
-            "`three` of the type `Kind` is not in `backend/src/router/api/plan.rs`.",
+            "The field `part` of `PlanRequest` has the type `string`, but the backend file `src/router/api/plan.rs` gives `Part`.",
+            "`old` of the type `PlanRequest` is not in the backend file `src/router/api/plan.rs`.",
+            "The type `PlanResponse` does not have `funds` of the backend file `src/router/api/plan.rs`.",
+            "The type `Kind` does not have `two` of the backend file `src/router/api/plan.rs`.",
+            "`three` of the type `Kind` is not in the backend file `src/router/api/plan.rs`.",
         ]
     );
 }

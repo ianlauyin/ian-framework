@@ -23,7 +23,7 @@ fn each_absent_file_is_an_error() {
     let messages = "export enum ErrorMessage { A = \"a\" }\n";
     let path = "src/util/ajax/error-message.ts".to_owned();
     let no_frontend_file = (path.clone(), 1, "The frontend has no file `src/util/ajax/error-message.ts`.".to_owned());
-    let no_backend_file = (path, 1, "The backend has no file `backend/src/error_message.rs`.".to_owned());
+    let no_backend_file = (path, 1, "The backend has no file `src/error_message.rs`.".to_owned());
     assert_eq!(problems(&[("backend/src/error_message.rs", CONSTANTS)]), slice::from_ref(&no_frontend_file));
     assert_eq!(problems(&[("src/util/ajax/error-message.ts", messages)]), slice::from_ref(&no_backend_file));
     assert_eq!(problems(&[]), [no_frontend_file, no_backend_file]);
@@ -36,7 +36,7 @@ fn a_file_with_no_enum_does_not_have_each_message() {
         (
             "src/util/ajax/error-message.ts".to_owned(),
             1,
-            format!("The enum `ErrorMessage` does not have the message `{message}` of `backend/src/error_message.rs`."),
+            format!("The enum `ErrorMessage` does not have the message `{message}` of the backend file `src/error_message.rs`."),
         )
     });
     assert_eq!(found, messages);
@@ -51,12 +51,12 @@ fn each_error_is_in_the_frontend() {
             (
                 "src/util/ajax/error-message.ts".to_owned(),
                 1,
-                "The enum `ErrorMessage` does not have the message `login_failed` of `backend/src/error_message.rs`.".to_owned()
+                "The enum `ErrorMessage` does not have the message `login_failed` of the backend file `src/error_message.rs`.".to_owned()
             ),
             (
                 "src/util/ajax/error-message.ts".to_owned(),
                 3,
-                "The message `gone` is not a constant in `backend/src/error_message.rs`.".to_owned()
+                "The message `gone` is not a constant in the backend file `src/error_message.rs`.".to_owned()
             ),
         ]
     );

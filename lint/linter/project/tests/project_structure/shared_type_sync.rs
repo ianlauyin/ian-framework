@@ -26,10 +26,10 @@ fn a_field_and_a_value_that_are_only_on_one_side_fail() {
     assert_eq!(
         problems(shared_ts, &[("backend/src/model/client.rs", CLIENT)]),
         [
-            "The type `Client` does not have `groupId` of `backend/src/model/client.rs`.",
-            "`group` of the type `Client` is not in `backend/src/model/client.rs`.",
-            "The type `Title` does not have `dr` of `backend/src/model/client.rs`.",
-            "`ms` of the type `Title` is not in `backend/src/model/client.rs`.",
+            "The type `Client` does not have `groupId` of the backend file `src/model/client.rs`.",
+            "`group` of the type `Client` is not in the backend file `src/model/client.rs`.",
+            "The type `Title` does not have `dr` of the backend file `src/model/client.rs`.",
+            "`ms` of the type `Title` is not in the backend file `src/model/client.rs`.",
         ]
     );
 }
@@ -53,7 +53,7 @@ fn a_struct_in_an_enum_with_a_tag_has_the_field_of_the_tag() {
     assert_eq!(problems("export interface Life { kind: Kind.Life; cover: number; }", &backend), [""; 0]);
     assert_eq!(
         problems("export interface Life { cover: number; }", &backend),
-        ["The type `Life` does not have `kind` of `backend/src/model/plan/life.rs`."]
+        ["The type `Life` does not have `kind` of the backend file `src/model/plan/life.rs`."]
     );
 }
 
@@ -66,7 +66,7 @@ fn a_name_in_two_backend_files_fails() {
     ];
     assert_eq!(
         problems("interface Rate { value: number; }", &backend),
-        ["`backend/src/a.rs` and `backend/src/b.rs` have a type with the name `Rate`."]
+        ["The backend files `src/a.rs` and `src/b.rs` have a type with the name `Rate`."]
     );
 }
 
@@ -90,7 +90,7 @@ fn a_simple_type_in_the_shared_type_file_is_compared() {
     let shared_ts = "export interface Client { groupId: string | null; title: Title; }\nexport type Title = string;";
     assert_eq!(
         problems(shared_ts, &[("backend/src/model/client.rs", CLIENT)]),
-        ["The field `groupId` of `Client` has the type `string | null`, but `backend/src/model/client.rs` gives `string`."]
+        ["The field `groupId` of `Client` has the type `string | null`, but the backend file `src/model/client.rs` gives `string`."]
     );
 }
 

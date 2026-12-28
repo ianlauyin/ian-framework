@@ -15,7 +15,7 @@ When two linters have a rule with the same ID, the file of the framework linter 
 | `core/checked-files.md` | The root, the walk, the file tree, the read errors, and the test items |
 | `core/css-parser.md` | The CSS parser and the selector data |
 | `core/ignore-comment.md` | `ian-lint-ignore --rule`, the comment that stops a rule on one line |
-| `core/program.md` | The program of a linter, its argument, and the diagnostic output |
+| `core/program.md` | The program of a linter, its root, and the diagnostic output |
 | `core/rust-macro-calls.md` | How the linter reads the code in a macro call |
 
 ## Shared rules

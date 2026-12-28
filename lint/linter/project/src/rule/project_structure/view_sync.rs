@@ -40,7 +40,7 @@ pub fn diagnose(frontend: &FileTree, backend: &FileTree) -> Vec<Diagnostic> {
         let Ok(view) = path.strip_prefix(ts_folder) else { continue };
         let rs_path = rs_folder.join(view.rust_path());
         if !backend.has_file(&rs_path) {
-            let problem = format!("The view file has no backend view `backend/{}`.", rs_path.display());
+            let problem = format!("The view file has no backend view `{}`.", rs_path.display());
             let fix = "Give the file the path of a backend view, or remove it.";
             diagnostics.push(Diagnostic::ian_lint(path, 1, 1, RULE, problem, fix));
         }
@@ -52,7 +52,7 @@ pub fn diagnose(frontend: &FileTree, backend: &FileTree) -> Vec<Diagnostic> {
         }
         let Ok(view) = path.strip_prefix(rs_folder) else { continue };
         let ts_path = ts_folder.join(ajax_path(view));
-        let problem = format!("The frontend has no file `{}` for the backend view `backend/{}`.", ts_path.display(), path.display());
+        let problem = format!("The frontend has no file `{}` for the backend view `{}`.", ts_path.display(), path.display());
         let fix = "Add the file with the types of the backend view.";
         diagnostics.push(Diagnostic::ian_lint(ts_folder, 1, 1, RULE, problem, fix));
     }
@@ -84,11 +84,11 @@ fn diagnose_types(frontend: &FileTree, backend: &FileTree, view_pairs: &BTreeMap
             };
             let Some(differences) = ts.declarations().find_map(|(_, declaration)| sync.compare(declaration, item)) else {
                 if is_struct {
-                    let problem = format!("The file has no interface `{name}` for the struct in `backend/{rs_file}`.");
+                    let problem = format!("The file has no interface `{name}` for the struct in the backend file `{rs_file}`.");
                     let fix = "Add the interface with the fields of the backend struct.";
                     diagnostics.push(Diagnostic::ian_lint(ts_path, 1, 1, RULE, problem, fix));
                 } else {
-                    let problem = format!("The file has no enum `{name}` for the enum in `backend/{rs_file}`.");
+                    let problem = format!("The file has no enum `{name}` for the enum in the backend file `{rs_file}`.");
                     let fix = "Add the enum with the values of the backend enum.";
                     diagnostics.push(Diagnostic::ian_lint(ts_path, 1, 1, RULE, problem, fix));
                 }
@@ -98,17 +98,17 @@ fn diagnose_types(frontend: &FileTree, backend: &FileTree, view_pairs: &BTreeMap
                 let (line, column) = (difference.line, difference.column);
                 match difference.kind {
                     DifferenceKind::OnlyInBackend(member) => {
-                        let problem = format!("The type `{name}` does not have `{member}` of `backend/{rs_file}`.");
+                        let problem = format!("The type `{name}` does not have `{member}` of the backend file `{rs_file}`.");
                         let fix = format!("Add `{member}` to the type.");
                         diagnostics.push(Diagnostic::ian_lint(ts_path, line, column, RULE, problem, fix));
                     }
                     DifferenceKind::OnlyInFrontend(member) => {
-                        let problem = format!("`{member}` of the type `{name}` is not in `backend/{rs_file}`.");
+                        let problem = format!("`{member}` of the type `{name}` is not in the backend file `{rs_file}`.");
                         let fix = format!("Remove `{member}`, or add it to the backend type.");
                         diagnostics.push(Diagnostic::ian_lint(ts_path, line, column, RULE, problem, fix));
                     }
                     DifferenceKind::FieldType { field, actual, expected } => {
-                        let problem = format!("The field `{field}` of `{name}` has the type `{actual}`, but `backend/{rs_file}` gives `{expected}`.");
+                        let problem = format!("The field `{field}` of `{name}` has the type `{actual}`, but the backend file `{rs_file}` gives `{expected}`.");
                         let fix = format!("Write `{field}: {expected}`.");
                         diagnostics.push(Diagnostic::ian_lint(ts_path, line, column, RULE, problem, fix));
                     }

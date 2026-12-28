@@ -36,7 +36,7 @@ fn a_frontend_with_no_view_folder_has_an_error_for_each_backend_view() {
         paths_and_problems(&[("src/index.tsx", ""), ("backend/src/view/client_view.rs", "")]),
         [(
             "src/util/ajax/view".to_owned(),
-            "The frontend has no file `src/util/ajax/view/client-view.ts` for the backend view `backend/src/view/client_view.rs`.".to_owned()
+            "The frontend has no file `src/util/ajax/view/client-view.ts` for the backend view `src/view/client_view.rs`.".to_owned()
         )]
     );
 }
@@ -57,10 +57,10 @@ fn a_view_with_no_pair_fails_and_a_view_with_a_wrong_name_is_the_pair_of_its_vie
     assert_eq!(
         found,
         [
-            ("src/util/ajax/view/policy-view.ts", "The view file has no backend view `backend/src/view/policy_view.rs`."),
+            ("src/util/ajax/view/policy-view.ts", "The view file has no backend view `src/view/policy_view.rs`."),
             (
                 "src/util/ajax/view",
-                "The frontend has no file `src/util/ajax/view/account-view.ts` for the backend view `backend/src/view/account_view.rs`."
+                "The frontend has no file `src/util/ajax/view/account-view.ts` for the backend view `src/view/account_view.rs`."
             ),
         ]
     );
@@ -119,8 +119,8 @@ fn a_field_that_is_only_on_one_side_fails() {
     assert_eq!(
         plan_problems(VIEW, &view_ts(IMPORT, &fields)),
         [
-            "The type `PlanView` does not have `planId` of `backend/src/view/plan_view.rs`.",
-            "`name` of the type `PlanView` is not in `backend/src/view/plan_view.rs`.",
+            "The type `PlanView` does not have `planId` of the backend file `src/view/plan_view.rs`.",
+            "`name` of the type `PlanView` is not in the backend file `src/view/plan_view.rs`.",
         ]
     );
 }
@@ -128,7 +128,7 @@ fn a_field_that_is_only_on_one_side_fails() {
 #[test]
 fn a_field_with_a_different_type_fails() {
     let fields = "planId?: string; status: Status; risk: number; rates: number[]; type: string; texts: Text; x: string;";
-    let problem = |field: &str, actual: &str, expected: &str| format!("The field `{field}` of `PlanView` has the type `{actual}`, but `backend/src/view/plan_view.rs` gives `{expected}`.");
+    let problem = |field: &str, actual: &str, expected: &str| format!("The field `{field}` of `PlanView` has the type `{actual}`, but the backend file `src/view/plan_view.rs` gives `{expected}`.");
     assert_eq!(
         plan_problems(VIEW, &view_ts(IMPORT, fields)),
         [
@@ -158,8 +158,8 @@ fn a_struct_and_an_enum_with_no_pair_fail() {
     assert_eq!(
         plan_problems(view, ""),
         [
-            "The file has no interface `PlanView` for the struct in `backend/src/view/plan_view.rs`.",
-            "The file has no enum `Kind` for the enum in `backend/src/view/plan_view.rs`.",
+            "The file has no interface `PlanView` for the struct in the backend file `src/view/plan_view.rs`.",
+            "The file has no enum `Kind` for the enum in the backend file `src/view/plan_view.rs`.",
         ]
     );
 }
@@ -176,7 +176,7 @@ fn a_struct_in_an_enum_with_a_tag_has_the_field_of_the_tag() {
     assert_eq!(plan_problems(view, "export interface Life { kind: \"Life\"; cover: number; }"), [""; 0]);
     assert_eq!(
         plan_problems(view, "export interface Life { cover: number; }"),
-        ["The type `Life` does not have `kind` of `backend/src/view/plan_view.rs`."]
+        ["The type `Life` does not have `kind` of the backend file `src/view/plan_view.rs`."]
     );
 }
 
@@ -187,8 +187,8 @@ fn an_enum_value_that_is_only_on_one_side_fails() {
     assert_eq!(
         plan_problems(view, "export enum Kind { Active = \"active\", PaidUp = \"paidUp\" }"),
         [
-            "The type `Kind` does not have `paid_up` of `backend/src/view/plan_view.rs`.",
-            "`paidUp` of the type `Kind` is not in `backend/src/view/plan_view.rs`.",
+            "The type `Kind` does not have `paid_up` of the backend file `src/view/plan_view.rs`.",
+            "`paidUp` of the type `Kind` is not in the backend file `src/view/plan_view.rs`.",
         ]
     );
 }
