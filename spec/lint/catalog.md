@@ -45,7 +45,7 @@ The crate is `linter/project`.
 | File | Rules |
 |---|---|
 | `linter/project/css.md` | `nested-selector`, `root-selector-name`, `single-root-selector` |
-| `linter/project/fe_structure.md` | `log-usage`, `no-lone-index`, `no-undeclared-custom-property`, `root-tag-sync` |
+| `linter/project/fe_structure.md` | `log-usage`, `no-lone-index`, `no-undeclared-custom-property`, `root-tag-sync`, `unique-page-name` |
 | `linter/project/image.md` | `image-bytes` |
 | `linter/project/no-comment.md` | `no-comment` for TypeScript and Rust, and the comments that it permits |
 | `linter/project/project_structure.md` | `ajax-backend-sync`, `error-message-sync`, `shared-type-sync`, `view-sync` |

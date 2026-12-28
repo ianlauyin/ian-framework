@@ -147,3 +147,19 @@ export function format_amount(value: number): number {
         ]
     );
 }
+
+#[test]
+fn i18n_constants_are_not_checked() {
+    let source = "
+export const i18n = createLocale();
+export const common = {ok: 'OK'};
+export function BadName(): string {
+    return '';
+}
+";
+    assert_eq!(
+        check("src/i18n/index.ts", top_level_name_case::diagnose, source),
+        ["4 The function `BadName` is not `camelCase`. | Rename it to `badName`, and update its uses."]
+    );
+    assert!(check("src/i18n/en/common.ts", top_level_name_case::diagnose, "export const common = {ok: 'OK'};").is_empty());
+}

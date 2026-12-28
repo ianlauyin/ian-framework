@@ -27,6 +27,9 @@ pub fn diagnose(path: &Path, file: &TsFile) -> Vec<Diagnostic> {
 }
 
 fn diagnose_consts(path: &Path, file: &TsFile) -> Vec<Diagnostic> {
+    if path.starts_with("src/i18n") {
+        return Vec::new();
+    }
     let mut diagnostics = Vec::new();
     for Const { id, value, .. } in file.consts() {
         let value = value.get_inner_expression();

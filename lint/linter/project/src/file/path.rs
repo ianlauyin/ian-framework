@@ -34,9 +34,10 @@ pub(crate) trait FePathExt {
     /// The name of the module, when the path is `src/module/{module}/index.ts`.
     fn module_of_index(&self) -> Option<&str>;
 
-    /// The folder of the page that has the file: `src/page/order` for `src/page/order/Main/Form/index.tsx`, and `src/page`,
-    /// the root page, for `src/page/Main/index.tsx`. A page folder starts with a lowercase letter, and a component folder,
-    /// such as `Main`, does not. `None` for a path outside `src/page`.
+    /// The folder of the page that has the file: `src/page/order` for `src/page/order/Main/Form/index.tsx` and
+    /// `src/page/order/util/format.ts`, and `src/page`, the root page, for `src/page/Main/index.tsx`. A page folder
+    /// starts with a lowercase letter and is not `util`; a component folder, such as `Main`, does not. `None` for a
+    /// path outside `src/page`.
     ///
     /// The last part is read as a file name, so the page of the folder `src/page/order` itself is `src/page`.
     fn page(&self) -> Option<&Path>;
@@ -83,7 +84,7 @@ impl FePathExt for Path {
         if !folder.starts_with("src/page") {
             return None;
         }
-        let is_page = |name: &OsStr| name.to_str().is_some_and(|name| name.starts_with(|first: char| first.is_ascii_lowercase()));
+        let is_page = |name: &OsStr| name.to_str().is_some_and(|name| name != "util" && name.starts_with(|first: char| first.is_ascii_lowercase()));
         folder.ancestors().find(|ancestor| ancestor.iter().skip(2).all(is_page))
     }
 
@@ -150,6 +151,7 @@ mod tests {
     fn page_is_the_folder_above_the_components() {
         let page = |path: &'static str| Path::new(path).page();
         assert_eq!(page("src/page/order/Main/Form/index.tsx"), Some(Path::new("src/page/order")));
+        assert_eq!(page("src/page/order/util/format.ts"), Some(Path::new("src/page/order")));
         assert_eq!(page("src/page/order/detail/context.ts"), Some(Path::new("src/page/order/detail")));
         assert_eq!(page("src/page/Main/list/index.tsx"), Some(Path::new("src/page")));
         assert_eq!(page("src/page/index.tsx"), Some(Path::new("src/page")));

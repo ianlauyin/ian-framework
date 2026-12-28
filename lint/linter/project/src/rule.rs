@@ -44,6 +44,7 @@ pub const RULES: Rules = Rules {
         fe_structure::no_lone_index::diagnose,
         fe_structure::no_undeclared_custom_property::diagnose,
         fe_structure::root_tag_sync::diagnose,
+        fe_structure::unique_page_name::diagnose,
     ],
     rs_structure: &[
         nested_crate::diagnose,

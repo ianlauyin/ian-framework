@@ -99,11 +99,12 @@ The rule is the same as `file-name` of the framework linter (`../framework_fe/ts
 The rule is the same as `top-level-name-case` of the framework linter (`../framework_fe/ts.md`), with these exceptions:
 
 - The result of `lazy`, and a `.Provider` member, is `PascalCase`. The result of `registerPage` is not checked, because `page-context` checks its name. The rule finds these two functions only by their import from `solid-js` or `ian-framework-fe`, also with an alias. A name that starts with `use` is `camelCase`. The framework has no such constant.
+- Constants in `src/i18n` are not checked.
 - There is no decorator kind.
 
 ## `unrelated-page-import`
 
-- A page is a folder below `page` with a name that starts with an ASCII lowercase letter, with only pages between it and `page`. A folder with a different name, such as `Main`, is a part of its page and is not a page.
+- A page is a folder below `page` with a name that starts with an ASCII lowercase letter and is not `util`, with only pages between it and `page`. A folder with a different name, such as `Main` or `util`, is a part of its page and is not a page.
 - A file in a page can import a file in its own page, in a parent page, or in a child page. All other pages are unrelated pages, and an import from them is an error.
 - It is a `ts` rule, so it does not know if the last part of an import path is a file or a folder. It reads the last part as a file name. Trade-off: an import of an unrelated page folder itself, such as `page/order`, is not an error. An import of `page/order/type` or `page/order/Main` is an error.
 - A file of the root page, such as `page/Main/Router.tsx`, and a file outside `page` are not checked. `import type` is checked, because a type also ties two pages.

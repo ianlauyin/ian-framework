@@ -38,18 +38,20 @@ pub fn diagnose(path: &Path, file: &CssFile) -> Vec<Diagnostic> {
     vec![Diagnostic::ian_lint(path, root.line, root.column, RULE, problem, fix)]
 }
 
-/// The root selector of a CSS file in `src/page`, from the folders of the file.
+/// The root selector of a CSS file in `src/page`, from the page folder and the component folders of the file.
 ///
 /// `login/Main` and `login` give `#login-page`, `login/Main/Form` gives `.login-page-form`, and `user/home/Main/Form`
-/// gives `.user-home-page-form`. The name of the root page, the files with no page folder, is `main`.
+/// gives `.home-page-form`. The name of the root page, the files with no page folder, is `main`.
 ///
 /// `None` for a file outside `src/page`.
 fn page_root_name(path: &Path) -> Option<Head> {
     let page_folder = path.page()?;
-    let names = |folders: &Path| -> Vec<String> { folders.iter().map(|folder| folder.to_string_lossy().into_owned()).collect() };
-    let pages = names(page_folder.strip_prefix("src/page").ok()?);
-    let components = names(path.parent()?.strip_prefix(page_folder).ok()?);
-    let page = if pages.is_empty() { "main".to_owned() } else { pages.join("-") };
+    let page = page_folder
+        .strip_prefix("src/page")
+        .ok()?
+        .file_name()
+        .map_or_else(|| "main".to_owned(), |name| name.to_string_lossy().into_owned());
+    let components: Vec<String> = path.parent()?.strip_prefix(page_folder).ok()?.iter().map(|folder| folder.to_string_lossy().into_owned()).collect();
     let components = components.strip_prefix(&["Main".to_owned()]).unwrap_or(&components);
     if components.is_empty() {
         return Some(Head::Id(format!("{page}-page")));
@@ -71,7 +73,7 @@ mod tests {
             ("login/Main/index.css", "`#login-page`"),
             ("login/Main/Form/index.css", "`.login-page-form`"),
             ("login/LoginForm/index.css", "`.login-page-login-form`"),
-            ("user/home/Main/Form/index.css", "`.user-home-page-form`"),
+            ("user/home/Main/Form/index.css", "`.home-page-form`"),
             ("index.css", "`#main-page`"),
             ("Main/Form/index.css", "`.main-page-form`"),
         ];

@@ -11,15 +11,15 @@ The root selector of a file is its first selector.
 ## `root-selector-name`
 
 - It checks each `index.css` in `src/component`. The root selector starts with a class name that has the `g-` prefix.
-- It also checks each CSS file in `src/page`. The path gives the name of the root selector. The names of the page folders, from the outermost page to the nearest page, are the first part, then `-page`. The outermost component of the page, in the page folder or in its `Main`, has an id. Each other component has a class: the names of its folders after `Main` in `kebab-case` come after `-page`. The name of the root page is `main`.
+- It also checks each CSS file in `src/page`. The path gives the name of the root selector. The name of the nearest page folder is the first part, then `-page`. The outermost component of the page, in the page folder or in its `Main`, has an id. Each other component has a class: the names of its folders after `Main` in `kebab-case` come after `-page`. The name of the root page is `main`. `unique-page-name` makes sure no two pages have the same name (`fe_structure.md`).
 
 | File in `src/page` | Root selector |
 |---|---|
 | `login/Main/index.css` | `#login-page` |
 | `login/Main/Form/index.css` | `.login-page-form` |
 | `login/Main/Form/NameField/index.css` | `.login-page-form-name-field` |
-| `user-layout/home/Main/index.css` | `#user-layout-home-page` |
-| `user-layout/home/Main/Form/index.css` | `.user-layout-home-page-form` |
+| `user-layout/home/Main/index.css` | `#home-page` |
+| `user-layout/home/Main/Form/index.css` | `.home-page-form` |
 | `Main/Toast/index.css` | `.main-page-toast` |
 
 ## `single-root-selector`

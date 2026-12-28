@@ -11,3 +11,4 @@ mod no_lone_index;
 mod no_undeclared_custom_property;
 mod root_tag_sync;
 pub(crate) mod support;
+mod unique_page_name;

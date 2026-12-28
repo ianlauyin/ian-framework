@@ -18,3 +18,8 @@
 
 - It checks each CSS file in `src`, but not the files in `src/style`. The file has the name `index.css`, and the `index.tsx` in the same folder imports it as `./index.css`. In `src/component` and `src/page`, the root selector agrees with the root tag of the `index.tsx` in the same folder. A root selector that is not an id or a class name is not checked here, because `root-selector-name` reports it. The root tag is the first tag with a string `id` or a `class` in the JSX that the exported component returns. A tag of a component of the same file is the root tag of that component. The name of a `class` is its first class name: of a string, of a template literal, of a string `const` of the file, or of the first string of an array. A root tag with an `id` has no `class`. An ignore comment does not stop the rule.
 - An `index.css` with no `index.tsx` in its folder is an error.
+
+## `unique-page-name`
+
+- Each page in `src/page` has its own name. The name of the root page `src/page` is `main`, and the name of each other page is the name of its folder. A `util` folder below a page is a helper folder and not a page.
+- When more than one page has the same name, each duplicate page folder is an error. An ignore comment does not stop the rule.
