@@ -19,7 +19,7 @@ impl LogBuffer {
         }
     }
 
-    pub(crate) fn len(&self) -> usize {
+    pub(crate) const fn len(&self) -> usize {
         self.events.len()
     }
 
@@ -51,13 +51,13 @@ impl LogBuffer {
         }
     }
 
-    pub(crate) fn shipped(&mut self) {
+    pub(crate) const fn shipped(&mut self) {
         if !self.meets_capacity_warn() {
             self.capacity_warned = false;
         }
     }
 
-    fn meets_capacity_warn(&self) -> bool {
+    const fn meets_capacity_warn(&self) -> bool {
         (self.events.len() as u128) * 5 >= (CAPACITY as u128) * 4
     }
 }
