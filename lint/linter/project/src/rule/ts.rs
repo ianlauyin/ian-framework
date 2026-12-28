@@ -10,6 +10,7 @@ pub mod no_comment;
 pub mod no_direct_browser_io;
 pub mod page_action_read;
 pub mod page_context;
+pub mod page_main_folder;
 pub mod relative_import;
 pub mod solid_import;
 pub mod top_level_name_case;

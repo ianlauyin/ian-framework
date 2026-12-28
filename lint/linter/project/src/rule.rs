@@ -91,6 +91,7 @@ pub const RULES: Rules = Rules {
         ts::no_direct_browser_io::diagnose,
         ts::page_action_read::diagnose,
         ts::page_context::diagnose,
+        ts::page_main_folder::diagnose,
         ts::relative_import::diagnose,
         ts::solid_import::diagnose,
         ts::top_level_name_case::diagnose,

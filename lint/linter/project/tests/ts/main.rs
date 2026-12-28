@@ -18,6 +18,7 @@ mod no_comment;
 mod no_direct_browser_io;
 mod page_action_read;
 mod page_context;
+mod page_main_folder;
 mod relative_import;
 mod solid_import;
 pub(crate) mod support;

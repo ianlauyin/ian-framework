@@ -79,6 +79,12 @@ The rule is the same as `file-name` of the framework linter (`../framework_fe/ts
 - The file imports `PageContext` from `ian-framework-fe` with no alias and has a class that extends `PageContext` by a plain name. The class has no `export`, because other files use the page only through the constant `{page}Page`.
 - The file has only the imports, the page class, and its registration. Each other top-level statement is an error. Move the code to a field of the class, or to `util` next to `context.ts`. Move a type to `type.ts`. `initialState` runs before the instance fields have a value, so a value that it reads must be a `static` field or be in `util`. When the file has no page class, only that error shows.
 
+## `page-main-folder`
+
+- It checks each `.tsx` file in `src/page`. The file is in the `Main` folder of its page, at any depth, or it is `Main.tsx` directly in the page folder. A `.tsx` file directly in the page folder, in a different component folder of the page, or in its `util` is an error.
+- `Main.tsx` is correct because `no-lone-index` does not permit a `Main` folder with only `index.tsx` (`fe_structure.md`).
+- A `.ts` file, such as `context.ts`, `type.ts`, or a file in `util`, is not checked.
+
 ## `relative-import`
 
 - A relative path into `component`, `util`, `module`, or `page` of the src folder, or to `i18n` itself, is an error. The import must use the alias: `component/...`, `util/...`, `module/...`, `page/...`, or `i18n`. A type import is also an error.
