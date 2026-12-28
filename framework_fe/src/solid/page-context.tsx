@@ -24,7 +24,7 @@ export interface Page<P extends PageContext<any>> {
 export function registerPage<P extends PageContext<any>>(page: P): Page<P> {
     return {
         state: pageState(page),
-        provide: page.provide,
+        provide: children => page.provide(children),
         get loading(): boolean {
             return page.loading;
         },
@@ -43,12 +43,15 @@ export abstract class PageContext<State extends object> {
     private readonly setLoadingCount: Setter<number>;
     private readonly context: Context<this> = createContext<this>();
 
-    constructor(initialState: State extends Function ? never : State) {
-        [this.state, this.setState] = createStore<State>(initialState);
+    constructor() {
+        [this.state, this.setState] = createStore<State>(this.initialState());
         [this.loadingCount, this.setLoadingCount] = createSignal(0);
     }
 
-    protected get modules(): ModuleActions {
+    /** The constructor calls it before the fields of the extended class have a value. */
+    protected abstract initialState(): State extends Function ? never : State;
+
+    protected get appModules(): ModuleActions {
         return moduleMap();
     }
 
@@ -75,7 +78,7 @@ export abstract class PageContext<State extends object> {
         return useContext(this.context);
     }
 
-    readonly provide = (children: () => JSX.Element): JSX.Element => {
+    provide(children: () => JSX.Element): JSX.Element {
         const params = useInRouter() ? useParams() : {};
         createEffect(
             () => JSON.stringify(params),
@@ -90,7 +93,7 @@ export abstract class PageContext<State extends object> {
         );
         const Provider = this.context;
         return <Provider value={this}>{children()}</Provider>;
-    };
+    }
 
     private log(hook: string, run: () => void | Promise<void>): void {
         Logger.capture(`${this.name}.${hook}`, run);

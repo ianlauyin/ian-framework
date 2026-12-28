@@ -19,12 +19,12 @@ use crate::lint::rule::Rules;
 /// Exit code: 0 for no errors, 1 for lint errors, 2 when a linter did not run correctly or this program cannot read or parse a file.
 /// The output is text, not JSON: its reader is an AI agent, and text costs fewer tokens.
 #[allow(clippy::print_stdout, clippy::print_stderr, reason = "This program writes the lint report to the terminal.")]
-pub fn run(extended: &Rules, config: &LintConfig) -> ExitCode {
+pub fn run(rules: &Rules, config: &LintConfig) -> ExitCode {
     let root = env::args_os().nth(1).map_or_else(|| PathBuf::from("."), PathBuf::from);
     let out_color = stdout().is_terminal();
     let err_color = stderr().is_terminal();
 
-    let diagnostics = match lint(&root, extended, config) {
+    let diagnostics = match lint(&root, rules, config) {
         Ok(diagnostics) => diagnostics,
         Err(error) => {
             eprintln!("{error}");

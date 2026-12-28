@@ -7,4 +7,5 @@
 - The style rules in each other at-rule, such as `@keyframes` or `@font-face`, are not read.
 - A comma in parentheses or in brackets does not divide a selector list.
 - A comment or a string that is not closed, a `}` with no `{`, and a `{` that is not closed are parse errors.
-- The file data does not have the comments, the declarations, or the empty lines. Stylelint checks the declarations and the empty lines.
+- A CSS file also gives the custom properties that it declares and the custom properties that it uses, at all levels and in all at-rules. `--name: value` and `@property --name` declare a property. Each `var(--name)` is a use, with its line and its column.
+- The file data does not have the comments, the other declarations, or the empty lines. Biome checks the declarations.

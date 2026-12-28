@@ -105,28 +105,31 @@ mod tests {
 
     #[test]
     fn ignore_comment_alone_on_its_line_stops_its_rule_on_the_next_line_only() {
-        let source = "/* ian-lint-ignore --rule global-prefix: reason */\n.a {}\n.b {}\n";
-        let diagnostics = [(1, "global-prefix"), (2, "global-prefix"), (2, "single-root-selector"), (3, "global-prefix")];
-        assert_eq!(left(source, &diagnostics), [(1, "global-prefix"), (2, "single-root-selector"), (3, "global-prefix")]);
+        let source = "/* ian-lint-ignore --rule root-selector-name: reason */\n.a {}\n.b {}\n";
+        let diagnostics = [(1, "root-selector-name"), (2, "root-selector-name"), (2, "single-root-selector"), (3, "root-selector-name")];
+        assert_eq!(left(source, &diagnostics), [(1, "root-selector-name"), (2, "single-root-selector"), (3, "root-selector-name")]);
     }
 
     #[test]
     fn ignore_comment_after_code_stops_its_rule_on_its_own_line_only() {
-        let source = ".a {} /* ian-lint-ignore --rule global-prefix: reason */\n.b {}\n";
-        let diagnostics = [(1, "global-prefix"), (1, "single-root-selector"), (2, "global-prefix")];
-        assert_eq!(left(source, &diagnostics), [(1, "single-root-selector"), (2, "global-prefix")]);
+        let source = ".a {} /* ian-lint-ignore --rule root-selector-name: reason */\n.b {}\n";
+        let diagnostics = [(1, "root-selector-name"), (1, "single-root-selector"), (2, "root-selector-name")];
+        assert_eq!(left(source, &diagnostics), [(1, "single-root-selector"), (2, "root-selector-name")]);
     }
 
     #[test]
     fn line_comment_and_jsx_comment_alone_on_their_line_stop_the_next_line() {
-        let source = "// ian-lint-ignore --rule const-name: reason\nconst a = 1;\n    {/* ian-lint-ignore --rule jsx-prop-read: reason */}\n    {props.children}\n";
-        let diagnostics = [(1, "const-name"), (2, "const-name"), (3, "jsx-prop-read"), (4, "jsx-prop-read")];
-        assert_eq!(left(source, &diagnostics), [(1, "const-name"), (3, "jsx-prop-read")]);
+        let source = "// ian-lint-ignore --rule top-level-name-case: reason\nconst a = 1;\n    {/* ian-lint-ignore --rule jsx-prop-read: reason */}\n    {props.children}\n";
+        let diagnostics = [(1, "top-level-name-case"), (2, "top-level-name-case"), (3, "jsx-prop-read"), (4, "jsx-prop-read")];
+        assert_eq!(left(source, &diagnostics), [(1, "top-level-name-case"), (3, "jsx-prop-read")]);
     }
 
     #[test]
     fn ignore_comment_with_a_different_reason_or_without_a_colon_stops_nothing() {
-        let source = "const a = 1; // ian-lint-ignore --external-fact: the server reads this name\nconst b = 1; // ian-lint-ignore --rule const-name\n";
-        assert_eq!(left(source, &[(1, "const-name"), (2, "const-name")]), [(1, "const-name"), (2, "const-name")]);
+        let source = "const a = 1; // ian-lint-ignore --external-fact: the server reads this name\nconst b = 1; // ian-lint-ignore --rule top-level-name-case\n";
+        assert_eq!(
+            left(source, &[(1, "top-level-name-case"), (2, "top-level-name-case")]),
+            [(1, "top-level-name-case"), (2, "top-level-name-case")]
+        );
     }
 }

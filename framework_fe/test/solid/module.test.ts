@@ -5,8 +5,13 @@ import {Module, moduleState, PageContext, registerModule} from "../../src";
 class CounterModule extends Module<{count: number}, "counter"> {
     readonly events: string[] = [];
 
-    constructor() {
-        super({count: 0});
+    override onInit(): Promise<void> {
+        this.events.push("init");
+        return Promise.resolve();
+    }
+
+    protected initialStore(): {count: number} {
+        return {count: 0};
     }
 
     add(): void {
@@ -15,21 +20,16 @@ class CounterModule extends Module<{count: number}, "counter"> {
         });
     }
 
-    override onInit(): Promise<void> {
-        this.events.push("init");
-        return Promise.resolve();
-    }
-
     readsItself(): false {
-        const modules = this.modules;
-        const readsItself: "counter" extends keyof typeof modules ? true : false = false;
+        const appModules = this.appModules;
+        const readsItself: "counter" extends keyof typeof appModules ? true : false = false;
         return readsItself;
     }
 }
 
 class NamedReaderModule extends Module<object, "counter"> {
-    constructor() {
-        super({});
+    protected initialStore(): object {
+        return {};
     }
 
     get count(): number {
@@ -38,12 +38,12 @@ class NamedReaderModule extends Module<object, "counter"> {
 }
 
 class ReaderModule extends Module<object, "toString"> {
-    constructor() {
-        super({});
+    protected initialStore(): object {
+        return {};
     }
 
     get count(): number {
-        return this.modules.counter.state.count;
+        return this.appModules.counter.state.count;
     }
 }
 
@@ -57,8 +57,8 @@ declare module "../../src" {
 class CounterPage extends PageContext<object> {
     protected readonly name = "counter";
 
-    constructor() {
-        super({});
+    protected initialState(): object {
+        return {};
     }
 
     get count(): number {
@@ -66,11 +66,11 @@ class CounterPage extends PageContext<object> {
     }
 
     add(): void {
-        this.modules.counter.add();
+        this.appModules.counter.add();
     }
 
     readsState(): false {
-        const module = this.modules.counter;
+        const module = this.appModules.counter;
         const readsState: "state" | "onInit" | "events" | "readsItself" extends Exclude<"state" | "onInit" | "events" | "readsItself", keyof typeof module> ? false : true = false;
         return readsState;
     }

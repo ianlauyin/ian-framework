@@ -1,9 +1,8 @@
 import {createRouter, type RouteSectionProps, useNavigate} from "@solidjs/router";
 import {type JSX, render} from "@solidjs/web";
-import {flush} from "solid-js";
+import {flush, lazy} from "solid-js";
 import {describe, expect, it, onTestFinished} from "vitest";
 import {AsyncContent} from "../../src/solid/AsyncContent";
-import {async} from "../../src/solid/async";
 
 let dispose: (() => void) | undefined;
 let navigate: ((path: string) => void) | undefined;
@@ -38,7 +37,7 @@ function Layout(props: RouteSectionProps): JSX.Element {
     );
 }
 
-function mount(path: string, home: () => Promise<typeof Home>, account: () => Promise<typeof Account>): HTMLElement {
+function mount(path: string, home: () => Promise<{Home: typeof Home}>, account: () => Promise<{Account: typeof Account}>): HTMLElement {
     window.history.pushState({}, "", path);
     const Router = createRouter({
         routes: [
@@ -46,8 +45,8 @@ function mount(path: string, home: () => Promise<typeof Home>, account: () => Pr
                 path: "/",
                 component: Layout,
                 children: [
-                    {path: "/", component: async(home)},
-                    {path: "/account", component: async(account)},
+                    {path: "/", component: lazy(home, {export: "Home"})},
+                    {path: "/account", component: lazy(account, {export: "Account"})},
                 ],
             },
         ],
@@ -82,21 +81,21 @@ function setup(): void {
     });
 }
 
-describe(async, () => {
+describe(AsyncContent, () => {
     it("shows the loading overlay for the outlet and keeps the chrome until the named page loads", async () => {
         setup();
-        const home = defer<typeof Home>();
+        const home = defer<{Home: typeof Home}>();
         const root = mount(
             "/",
             () => home.promise,
-            () => Promise.resolve(Account)
+            () => Promise.resolve({Account})
         );
         expect(root.textContent).toContain("chrome");
         expect(root.textContent).toContain("loading overlay");
         expect(root.textContent).not.toContain("home page");
         expect(fadedOutlet(root)).toBeUndefined();
 
-        home.resolve(Home);
+        home.resolve({Home});
         await settle();
         expect(root.textContent).toContain("chrome");
         expect(root.textContent).toContain("home page");
@@ -109,14 +108,14 @@ describe(async, () => {
 
     it("keeps the current page, dims the outlet, and shows the loading overlay on a later navigation", async () => {
         setup();
-        const home = defer<typeof Home>();
-        const account = defer<typeof Account>();
+        const home = defer<{Home: typeof Home}>();
+        const account = defer<{Account: typeof Account}>();
         const root = mount(
             "/",
             () => home.promise,
             () => account.promise
         );
-        home.resolve(Home);
+        home.resolve({Home});
         await settle();
         expect(root.textContent).toContain("home page");
         expect(root.textContent).not.toContain("loading overlay");
@@ -134,7 +133,7 @@ describe(async, () => {
         expect(chromeNode !== undefined && faded?.contains(chromeNode)).toBe(false);
         expect(faded?.parentElement?.getAttribute("aria-busy")).toBe("true");
 
-        account.resolve(Account);
+        account.resolve({Account});
         await settle();
         expect(root.textContent).toContain("chrome");
         expect(root.textContent).toContain("account page");
@@ -149,8 +148,8 @@ describe(async, () => {
         setup();
         const root = mount(
             "/account",
-            () => Promise.resolve(Home),
-            () => Promise.resolve(Account)
+            () => Promise.resolve({Home}),
+            () => Promise.resolve({Account})
         );
         await settle();
         expect(root.textContent).toContain("chrome");
@@ -161,7 +160,7 @@ describe(async, () => {
 
     it("renders a named page that receives props", async () => {
         setup();
-        const Center = async(() => Promise.resolve(AccountCenter));
+        const Center = lazy(() => Promise.resolve({AccountCenter}), {export: "AccountCenter"});
         window.history.pushState({}, "", "/");
         const Router = createRouter({
             routes: [

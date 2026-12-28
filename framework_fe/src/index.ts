@@ -6,7 +6,6 @@ export {type ExceptionHandler, setupExceptionHandler} from "./http/setupExceptio
 export {upload} from "./http/upload";
 export {Logger} from "./logger/Logger";
 export {AsyncContent, type AsyncContentProps} from "./solid/AsyncContent";
-export {async} from "./solid/async";
 export {createLocale, type LocaleState, type Locales} from "./solid/createLocale";
 export {createTheme, type ThemeState} from "./solid/createTheme";
 export {Loading} from "./solid/decorator/Loading";

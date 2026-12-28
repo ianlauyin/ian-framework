@@ -1,3 +1,4 @@
+pub mod constant;
 mod export;
 pub mod ext;
 
@@ -5,27 +6,24 @@ use std::path::Path;
 
 use oxc_allocator::Allocator;
 use oxc_ast::AstKind;
-use oxc_ast::ast::BindingIdentifier;
 use oxc_ast::ast::BindingPattern;
 use oxc_ast::ast::Class;
 use oxc_ast::ast::ClassBody;
 use oxc_ast::ast::ClassElement;
 use oxc_ast::ast::Declaration;
-use oxc_ast::ast::Expression;
 use oxc_ast::ast::Function;
-use oxc_ast::ast::IdentifierReference;
 use oxc_ast::ast::ImportDeclaration;
 use oxc_ast::ast::PropertyKey;
 use oxc_ast::ast::Statement;
 use oxc_ast::ast::StringLiteral;
 use oxc_ast::ast::VariableDeclarationKind;
-use oxc_ast::ast::VariableDeclarator;
 use oxc_parser::Parser;
 use oxc_semantic::Semantic;
 use oxc_semantic::SemanticBuilder;
-use oxc_semantic::SymbolId;
 use oxc_span::GetSpan;
 use oxc_span::SourceType;
+
+use crate::file::ts::constant::Const;
 
 thread_local! {
     // The allocator owns the source text and the tree of each file. It is leaked, so that each tree has the `'static`
@@ -38,14 +36,6 @@ thread_local! {
 pub struct TsFile {
     pub semantic: Semantic<'static>,
     pub is_tsx: bool,
-}
-
-/// A name of a top-level `const` with a value.
-pub struct Const<'a> {
-    pub exported: bool,
-    pub declarator: &'a VariableDeclarator<'static>,
-    pub id: &'a BindingIdentifier<'static>,
-    pub value: &'a Expression<'static>,
 }
 
 impl TsFile {
@@ -128,10 +118,14 @@ impl TsFile {
 
     /// All `export function X(): JSX.Element {}`.
     ///
-    /// `function-form` and `component-signature` make each component have this form: a function declaration with its return type.
+    /// `no-assigned-function` and `component-signature` make each component have this form: a function declaration with its return type.
     pub fn exported_components(&self) -> impl Iterator<Item = &Function<'static>> {
-        self.functions()
-            .filter_map(|(exported, function)| (exported && self.return_type(function) == Some("JSX.Element")).then_some(function))
+        self.functions().filter_map(|(exported, function)| (exported && self.is_component(function)).then_some(function))
+    }
+
+    /// If the function declares the return type `JSX.Element`.
+    pub fn is_component(&self, function: &Function<'static>) -> bool {
+        self.return_type(function) == Some("JSX.Element")
     }
 
     /// The name of the only exported component. The file can also have different exports.
@@ -160,28 +154,6 @@ impl TsFile {
         })
     }
 
-    /// The path literal of each import, each export with `from`, and each `import("./x")`.
-    ///
-    /// Returns `(is_type, literal)` for each one. `is_type` is true for `import type` and `export type`.
-    pub fn import_sources(&self) -> impl Iterator<Item = (bool, &'static StringLiteral<'static>)> {
-        self.semantic.nodes().iter().filter_map(|node| {
-            let kind = node.kind();
-            if let AstKind::ImportDeclaration(import) = kind {
-                Some((import.import_kind.is_type(), &import.source))
-            } else if let AstKind::ExportFromDeclaration(export) = kind {
-                Some((export.export_kind.is_type(), &export.source))
-            } else if let AstKind::ExportAllDeclaration(export) = kind {
-                Some((export.export_kind.is_type(), &export.source))
-            } else if let AstKind::ImportExpression(import) = kind
-                && let Expression::StringLiteral(literal) = &import.source
-            {
-                Some((false, &**literal))
-            } else {
-                None
-            }
-        })
-    }
-
     /// The source text of the node.
     pub fn text(&self, node: &impl GetSpan) -> &'static str {
         node.span().source_text(self.semantic.source_text())
@@ -190,11 +162,6 @@ impl TsFile {
     /// The return type as written, such as `JSX.Element`.
     pub fn return_type(&self, function: &Function<'static>) -> Option<&'static str> {
         Some(self.text(&function.return_type.as_ref()?.type_annotation))
-    }
-
-    /// The symbol that the reference reads. `None` for a name that the file does not declare, such as `setTimeout`.
-    pub fn symbol(&self, reference: &IdentifierReference) -> Option<SymbolId> {
-        self.semantic.scoping().get_reference(reference.reference_id.get()?).symbol_id()
     }
 
     /// Returns the source text between the quotes. Escapes stay as written.
@@ -206,7 +173,7 @@ impl TsFile {
     pub fn property_name(&self, key: &PropertyKey<'static>) -> Option<&'static str> {
         if let PropertyKey::StaticIdentifier(identifier) = key {
             Some(identifier.name.as_str())
-        } else if let PropertyKey::StringLiteral(literal) = key {
+        } else if let PropertyKey::StaticStringLiteral(literal) = key {
             Some(self.string(literal))
         } else {
             None
@@ -229,8 +196,6 @@ impl TsFile {
 mod tests {
     use std::path::Path;
 
-    use oxc_ast::AstKind;
-
     use super::TsFile;
 
     #[test]
@@ -248,45 +213,76 @@ mod tests {
     }
 
     #[test]
-    fn symbol_is_only_of_a_name_that_the_file_declares() {
-        let file = TsFile::parse(Path::new("a.ts"), "const a = 1;\na;\nb;").unwrap();
-        let symbols: Vec<bool> = file
-            .semantic
-            .nodes()
-            .iter()
-            .filter_map(|node| {
-                if let AstKind::IdentifierReference(reference) = node.kind() {
-                    Some(file.symbol(reference).is_some())
-                } else {
-                    None
-                }
-            })
-            .collect();
-        assert_eq!(symbols, [true, false]);
-    }
-
-    #[test]
-    fn import_sources_are_the_paths_of_imports_and_exports() {
-        let source = "\
-import {a} from \"a\";
-import type {B} from \"b\";
-export {c} from \"c\";
-export type {D} from \"d\";
-export * from \"e\";
-const f = () => import(\"f\");
-const g = import(f);
-export {f};
-";
-        let file = TsFile::parse(Path::new("a.ts"), source).unwrap();
-        let sources: Vec<_> = file.import_sources().map(|(is_type, literal)| (is_type, file.string(literal))).collect();
-        assert_eq!(sources, [(false, "a"), (true, "b"), (false, "c"), (true, "d"), (false, "e"), (false, "f")]);
-    }
-
-    #[test]
     fn position_is_the_line_and_the_column_in_characters_from_one() {
         let file = TsFile::parse(Path::new("a.ts"), "ab\néc\n").unwrap();
         let positions = [0, 1, 2, 3, 5, 6, 7].map(|offset| file.position(offset));
         assert_eq!(positions, [(1, 1), (1, 2), (1, 3), (2, 1), (2, 2), (2, 3), (3, 1)]);
         assert_eq!(file.semantic.source_text(), "ab\néc\n");
+    }
+
+    #[test]
+    fn declarations_and_functions_are_only_at_the_top_level() {
+        let file = TsFile::parse(Path::new("a.ts"), "export function a() { function b() {} }\nfunction c() {}\nexport class D {}\nc();").unwrap();
+        assert_eq!(file.declarations().map(|(exported, _)| exported).collect::<Vec<_>>(), [true, false, true]);
+        let functions: Vec<_> = file.functions().map(|(exported, function)| (exported, function.id.as_ref().unwrap().name.as_str())).collect();
+        assert_eq!(functions, [(true, "a"), (false, "c")]);
+    }
+
+    #[test]
+    fn consts_have_a_name_and_a_value() {
+        let source = "export const a = 1, b = 2;\nconst {c} = d;\nlet e = 1;\ndeclare const f: number;\nconst g = 1;";
+        let file = TsFile::parse(Path::new("a.ts"), source).unwrap();
+        let consts: Vec<_> = file.consts().map(|constant| (constant.exported, constant.id.name.as_str())).collect();
+        assert_eq!(consts, [(true, "a"), (true, "b"), (false, "g")]);
+    }
+
+    #[test]
+    fn exported_static_classes_have_only_static_members() {
+        let source = "\
+export class A { static a = 1; static b() {} }
+class B { static a = 1; }
+export class C { static a = 1; b() {} }
+export class D {}
+";
+        let file = TsFile::parse(Path::new("a.ts"), source).unwrap();
+        assert_eq!(file.exported_static_classes().map(|(_, name)| name).collect::<Vec<_>>(), ["A"]);
+        assert_eq!(file.class_bodies().count(), 4);
+    }
+
+    #[test]
+    fn is_component_reads_only_the_return_type_as_written() {
+        let file = TsFile::parse(Path::new("a.tsx"), "function A(): JSX.Element {}\nfunction b(): JSXElement {}\nfunction c() {}").unwrap();
+        assert_eq!(file.functions().map(|(_, function)| file.is_component(function)).collect::<Vec<_>>(), [true, false, false]);
+    }
+
+    #[test]
+    fn only_component_is_the_name_of_one_exported_component() {
+        let only = |source: &str| TsFile::parse(Path::new("a.tsx"), source).unwrap().only_component();
+        let component = "export function A(): JSX.Element {}\n";
+        assert_eq!(only(&format!("{component}function B(): JSX.Element {{}}\nexport function c(): string {{}}\n")), Some("A"));
+        assert_eq!(only(&format!("{component}export function B(): JSX.Element {{}}\n")), None);
+        assert_eq!(only(""), None);
+    }
+
+    #[test]
+    fn only_export_is_the_name_of_the_export() {
+        let only = |source: &str| TsFile::parse(Path::new("a.ts"), source).unwrap().only_export();
+        assert_eq!(only("export class A {}\nexport type B = 1;"), Some("A"));
+        assert_eq!(only("export class A {}\nexport const b = 1;"), None);
+        assert_eq!(only("export const b = 1;"), None);
+    }
+
+    #[test]
+    fn imports_have_the_path_between_the_quotes() {
+        let file = TsFile::parse(Path::new("a.ts"), "import \"./a.css\";\nimport {b} from 'b';\nexport {c} from \"c\";").unwrap();
+        assert_eq!(file.imports().map(|(_, path)| path).collect::<Vec<_>>(), ["./a.css", "b"]);
+    }
+
+    #[test]
+    fn property_name_is_only_of_a_plain_key() {
+        let file = TsFile::parse(Path::new("a.ts"), "class A { a = 1; \"b\" = 2; #c = 3; [d] = 4; }").unwrap();
+        let body = file.class_bodies().next().unwrap();
+        let names: Vec<_> = body.body.iter().map(|member| file.property_name(member.property_key().unwrap())).collect();
+        assert_eq!(names, [Some("a"), Some("b"), None, None]);
     }
 }

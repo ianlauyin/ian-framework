@@ -1,4 +1,4 @@
-use ian_lint::css::nested_selector;
+use ian_lint::rule::css::nested_selector;
 
 use crate::support::FOOTER;
 use crate::support::check;

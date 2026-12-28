@@ -10,6 +10,8 @@ pub enum Case {
     Camel,
     /// `draw-item`.
     Kebab,
+    /// `draw_item`.
+    Snake,
 }
 
 impl Case {
@@ -23,7 +25,7 @@ impl Case {
             }
             Self::Pascal => first.is_ascii_uppercase() && is_alphanumeric,
             Self::Camel => first.is_ascii_lowercase() && is_alphanumeric,
-            Self::Kebab => name == self.convert(name),
+            Self::Kebab | Self::Snake => name == self.convert(name),
         }
     }
 
@@ -33,6 +35,7 @@ impl Case {
             Self::Pascal => "`PascalCase`",
             Self::Camel => "`camelCase`",
             Self::Kebab => "`kebab-case`",
+            Self::Snake => "`snake_case`",
         }
     }
 
@@ -62,6 +65,7 @@ impl Case {
         match self {
             Self::AllUpper => lower_words.join("_").to_ascii_uppercase(),
             Self::Kebab => lower_words.join("-"),
+            Self::Snake => lower_words.join("_"),
             Self::Pascal | Self::Camel => {
                 let mut out = String::new();
                 for (index, word) in lower_words.iter().enumerate() {
@@ -92,6 +96,7 @@ mod tests {
         assert_eq!(matching(Case::Pascal, &["DrawItem", "A", "drawItem", "Draw_Item", ""]), [true, true, false, false, false]);
         assert_eq!(matching(Case::Camel, &["drawItem", "a1", "DrawItem", "draw-item", ""]), [true, true, false, false, false]);
         assert_eq!(matching(Case::Kebab, &["draw-item", "item2", "drawItem", "draw_item", ""]), [true, true, false, false, false]);
+        assert_eq!(matching(Case::Snake, &["draw_item", "item2", "drawItem", "draw-item", ""]), [true, true, false, false, false]);
     }
 
     #[test]
@@ -101,6 +106,10 @@ mod tests {
         assert_eq!(convert("DRAW_ITEM"), ["DRAW_ITEM", "DrawItem", "drawItem", "draw-item"]);
         assert_eq!(convert("draw-item.util"), ["DRAW_ITEM_UTIL", "DrawItemUtil", "drawItemUtil", "draw-item-util"]);
         assert_eq!(convert("$store"), ["STORE", "Store", "store", "store"]);
+        assert_eq!(
+            ["drawItem", "DRAW_ITEM", "draw-item.util", "HTTPServer"].map(|name| Case::Snake.convert(name)),
+            ["draw_item", "draw_item", "draw_item_util", "http_server"]
+        );
     }
 
     #[test]

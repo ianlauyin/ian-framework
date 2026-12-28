@@ -9,7 +9,7 @@ use crate::file_tree::FileTree;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub struct Rule {
     pub id: &'static str,
-    /// Why the rule exists. A rule of Biome or Stylelint has none.
+    /// Why the rule exists. A rule of Biome has none.
     pub reason: Option<&'static str>,
 }
 
@@ -26,7 +26,7 @@ pub type CssDiagnose = fn(&Path, &CssFile) -> Vec<Diagnostic>;
 pub type RsDiagnose = fn(&Path, &RsFile) -> Vec<Diagnostic>;
 pub type TsDiagnose = fn(&Path, &TsFile) -> Vec<Diagnostic>;
 
-/// A set of rules: the shared rules, or the rules that one linter adds to them.
+/// The rules of one linter: the shared rules that it uses, and its own rules.
 ///
 /// Each path that a rule gets is relative to the folder of the side: the package folder or the crate folder.
 #[derive(Default)]

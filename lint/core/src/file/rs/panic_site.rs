@@ -1,12 +1,11 @@
-use proc_macro2::LineColumn;
 use syn::Expr;
 use syn::ExprCall;
 use syn::ExprMethodCall;
 use syn::Ident;
 use syn::Macro;
-use syn::spanned::Spanned as _;
 
 use crate::file::rs::node::Node;
+use crate::file::rs::position::SpannedExt as _;
 
 const METHODS: &[&str] = &["unwrap", "expect", "unwrap_err", "expect_err", "unwrap_unchecked"];
 const MACROS: &[&str] = &["panic", "unreachable", "todo", "unimplemented", "assert", "assert_eq", "assert_ne"];
@@ -21,7 +20,8 @@ pub enum PanicCause {
 
 /// Code that can stop the process.
 pub struct PanicSite {
-    pub at: LineColumn,
+    pub line: u32,
+    pub column: u32,
     pub cause: PanicCause,
 }
 
@@ -31,10 +31,14 @@ impl PanicSite {
             Node::MethodCall(call) => Self::of_method_call(call),
             Node::Call(call) => Self::of_path_call(call),
             Node::Macro { mac, .. } => Self::of_macro(mac),
-            Node::Index(index) => Some(Self {
-                at: index.index.span().start(),
-                cause: PanicCause::Index,
-            }),
+            Node::Index(index) => {
+                let (line, column) = index.index.position();
+                Some(Self {
+                    line,
+                    column,
+                    cause: PanicCause::Index,
+                })
+            }
             Node::Items(_) | Node::Attribute(..) | Node::Use(_) | Node::Path(_) | Node::Const(_) => None,
         }
     }
@@ -62,8 +66,10 @@ impl PanicSite {
     }
 
     fn call(name: &Ident, text: String) -> Self {
+        let (line, column) = name.position();
         Self {
-            at: name.span().start(),
+            line,
+            column,
             cause: PanicCause::Call(text),
         }
     }
@@ -72,24 +78,27 @@ impl PanicSite {
 #[cfg(test)]
 mod tests {
     use super::PanicCause;
+    use super::PanicSite;
 
     use crate::file::rs::RsFile;
 
     /// The line and the name of each site. The name of an index is `[]`.
-    fn sites(source: &str) -> Vec<(usize, String)> {
+    fn sites(source: &str) -> Vec<(u32, String)> {
         let file = RsFile::parse(source).unwrap();
-        file.panic_sites()
+        file.nodes
+            .iter()
+            .filter_map(PanicSite::of_node)
             .map(|site| {
                 let name = match site.cause {
                     PanicCause::Call(name) => name,
                     PanicCause::Index => "[]".to_owned(),
                 };
-                (site.at.line, name)
+                (site.line, name)
             })
             .collect()
     }
 
-    fn assert_sites(source: &str, expected: &[(usize, &str)]) {
+    fn assert_sites(source: &str, expected: &[(u32, &str)]) {
         let expected: Vec<_> = expected.iter().map(|(line, name)| (*line, (*name).to_owned())).collect();
         assert_eq!(sites(source), expected);
     }
@@ -160,23 +169,6 @@ fn run(value: Option<u8>) -> u8 {
     let _ = value.unwrap_or_default();
     debug_assert!(value.is_some());
     value.map_or(0, |value| value)
-}
-";
-        assert_sites(source, &[]);
-    }
-
-    #[test]
-    fn a_panic_in_a_const_item_is_not_found() {
-        let source = "\
-const LIMIT: u8 = match checked() {
-    Some(limit) => limit,
-    None => panic!(\"the limit is out of range\"),
-};
-
-struct App;
-
-impl App {
-    const SIZE: u8 = checked().unwrap();
 }
 ";
         assert_sites(source, &[]);

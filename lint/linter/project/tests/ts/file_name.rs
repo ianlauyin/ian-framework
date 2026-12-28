@@ -1,38 +1,51 @@
-use ian_lint::ts::file_name;
+use ian_lint::rule::ts::file_name;
 
 use crate::support::check;
 
-const COMPONENT: &str = "export function Login(): JSX.Element {\n    return <div />;\n}";
-
 #[test]
-fn ajax_file_has_a_snake_case_name() {
-    for path in ["src/util/ajax/api/client_group.ts", "src/util/ajax/api/team/member_invite.ts", "src/util/ajax/view/client_view.ts"] {
-        assert!(check(path, file_name::diagnose, "export interface A {}").is_empty(), "{path}");
+fn ajax_file_is_not_checked() {
+    for path in ["src/util/ajax/shared_type.ts", "src/util/ajax/api/client-group.ts", "src/util/ajax/view/clientView.ts"] {
+        assert!(check(path, file_name::diagnose, "export function other(): void {}").is_empty(), "{path}");
     }
-    assert_eq!(
-        check("src/util/ajax/api/client-group.ts", file_name::diagnose, "export function clientGroupAjax(): void {}"),
-        ["1 The file name `client-group` is not `snake_case`. | Give the file the name of the Rust file that it copies."]
-    );
-    assert_eq!(check("src/util/ajax/view/clientView.ts", file_name::diagnose, "").len(), 1);
-    // `shared-type.ts` is not a copy of a Rust file.
-    assert!(check("src/util/ajax/shared-type.ts", file_name::diagnose, "").is_empty());
-    assert_eq!(check("src/util/ajax/shared_type.ts", file_name::diagnose, "").len(), 1);
 }
 
 #[test]
-fn name_that_a_different_rule_gives_is_not_checked() {
-    assert!(check("src/module/client-detail/index.ts", file_name::diagnose, "export class ClientDetailModule {}").is_empty());
-    assert!(check("src/i18n/zh-Hans/index.ts", file_name::diagnose, "export const ZH_HANS = {};").is_empty());
-    assert!(check("src/page/login/Main/index.tsx", file_name::diagnose, COMPONENT).is_empty());
-    assert!(check("src/page/user-layout/home/index.tsx", file_name::diagnose, COMPONENT).is_empty());
+fn index_file_is_not_checked() {
+    let paths = [
+        "src/index.tsx",
+        "src/module/client-detail/index.ts",
+        "src/i18n/zh-Hans/index.ts",
+        "src/util/game-logo/index.ts",
+        "src/component/Button/index.tsx",
+        "src/page/login/Main/index.tsx",
+    ];
+    for path in paths {
+        assert!(errors(path, "export function Other(): JSX.Element {}").is_empty(), "{path}");
+    }
+}
+
+#[test]
+fn component_has_the_name_of_its_file() {
+    // The folder of the file has no effect.
+    for path in ["src/page/login/Main/Button.tsx", "src/component/Dialog/Button.tsx", "src/util/Button.tsx"] {
+        assert!(errors(path, "export function Button(): JSX.Element {}").is_empty(), "{path}");
+        assert_eq!(
+            errors(path, "export function Other(): JSX.Element {}\nfunction Button(): JSX.Element {}"),
+            ["1 The file exports a component, but not a component with the name `Button`. | Rename the file to the name of its main component, and update the imports."],
+            "{path}"
+        );
+    }
+}
+
+#[test]
+fn file_with_no_exported_component_is_not_a_component() {
+    for path in ["src/page/login/Main/column.tsx", "src/component/Table/column.tsx"] {
+        assert!(errors(path, "export const COLUMNS = [];\nfunction Cell(): JSX.Element {}").is_empty(), "{path}");
+    }
 }
 
 #[test]
 fn each_other_file_has_the_name_of_its_export() {
-    assert_eq!(
-        check("src/page/login/Main/Form/index.tsx", file_name::diagnose, COMPONENT),
-        ["1 The file exports only `Login`, but the folder name is `Form`. | Rename the folder to `Login`, and update the imports."]
-    );
     assert_eq!(check("src/module/client-detail/type.ts", file_name::diagnose, "export class ClientDetail {}").len(), 1);
     assert_eq!(check("src/i18n/zh-Hans/page/toolMeta.ts", file_name::diagnose, "").len(), 1);
     assert_eq!(check("src/util/toolMeta.ts", file_name::diagnose, "").len(), 1);
@@ -78,15 +91,21 @@ fn name_of_one_class_or_function_fails() {
 fn kebab_case_fails() {
     assert_eq!(
         errors("src/util/Logger.ts", "export const LOGGER = {};"),
-        ["1 The file name `Logger` is not `kebab-case`, and the file does not export only one class, function or component. | Rename the file to `logger`, and update the imports."]
+        [
+            "1 The file name `Logger` is not `kebab-case`. Only a file that exports a component, or only one class or function, has the name of that export. | Rename the file to `logger`, and update the imports."
+        ]
     );
     assert_eq!(
         errors("src/game/AutobetUtil.ts", "export class AutobetUtil {}\nexport const AutobetGeneratorMode = {};"),
-        ["1 The file name `AutobetUtil` is not `kebab-case`, and the file does not export only one class, function or component. | Rename the file to `autobet-util`, and update the imports."]
+        [
+            "1 The file name `AutobetUtil` is not `kebab-case`. Only a file that exports a component, or only one class or function, has the name of that export. | Rename the file to `autobet-util`, and update the imports."
+        ]
     );
     assert_eq!(
         errors("src/bonus/BonusPlan.ts", "export type BonusPlan = {};"),
-        ["1 The file name `BonusPlan` is not `kebab-case`, and the file does not export only one class, function or component. | Rename the file to `bonus-plan`, and update the imports."]
+        [
+            "1 The file name `BonusPlan` is not `kebab-case`. Only a file that exports a component, or only one class or function, has the name of that export. | Rename the file to `bonus-plan`, and update the imports."
+        ]
     );
     assert_eq!(errors("src/game/ChatGPTPick.ts", "export * from \"./pick\";").len(), 1);
     assert!(errors("src/game/ChatGPTPick.ts", "export * from \"./pick\";")[0].contains("`chat-gpt-pick`"));
@@ -101,49 +120,24 @@ fn file_with_no_declared_export_is_kebab_case() {
 }
 
 #[test]
-fn folder_of_an_index_file_has_the_name_of_one_class_or_function() {
-    assert!(errors("src/component/Footer/index.tsx", "export function Footer(): JSX.Element {\n    return <div />;\n}").is_empty());
-    assert!(errors("src/component/PopupUtil/index.tsx", "export class PopupUtil {}").is_empty());
-    assert!(errors("src/util/gameLogo/index.ts", "export function gameLogo() {}").is_empty());
-    assert_eq!(
-        errors("src/util/game-logo/index.ts", "export function gameLogo() {}"),
-        ["1 The file exports only `gameLogo`, but the folder name is `game-logo`. | Rename the folder to `gameLogo`, and update the imports."]
-    );
-    assert_eq!(errors("src/component/Header/index.tsx", "export function Footer(): JSX.Element {\n    return <div />;\n}").len(), 1);
-}
-
-#[test]
-fn folder_of_a_different_index_file_is_kebab_case() {
-    assert!(errors("src/index.tsx", "setup();").is_empty());
-    assert!(errors("src/util/vip-image/index.ts", "export const A = 1;").is_empty());
-    assert_eq!(
-        errors("src/component/PopupUtil/index.tsx", "export function showOrder() {}\nexport function showNotification() {}"),
-        ["1 The folder name `PopupUtil` is not `kebab-case`, and the file does not export only one class, function or component. | Rename the folder to `popup-util`, and update the imports."]
-    );
-}
-
-#[test]
-fn name_of_one_component_with_different_exports() {
+fn component_file_can_have_different_exports() {
     let toast = "export class ToastUtil {}\nexport function Toast(): JSX.Element {\n    return <div />;\n}";
-    assert!(errors("src/component/Toast/index.tsx", toast).is_empty());
     assert!(errors("src/component/Toast.tsx", toast).is_empty());
-    assert_eq!(
-        errors("src/component/toast-item/index.tsx", toast),
-        ["1 The file exports only one component, `Toast`, but the folder name is `toast-item`. | Rename the folder to `Toast`, and update the imports."]
-    );
+    assert_eq!(errors("src/component/toast-item.tsx", toast).len(), 1);
+    assert_eq!(errors("src/component/ToastUtil.tsx", toast).len(), 1);
 }
 
 #[test]
-fn more_than_one_component_is_kebab_case() {
+fn file_with_more_than_one_component_has_the_name_of_one_component() {
     let frame = "export function Frame(): JSX.Element {\n    return <div />;\n}\nexport function Row(): JSX.Element {\n    return <div />;\n}";
-    assert!(errors("src/component/frame/index.tsx", frame).is_empty());
-    assert!(errors("src/component/frame-part.tsx", frame).is_empty());
-    assert_eq!(errors("src/component/Frame/index.tsx", frame).len(), 1);
+    assert!(errors("src/component/Frame.tsx", frame).is_empty());
+    assert!(errors("src/component/Row.tsx", frame).is_empty());
+    assert_eq!(errors("src/component/frame-part.tsx", frame).len(), 1);
 }
 
 #[test]
 fn return_type_tells_a_component_from_a_different_function() {
-    assert_eq!(errors("src/component/Toast.tsx", "export class ToastUtil {}\nexport function Toast() {}").len(), 1);
+    assert_eq!(errors("src/util/Toast.tsx", "export class ToastUtil {}\nexport function Toast() {}").len(), 1);
     let toast = "export function Toast(): JSX.Element {}\nexport function Decorator(): void {}";
-    assert!(errors("src/component/Toast.tsx", toast).is_empty());
+    assert!(errors("src/util/Toast.tsx", toast).is_empty());
 }

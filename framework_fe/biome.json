@@ -67,9 +67,12 @@
         }
     },
     "linter": {
-        "includes": ["**/*.ts", "**/*.tsx", "!**/*.config.*"],
+        "includes": ["**/*.ts", "**/*.tsx", "**/*.css", "!**/*.config.*"],
         "rules": {
             "preset": "none",
+            "a11y": {
+                "useGenericFontNames": "on"
+            },
             "complexity": {
                 "noAdjacentSpacesInRegex": "on",
                 "noArguments": "on",
@@ -82,6 +85,7 @@
                 "noExtraBooleanCast": "on",
                 "noFlatMapIdentity": "on",
                 "noImplicitCoercions": "on",
+                "noImportantStyles": "on",
                 "noPlaywrightUselessAwait": "on",
                 "noRedundantDefaultExport": "on",
                 "noThisInStatic": "on",
@@ -133,7 +137,11 @@
                 "noInnerDeclarations": "on",
                 "noInvalidBuiltinInstantiation": "on",
                 "noInvalidConstructorSuper": "on",
+                "noInvalidDirectionInLinearGradient": "on",
+                "noInvalidGridAreas": "on",
+                "noInvalidPositionAtImportRule": "on",
                 "noInvalidUseBeforeDeclaration": "on",
+                "noMissingVarFunction": "on",
                 "noNodejsModules": "on",
                 "noNonoctalDecimalEscape": "on",
                 "noPlaywrightMissingAwait": "on",
@@ -145,6 +153,14 @@
                 "noStringCaseMismatch": "on",
                 "noSwitchDeclarations": "on",
                 "noUndeclaredVariables": "on",
+                "noUnknownFunction": "on",
+                "noUnknownMediaFeatureName": "on",
+                "noUnknownProperty": "on",
+                "noUnknownPseudoClass": "on",
+                "noUnknownPseudoElement": "on",
+                "noUnknownTypeSelector": "on",
+                "noUnknownUnit": "on",
+                "noUnmatchableAnbSelector": "on",
                 "noUnreachable": "on",
                 "noUnreachableSuper": "on",
                 "noUnsafeFinally": "on",
@@ -193,6 +209,12 @@
                 "noPromiseExecutorReturn": "error",
                 "noReturnArrayPush": "error",
                 "noReturnInFinally": "error",
+                "noShortTimeValues": {
+                    "level": "error",
+                    "options": {
+                        "minimum": 100
+                    }
+                },
                 "noThisOutsideOfClass": "error",
                 "noUnmodifiedLoopCondition": "error",
                 "noUnreadableIife": "error",
@@ -207,7 +229,9 @@
                 "useBetterDomTraversing": "error",
                 "useBigintLiterals": "error",
                 "useBlockStatementOverIife": "error",
+                "useConsistentFontWeightNotation": "error",
                 "useConsistentJsonFileRead": "error",
+                "useConsistentLightnessNotation": "error",
                 "useFlatMathMinMax": "error",
                 "useIteratorZip": "error",
                 "useMathAbs": "error",
@@ -327,10 +351,6 @@
                             {
                                 "group": ["**/index", "!./index", "!../index", "!../../index"],
                                 "message": "Remove the '/index' at the end of the import path"
-                            },
-                            {
-                                "group": ["../../../**"],
-                                "message": "Do not use '../../../' imports. Import from the src root instead"
                             }
                         ]
                     }
@@ -403,13 +423,19 @@
                 "noDeprecatedImports": "on",
                 "noDocumentCookie": "on",
                 "noDoubleEquals": "error",
+                "noDuplicateAtImportRules": "on",
                 "noDuplicateCase": "on",
                 "noDuplicateClassMembers": "on",
+                "noDuplicateCustomProperties": "on",
                 "noDuplicateElseIf": "on",
+                "noDuplicateFontNames": "on",
                 "noDuplicateJsxProps": "on",
                 "noDuplicateObjectKeys": "on",
                 "noDuplicateParameters": "on",
+                "noDuplicateSelectors": "on",
+                "noDuplicateSelectorsKeyframeBlock": "on",
                 "noDuplicateTestHooks": "on",
+                "noEmptyBlock": "on",
                 "noEmptyInterface": "on",
                 "noEmptySource": "on",
                 "noEqualsToNull": "on",
@@ -427,6 +453,7 @@
                 "noImplicitAnyLet": "on",
                 "noImportAssign": "on",
                 "noImportCycles": "on",
+                "noImportantInKeyframe": "on",
                 "noIrregularWhitespace": "on",
                 "noLabelVar": "on",
                 "noLoopFunc": "on",
@@ -450,6 +477,7 @@
                 "noReturnAssign": "on",
                 "noSelfCompare": "on",
                 "noShadowRestrictedNames": "on",
+                "noShorthandPropertyOverrides": "on",
                 "noSkippedTests": "on",
                 "noSparseArray": "on",
                 "noSuspiciousSemicolonInJsx": "on",
@@ -457,6 +485,7 @@
                 "noThenProperty": "on",
                 "noTsIgnore": "on",
                 "noUndeclaredEnvVars": "on",
+                "noUnknownAtRules": "on",
                 "noUnsafeDeclarationMerging": "on",
                 "noUnsafeNegation": "on",
                 "noUnusedExpressions": "on",

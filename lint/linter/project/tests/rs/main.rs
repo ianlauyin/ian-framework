@@ -1,4 +1,13 @@
-#![allow(clippy::expect_used, clippy::tests_outside_test_module, reason = "An integration test file is a test module.")]
+#![allow(
+    clippy::expect_used,
+    clippy::unwrap_used,
+    clippy::indexing_slicing,
+    clippy::tests_outside_test_module,
+    reason = "An integration test file is a test module."
+)]
 
+mod config_access;
 mod no_comment;
+mod no_panic;
+mod ops_import;
 pub(crate) mod support;

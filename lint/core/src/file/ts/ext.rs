@@ -1,20 +1,7 @@
 use oxc_ast::ast::ClassElement;
-use oxc_ast::ast::JSXAttribute;
-use oxc_ast::ast::JSXAttributeItem;
-use oxc_ast::ast::JSXOpeningElement;
+use oxc_ast::ast::Expression;
 use oxc_ast::ast::PropertyKey;
 use oxc_ast::ast::TSAccessibility;
-
-pub trait JsxOpeningElementExt<'a> {
-    /// The attribute `name` of the tag. A spread is not read.
-    fn attribute(&self, name: &str) -> Option<&JSXAttribute<'a>>;
-}
-
-impl<'a> JsxOpeningElementExt<'a> for JSXOpeningElement<'a> {
-    fn attribute(&self, name: &str) -> Option<&JSXAttribute<'a>> {
-        self.attributes.iter().filter_map(JSXAttributeItem::as_attribute).find(|attribute| attribute.is_identifier(name))
-    }
-}
 
 pub trait ClassElementExt {
     /// `private a` or `#a`.
@@ -27,14 +14,16 @@ impl ClassElementExt for ClassElement<'_> {
     }
 }
 
-pub trait StrExt {
-    /// `useMain`, but not `user` or `use`.
-    fn is_hook_name(&self) -> bool;
+pub trait ExpressionExt {
+    /// A function expression or an arrow function, also in parentheses or in a type cast: `(() => {}) as A`.
+    ///
+    /// `Expression::is_function` of oxc does not look into parentheses or a type cast.
+    fn is_function_value(&self) -> bool;
 }
 
-impl StrExt for str {
-    fn is_hook_name(&self) -> bool {
-        self.strip_prefix("use").is_some_and(|rest| rest.starts_with(|c: char| c.is_ascii_uppercase()))
+impl ExpressionExt for Expression<'_> {
+    fn is_function_value(&self) -> bool {
+        matches!(self.get_inner_expression(), Self::FunctionExpression(_) | Self::ArrowFunctionExpression(_))
     }
 }
 
@@ -42,26 +31,10 @@ impl StrExt for str {
 mod tests {
     use std::path::Path;
 
-    use oxc_ast::AstKind;
-
     use super::ClassElementExt;
-    use super::JsxOpeningElementExt as _;
-    use super::StrExt;
+    use super::ExpressionExt as _;
 
     use crate::file::ts::TsFile;
-
-    #[test]
-    fn attribute_is_found_by_its_name() {
-        let file = TsFile::parse(Path::new("a.tsx"), "const a = <div {...b} class=\"c\" />;").unwrap();
-        let tag = file
-            .semantic
-            .nodes()
-            .iter()
-            .find_map(|node| if let AstKind::JSXOpeningElement(tag) = node.kind() { Some(tag) } else { None });
-        let tag = tag.unwrap();
-        assert!(tag.attribute("class").is_some());
-        assert!(tag.attribute("id").is_none());
-    }
 
     #[test]
     fn private_member_has_the_keyword_or_the_hash() {
@@ -72,10 +45,10 @@ mod tests {
     }
 
     #[test]
-    fn hook_name_has_an_upper_case_letter_after_use() {
-        assert_eq!(
-            ["useMain", "useA", "use", "user", "UseMain", "main"].map(StrExt::is_hook_name),
-            [true, true, false, false, false, false]
-        );
+    fn function_value_is_found_in_parentheses_and_in_a_type_cast() {
+        let source = "const a = () => {}, b = function () {}, c = (() => {}), d = (() => {}) as E, f = (() => {}) satisfies G, h = i(() => {}), j = 1;";
+        let file = TsFile::parse(Path::new("a.ts"), source).unwrap();
+        let functions: Vec<bool> = file.consts().map(|constant| constant.value.is_function_value()).collect();
+        assert_eq!(functions, [true, true, true, true, true, false, false]);
     }
 }

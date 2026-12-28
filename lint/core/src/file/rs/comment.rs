@@ -128,3 +128,41 @@ fn quote_end(source: &str, index: usize) -> usize {
 const fn is_name_byte(byte: u8) -> bool {
     byte.is_ascii_alphanumeric() || byte == b'_'
 }
+
+#[cfg(test)]
+mod tests {
+    use super::comments;
+
+    /// `line:column` and the text of each comment.
+    fn found(source: &str) -> Vec<String> {
+        comments(source).iter().map(|comment| format!("{}:{}{}", comment.line, comment.column, comment.text)).collect()
+    }
+
+    #[test]
+    fn a_line_comment_and_a_block_comment_have_a_text_and_a_position() {
+        assert_eq!(found("// a\nlet é = 1; // b\n/* c\n/* d */ */ fn e() {} /* f"), ["1:1 a", "2:12 b", "3:1 c\n/* d */ ", "4:22"]);
+    }
+
+    #[test]
+    fn the_text_of_a_string_and_a_character_is_not_a_comment() {
+        let source = "\
+let a = \"// \\\" // \";
+let b = r#\"// \" // \"#;
+let c = br\"//\";
+let d = ['\"', '\\'', '\\u{2f}', 'é']; // end
+fn e<'a>(a: &'a str) {} // lifetime
+let f = bar\"\"; // name
+";
+        assert_eq!(found(source), ["4:37 end", "5:25 lifetime", "6:16 name"]);
+    }
+
+    #[test]
+    fn a_doc_comment_has_a_doc_mark() {
+        let source = "/// a\n//! b\n/** c */\n/*! d */\n// e\n//// f\n/* g */\n/*** h */\n";
+        let kinds: Vec<_> = comments(source).iter().map(|comment| (comment.is_line, comment.is_doc)).collect();
+        assert_eq!(
+            kinds,
+            [(true, true), (true, true), (false, true), (false, true), (true, false), (true, false), (false, false), (false, false)]
+        );
+    }
+}

@@ -1,17 +1,22 @@
 pub mod comment;
+pub mod derive;
+pub mod exception_call;
+pub mod function;
 pub mod node;
 pub mod panic_site;
+pub mod position;
 pub mod test_item;
 
-use proc_macro2::LineColumn;
 use syn::Item;
 use syn::ItemUse;
 use syn::Path;
 use syn::UseTree;
 
 use crate::file::rs::comment::Comment;
+use crate::file::rs::function::Function;
 use crate::file::rs::node::Node;
 use crate::file::rs::panic_site::PanicSite;
+use crate::file::rs::position::SpannedExt as _;
 use crate::file::rs::test_item::TestModule;
 use crate::file::rs::test_item::extract_tests;
 
@@ -39,20 +44,21 @@ impl RsFile {
         })
     }
 
-    /// The items at the top level of the file.
-    pub fn items(&self) -> &'static [Item] {
-        if let Some(Node::Items(items)) = self.nodes.first() { items } else { &[] }
-    }
-
     /// The items of the file, then the items of each inline module.
     pub fn modules(&self) -> impl Iterator<Item = &'static [Item]> {
         self.nodes.iter().filter_map(|node| if let Node::Items(items) = node { Some(*items) } else { None })
     }
 
-    /// The place of each `use` and each path that starts with `prefix`. The place is the last segment of `prefix`.
+    /// The functions and the methods of the file and of each inline module.
+    pub fn functions(&self) -> impl Iterator<Item = Function> {
+        self.modules().flatten().flat_map(Function::of_item)
+    }
+
+    /// The place of each `use` and each path that starts with `prefix`. The place is the line and the column of the last
+    /// segment of `prefix`.
     ///
     /// A `*` before the end of `prefix` gives no place.
-    pub fn uses_of(&self, prefix: &[&str]) -> Vec<LineColumn> {
+    pub fn uses_of(&self, prefix: &[&str]) -> Vec<(u32, u32)> {
         let mut places = Vec::new();
         for node in &self.nodes {
             if let Node::Path(path) = node {
@@ -65,7 +71,7 @@ impl RsFile {
     }
 
     /// The nodes that are not in a `const` item: the compiler runs the code of a `const` item.
-    pub fn run_time_nodes(&self) -> impl Iterator<Item = &Node> {
+    fn run_time_nodes(&self) -> impl Iterator<Item = &Node> {
         let mut in_const = 0;
         self.nodes.iter().filter(move |node| {
             if in_const > 0 {
@@ -86,16 +92,16 @@ impl RsFile {
 }
 
 /// `std::env::var` starts with `std::env`: the place is `env`.
-fn find_in_path(path: &Path, prefix: &[&str]) -> Option<LineColumn> {
+fn find_in_path(path: &Path, prefix: &[&str]) -> Option<(u32, u32)> {
     if path.segments.len() < prefix.len() || path.segments.iter().zip(prefix).any(|(segment, name)| segment.ident != name) {
         return None;
     }
     let last = path.segments.iter().take(prefix.len()).next_back()?;
-    Some(last.ident.span().start())
+    Some(last.ident.position())
 }
 
 /// `use std::{env, env::var}` has two places for `std::env`.
-fn find_in_use(item: &ItemUse, prefix: &[&str]) -> Vec<LineColumn> {
+fn find_in_use(item: &ItemUse, prefix: &[&str]) -> Vec<(u32, u32)> {
     let mut places = Vec::new();
     // Each entry is a part of the `use` tree, and the names that the part must start with.
     let mut parts = vec![(&item.tree, prefix)];
@@ -115,7 +121,7 @@ fn find_in_use(item: &ItemUse, prefix: &[&str]) -> Vec<LineColumn> {
             continue;
         }
         if rest.is_empty() {
-            places.push(ident.span().start());
+            places.push(ident.position());
         } else if let UseTree::Path(path) = tree {
             parts.push((&path.tree, rest));
         }
@@ -127,8 +133,8 @@ fn find_in_use(item: &ItemUse, prefix: &[&str]) -> Vec<LineColumn> {
 mod tests {
     use super::RsFile;
 
-    fn lines(source: &str) -> Vec<usize> {
-        RsFile::parse(source).unwrap().uses_of(&["std", "env"]).iter().map(|at| at.line).collect()
+    fn lines(source: &str) -> Vec<u32> {
+        RsFile::parse(source).unwrap().uses_of(&["std", "env"]).iter().map(|(line, _)| *line).collect()
     }
 
     #[test]
@@ -165,5 +171,35 @@ fn sample(env: u8) -> u8 {
 }
 ";
         assert!(lines(source).is_empty());
+    }
+
+    #[test]
+    fn panic_sites_skips_the_code_of_a_const_item() {
+        let source = "\
+const LIMIT: u8 = match checked() {
+    Some(limit) => limit,
+    None => panic!(\"the limit is out of range\"),
+};
+
+struct App;
+
+impl App {
+    const SIZE: u8 = checked().unwrap();
+    fn size() -> u8 { checked().unwrap() }
+}
+";
+        let file = RsFile::parse(source).unwrap();
+        assert_eq!(file.panic_sites().map(|site| site.line).collect::<Vec<_>>(), [10]);
+    }
+
+    #[test]
+    fn modules_has_the_items_of_the_file_and_then_of_each_inline_module() {
+        let file = RsFile::parse("mod a { fn b() {} mod c {} }\nmod d;\nfn e() {}\n").unwrap();
+        assert_eq!(file.modules().map(<[_]>::len).collect::<Vec<_>>(), [3, 2, 0]);
+    }
+
+    #[test]
+    fn a_source_that_does_not_parse_is_an_error_with_its_position() {
+        assert!(RsFile::parse("fn a() {}\nfn (").err().is_some_and(|error| error.starts_with("2:4: The file does not parse: ")));
     }
 }

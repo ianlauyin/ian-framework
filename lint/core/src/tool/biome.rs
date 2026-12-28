@@ -1,4 +1,4 @@
-//! Biome lints the TS files. Its configuration is the `biome.json` of the frontend project.
+//! Biome lints the TS files and the CSS files. Its configuration is the `biome.json` of the frontend project.
 
 use std::path::Path;
 use std::path::PathBuf;

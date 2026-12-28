@@ -1,4 +1,4 @@
-use ian_lint::fe_structure::no_lone_index;
+use ian_lint::rule::fe_structure::no_lone_index;
 
 use crate::support::check_sources;
 

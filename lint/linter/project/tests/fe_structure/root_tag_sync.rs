@@ -1,4 +1,4 @@
-use ian_lint::fe_structure::root_tag_sync;
+use ian_lint::rule::fe_structure::root_tag_sync;
 use ian_lint_core::lint::rule::StructureDiagnose;
 
 use crate::support::FOOTER;
@@ -72,7 +72,7 @@ fn tag_of_a_component_of_the_file_is_the_root_tag_of_that_component() {
     let content = |class: &str| {
         format!(
             "{}\nfunction Content(): JSX.Element {{\n    return <div class=\"{class}\" />;\n}}",
-            footer("<MainProvider><Content /></MainProvider>")
+            footer("mainPage.provide(() => <Content />)")
         )
     };
 
@@ -93,12 +93,9 @@ fn tag_of_a_component_of_the_file_is_the_root_tag_of_that_component() {
 }
 
 #[test]
-fn root_selector_is_an_id_or_a_class_name() {
-    let rule = root_tag_sync::diagnose;
+fn root_selector_that_is_not_an_id_or_a_class_name_is_not_checked() {
     let footer_tsx = footer(r#"<div class="main-footer" />"#);
-    let errors = check(FOOTER, rule, "footer { color: red; }", Some(&footer_tsx));
-    assert_eq!(errors.len(), 1);
-    assert!(errors[0].contains("is a tag selector, not an id or a class name"));
+    assert!(check(FOOTER, root_tag_sync::diagnose, "footer { color: red; }", Some(&footer_tsx)).is_empty());
 }
 
 #[test]

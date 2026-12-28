@@ -1,4 +1,4 @@
-use ian_lint_framework_fe::ts::file_name;
+use ian_lint_framework_fe::rule::ts::file_name;
 
 use crate::support::check;
 

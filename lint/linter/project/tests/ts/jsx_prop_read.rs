@@ -1,4 +1,4 @@
-use ian_lint::ts::jsx_prop_read;
+use ian_lint::rule::ts::jsx_prop_read;
 
 use crate::support::COMPONENT;
 use crate::support::check;
@@ -79,7 +79,7 @@ export function Modal(props: Props) {
 }
 
 #[test]
-fn cast_split_props_ternary_or_and_that_reads_its_jsx_prop_again_fails() {
+fn cast_omit_ternary_or_and_that_reads_its_jsx_prop_again_fails() {
     let source = "
 interface Props {
     footer?: JSX.Element;
@@ -88,8 +88,8 @@ function A(props: Props): JSX.Element {
     return <Show when={Boolean(props.footer)}>{props.footer}</Show>;
 }
 function B(props: Props): JSX.Element {
-    const [own, rest] = splitProps(props, [\"footer\"]);
-    return <Show when={!!own.footer}>{own.footer}</Show>;
+    const rest = omit(props, \"class\");
+    return <Show when={!!rest.footer}>{rest.footer}</Show>;
 }
 function C(props: Props): JSX.Element {
     return props.footer ? <p>{props.footer}</p> : null;

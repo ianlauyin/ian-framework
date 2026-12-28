@@ -8,8 +8,8 @@ import {type PageAction, PageContext, type PageState, registerPage} from "../../
 class TestPage extends PageContext<{name: string}> {
     protected readonly name = "test";
 
-    constructor(name: string) {
-        super({name});
+    protected initialState(): {name: string} {
+        return {name: "first"};
     }
 
     get upperName(): string {
@@ -37,7 +37,7 @@ class LifecyclePage extends PageContext<{events: string[]}> {
     readonly events: string[] = [];
 
     constructor(tickInterval = 1000) {
-        super({events: []});
+        super();
         this.tickInterval = tickInterval;
     }
 
@@ -55,19 +55,23 @@ class LifecyclePage extends PageContext<{events: string[]}> {
         this.events.push("leave");
         return Promise.resolve();
     }
+
+    protected initialState(): {events: string[]} {
+        return {events: []};
+    }
 }
 
 class DefaultTickPage extends PageContext<object> {
     protected readonly name = "default";
     ticks = 0;
 
-    constructor() {
-        super({});
-    }
-
     protected override onTick(): Promise<void> {
         this.ticks++;
         return Promise.reject(new Error("tick failed"));
+    }
+
+    protected initialState(): object {
+        return {};
     }
 }
 
@@ -75,16 +79,16 @@ class ParamsPage extends PageContext<object> {
     protected readonly name = "params";
     readonly events: string[] = [];
 
-    constructor() {
-        super({});
-    }
-
     protected override onEnter(params: Params): void {
         this.events.push(`enter ${JSON.stringify(params)}`);
     }
 
     protected override onLeave(): void {
         this.events.push("leave");
+    }
+
+    protected initialState(): object {
+        return {};
     }
 }
 
@@ -109,8 +113,8 @@ class LoadingPage extends PageContext<object> {
     protected readonly name = "loading";
     seen: boolean[] = [];
 
-    constructor() {
-        super({});
+    protected initialState(): object {
+        return {};
     }
 
     load(isFail: boolean): Promise<number> {
@@ -160,7 +164,7 @@ describe(PageContext, () => {
 
     it("gives the page to the children and shows a write", () => {
         setup();
-        const page = new TestPage("first");
+        const page = new TestPage();
         const root = document.createElement("div");
         dispose = render(() => page.provide(() => <Name page={page} />), root);
         expect(root.textContent).toContain("name first");
@@ -172,8 +176,11 @@ describe(PageContext, () => {
 
     it("gives the outer page in a nested page", () => {
         setup();
-        const outer = new TestPage("outer");
-        const inner = new TestPage("inner");
+        const outer = new TestPage();
+        const inner = new TestPage();
+        outer.rename("outer");
+        inner.rename("inner");
+        flush();
         const root = document.createElement("div");
         dispose = render(
             () =>
@@ -193,8 +200,8 @@ describe(PageContext, () => {
 
     it("throws when the reader is not in the page", () => {
         setup();
-        const page = new TestPage("first");
-        const other = new TestPage("other");
+        const page = new TestPage();
+        const other = new TestPage();
         const root = document.createElement("div");
         expect(() => {
             dispose = render(() => other.provide(() => <Name page={page} />), root);
@@ -203,7 +210,7 @@ describe(PageContext, () => {
 
     it("gives the page through registerPage", () => {
         setup();
-        const page = registerPage(new TestPage("first"));
+        const page = registerPage(new TestPage());
         function RegisteredName(): JSX.Element {
             const action = page.action as TestPage;
             return (
@@ -221,7 +228,7 @@ describe(PageContext, () => {
 
     it("gives state outside the page", () => {
         setup();
-        const page = registerPage(new TestPage("first"));
+        const page = registerPage(new TestPage());
         expect(page.state.name).toBe("first");
         expect(page.state.upperName).toBe("FIRST");
     });

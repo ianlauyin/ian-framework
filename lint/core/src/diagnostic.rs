@@ -12,7 +12,6 @@ use crate::lint::rule::Rule;
 pub enum Linter {
     Biome,
     IanLint,
-    Stylelint,
 }
 
 impl fmt::Display for Linter {
@@ -20,7 +19,6 @@ impl fmt::Display for Linter {
         f.write_str(match self {
             Self::Biome => "biome",
             Self::IanLint => "ian-lint",
-            Self::Stylelint => "stylelint",
         })
     }
 }
@@ -101,9 +99,9 @@ mod tests {
 
     #[test]
     fn tool_diagnostic_has_no_fix_line_and_no_reason() {
-        let diagnostic = Diagnostic::tool(Linter::Stylelint, PathBuf::from("src/a.css"), 3, 4, "color-hex-length".to_owned(), "problem".to_owned());
+        let diagnostic = Diagnostic::tool(Linter::Biome, PathBuf::from("src/a.css"), 3, 4, "lint/correctness/noUnknownUnit".to_owned(), "problem".to_owned());
         assert_eq!(diagnostic.rule.reason, None);
-        assert_eq!(diagnostic.render(false), "src/a.css:3:4 stylelint/color-hex-length: problem");
+        assert_eq!(diagnostic.render(false), "src/a.css:3:4 biome/lint/correctness/noUnknownUnit: problem");
     }
 
     #[test]

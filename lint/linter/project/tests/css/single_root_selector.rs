@@ -1,4 +1,4 @@
-use ian_lint::css::single_root_selector;
+use ian_lint::rule::css::single_root_selector;
 
 use crate::support::FOOTER;
 use crate::support::check as check_file;
@@ -109,7 +109,23 @@ fn different_selector_in_media_block_fails() {
 }
 
 #[test]
+fn top_level_is_or_where_fails_one_time() {
+    for source in [
+        ":is(:root, .g-light) { color: red; }",
+        ":where(.a, .b) { color: red; }",
+        "@media print { :is(.a) { color: red; } }",
+        ".a {}\n:is(.a, .b) {}",
+    ] {
+        let errors = check(source);
+        assert_eq!(errors.len(), 1, "{source}");
+        assert!(errors[0].1.starts_with("A top-level selector starts with `:is()` or `:where()`."), "{source}");
+    }
+    assert!(check(".a { &:is(td) { color: red; } }").is_empty());
+}
+
+#[test]
 fn global_css_is_not_checked() {
+    assert!(check_file("src/index.css", single_root_selector::diagnose, ":where(ul, ol) { margin: 0; }").is_empty());
     let source = "html { margin: 0; } body { margin: 0; }";
     assert!(check_file("src/index.css", single_root_selector::diagnose, source).is_empty());
     assert_eq!(check_file("src/style/global.css", single_root_selector::diagnose, source).len(), 1);

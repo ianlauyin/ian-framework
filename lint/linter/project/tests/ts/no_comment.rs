@@ -1,4 +1,4 @@
-use ian_lint::ts::no_comment;
+use ian_lint::rule::ts::no_comment;
 
 use crate::support::COMPONENT;
 use crate::support::UTIL;
@@ -25,7 +25,7 @@ fn jsx_comment_fails() {
 
 #[test]
 fn ignore_comment_with_permitted_reason_passes() {
-    let source = "// ian-lint-ignore --external-fact: Safari 17 drops the first event, WebKit bug 12345\nconst a = 1;\n// ian-lint-ignore --product-decision: the product team decided this order, UB6-926\n// ian-lint-ignore --ui-behaviour: a press keeps the focus in the input\n// ian-lint-ignore --business-rule: 返点 = 总返奖率 − 系列 / 2000\n// ian-lint-ignore --architecture: the page reads this object from its context\n// ian-lint-ignore --rule const-name: the server reads this name\nconst b = 2;";
+    let source = "// ian-lint-ignore --external-fact: Safari 17 drops the first event, WebKit bug 12345\nconst a = 1;\n// ian-lint-ignore --product-decision: the product team decided this order, UB6-926\n// ian-lint-ignore --ui-behaviour: a press keeps the focus in the input\n// ian-lint-ignore --business-rule: 返点 = 总返奖率 − 系列 / 2000\n// ian-lint-ignore --architecture: the page reads this object from its context\n// ian-lint-ignore --rule top-level-name-case: the server reads this name\nconst b = 2;";
     assert!(check(UTIL, no_comment::diagnose, source).is_empty());
 }
 
@@ -35,8 +35,8 @@ fn ignore_comment_without_permitted_reason_fails() {
         "// ian-lint-ignore --readability: the code is easier to read\nconst a = 1;",
         "// ian-lint-ignore --security: keep the token out of the URL\nconst a = 1;",
         "// ian-lint-ignore: the reason is missing\nconst a = 1;",
-        "// ian-lint-ignore const-name: the old form\nconst a = 1;",
-        "// ian-lint-ignore --external-fact const-name: a rule id without the rule reason\nconst a = 1;",
+        "// ian-lint-ignore top-level-name-case: the old form\nconst a = 1;",
+        "// ian-lint-ignore --external-fact top-level-name-case: a rule id without the rule reason\nconst a = 1;",
     ];
     for source in no_reason {
         let errors = check(UTIL, no_comment::diagnose, source);

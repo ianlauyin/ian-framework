@@ -1,14 +1,21 @@
 pub mod head;
+pub mod property;
 pub mod selector;
 
+use std::collections::BTreeSet;
 use std::iter;
 
+use crate::file::css::property::Property;
 use crate::file::css::selector::Selector;
 use crate::file::css::selector::split_selector_list;
 
 pub struct CssFile {
     /// The selectors of all style rules at all nesting levels, in the order of the source. `.a, .b` gives two.
     pub selectors: Vec<Selector>,
+    /// The names in `--name: value` and in `@property --name`.
+    pub declared_properties: BTreeSet<String>,
+    /// Each `var(--name)`, in the order of the source.
+    pub used_properties: Vec<Property>,
 }
 
 #[derive(PartialEq, Eq)]
@@ -25,6 +32,8 @@ impl CssFile {
         let bytes = source.as_bytes();
         let line_starts: Vec<usize> = iter::once(0).chain(source.match_indices('\n').map(|(index, _)| index + 1)).collect();
         let mut selectors = Vec::new();
+        let mut declared_properties = BTreeSet::new();
+        let mut used_properties = Vec::new();
         let mut open_blocks = Vec::new();
         // In an at-rule that has no style rules, such as `@keyframes` or `@font-face`.
         let mut skip_depth = 0_u32;
@@ -51,6 +60,7 @@ impl CssFile {
                 b'{' => {
                     let prelude = prelude_start.and_then(|start| source.get(start..index)).unwrap_or_default().trim();
                     let at_rule = prelude.strip_prefix('@');
+                    declared_properties.extend(at_rule.and_then(|rule| Property::parse_name(rule.strip_prefix("property")?)).map(str::to_owned));
                     let group = at_rule.is_some_and(|name| GROUP_AT_RULES.iter().any(|group| name.starts_with(group)));
                     if skip_depth > 0 || (at_rule.is_some() && !group) {
                         skip_depth += 1;
@@ -78,6 +88,14 @@ impl CssFile {
                 b';' => prelude_start = None,
                 _ if byte.is_ascii_whitespace() => {}
                 _ => {
+                    let rest = source.get(index..).unwrap_or_default();
+                    if prelude_start.is_none()
+                        && let Some(name) = Property::parse_name(rest)
+                        && rest.get(name.len()..).is_some_and(|after| after.trim_start().starts_with(':'))
+                    {
+                        declared_properties.insert(name.to_owned());
+                    }
+                    used_properties.extend(Property::parse(rest, || position(source, &line_starts, index)));
                     prelude_start.get_or_insert(index);
                 }
             }
@@ -86,12 +104,11 @@ impl CssFile {
         if !open_blocks.is_empty() || skip_depth > 0 {
             return Err("a `{` is not closed".to_owned());
         }
-        Ok(Self { selectors })
-    }
-
-    /// The first selector. In the `index.css` of a component, it selects the root tag.
-    pub fn root(&self) -> Option<&Selector> {
-        self.selectors.first()
+        Ok(Self {
+            selectors,
+            declared_properties,
+            used_properties,
+        })
     }
 }
 
@@ -139,6 +156,15 @@ mod tests {
     fn braces_in_comments_and_strings_are_not_blocks() {
         let source = "/* .x { */\n.a { content: \"\\\"}\"; background: url('{'); }\n.é .b, .c {}\n";
         assert_eq!(selectors(source), ["2:1 top `.a`", "3:1 top `.é`", "3:8 top `.c`"]);
+    }
+
+    #[test]
+    fn declared_and_used_properties_are_read_at_all_levels() {
+        let source = "@property --a {\n    syntax: \"*\";\n}\n:root { --b: 1px; --c : var(--b) }\n.x--no:hover {\n    /* --no: var(--no) */\n    margin: calc(var(--a) + var( --d, var(--e)));\n    @media print { --f: 0 }\n}\n@keyframes k { to { --g: 1; top: var(--g); content: \"var(--no)\"; } }\n";
+        let file = CssFile::parse(source).unwrap();
+        assert!(file.declared_properties.iter().eq(["--a", "--b", "--c", "--f", "--g"]));
+        let used: Vec<_> = file.used_properties.iter().map(|used| format!("{}:{} {}", used.line, used.column, used.name)).collect();
+        assert_eq!(used, ["4:25 --b", "7:18 --a", "7:29 --d", "7:39 --e", "10:34 --g"]);
     }
 
     #[test]

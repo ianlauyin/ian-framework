@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["framework_rs", "framework_rs_macros", "lint/core", "lint/linter/framework_fe", "lint/linter/framework_rs", "lint/linter/project"]
+members = ["framework_rs", "framework_rs_macros", "lint/core", "lint/linter/framework_fe", "lint/linter/framework_rs", "lint/linter/project", "lint/shared_rule"]
 
 [workspace.package]
 version = "0.1.0"
@@ -11,6 +11,7 @@ publish = false
 # the version of `oxc_parser`. oxc is here for its typed AST and its node list with parents, not for its speed.
 [workspace.dependencies]
 ian-lint-core = { path = "lint/core" }
+ian-lint-shared-rule = { path = "lint/shared_rule" }
 ignore = "0.4.34"
 oxc_allocator = "=0.163.0"
 oxc_ast = "=0.163.0"

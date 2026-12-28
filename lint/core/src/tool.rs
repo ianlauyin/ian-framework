@@ -1,7 +1,6 @@
-//! Biome and Stylelint. This program starts each one as a child process.
+//! Biome. This program starts it as a child process.
 
 pub mod biome;
-pub mod stylelint;
 
 use std::path::Path;
 use std::path::PathBuf;

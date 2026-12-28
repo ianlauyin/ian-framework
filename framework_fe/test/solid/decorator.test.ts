@@ -6,8 +6,8 @@ class DecoratedPage extends PageContext<object> {
     protected readonly name = "decorated";
     seen: boolean[] = [];
 
-    constructor() {
-        super({});
+    protected initialState(): object {
+        return {};
     }
 
     @Log

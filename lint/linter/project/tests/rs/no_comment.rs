@@ -1,4 +1,4 @@
-use ian_lint::rs::no_comment;
+use ian_lint::rule::rs::no_comment;
 
 use crate::support::check;
 

@@ -12,7 +12,7 @@
 | `page-context.md` | `PageContext`, `registerPage`, `provide`, and `action` |
 | `page-hooks.md` | The page hooks `onEnter`, `onLeave`, and `onTick` |
 | `page-loading-flag.md` | The page `loading` flag and `withLoading` |
-| `page-loading.md` | `async` (the lazy page) and `AsyncContent` (the suspense boundary of the page outlet) |
+| `page-loading.md` | `lazy` (the lazy page) and `AsyncContent` (the suspense boundary of the page outlet) |
 | `router.md` | `KeyedRouter` and the keyed route groups |
 | `utilities.md` | Typed storage, `sleep`, and `hktIsoString` |
 | `version-check.md` | The check for a new version of the app, and `reload` |

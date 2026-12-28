@@ -4,6 +4,8 @@ use syn::Attribute;
 use syn::Item;
 use syn::Meta;
 
+use crate::file::rs::position::SpannedExt as _;
+
 pub struct TestModule {
     pub name: String,
     pub line: u32,
@@ -32,11 +34,11 @@ pub(super) fn extract_tests(items: &mut Vec<Item>) -> Vec<TestModule> {
             && let Some((_, nested)) = &mut module.content
         {
             if is_test {
-                let start = module.ident.span().start();
+                let (line, column) = module.ident.position();
                 test_modules.push(TestModule {
                     name: module.ident.to_string(),
-                    line: start.line as u32,
-                    column: start.column as u32 + 1,
+                    line,
+                    column,
                     is_last: index == count,
                 });
             } else {
@@ -97,11 +99,12 @@ fn item_attrs(item: &Item) -> &[Attribute] {
 mod tests {
     use syn::Item;
 
-    use crate::file::rs::RsFile;
+    use super::extract_tests;
 
     fn kept(source: &str) -> Vec<String> {
-        let file = RsFile::parse(source).expect("the source is parsed");
-        file.items().iter().flat_map(names).collect()
+        let mut items = syn::parse_file(source).unwrap().items;
+        extract_tests(&mut items);
+        items.iter().flat_map(names).collect()
     }
 
     fn names(item: &Item) -> Vec<String> {
@@ -205,8 +208,8 @@ mod inner {
 #[cfg(test)]
 pub mod last {}
 ";
-        let file = RsFile::parse(source).expect("the source is parsed");
-        let modules: Vec<_> = file.test_modules.iter().map(|module| (module.name.as_str(), module.line, module.column, module.is_last)).collect();
+        let test_modules = extract_tests(&mut syn::parse_file(source).unwrap().items);
+        let modules: Vec<_> = test_modules.iter().map(|module| (module.name.as_str(), module.line, module.column, module.is_last)).collect();
         assert_eq!(modules, [("early", 5, 5, false), ("last", 16, 9, true)]);
     }
 }

@@ -30,11 +30,14 @@ export abstract class Module<State extends object, Name extends keyof ModuleMap>
     readonly state: Store<State>;
     protected readonly setState: StoreSetter<State>;
 
-    constructor(initialState: State extends Function ? never : State) {
-        [this.state, this.setState] = createStore<State>(initialState);
+    constructor() {
+        [this.state, this.setState] = createStore<State>(this.initialStore());
     }
 
-    protected get modules(): Omit<ModuleMap, Name> {
+    /** The constructor calls it before the fields of the extended class have a value. */
+    protected abstract initialStore(): State extends Function ? never : State;
+
+    protected get appModules(): Omit<ModuleMap, Name> {
         return moduleMap();
     }
 

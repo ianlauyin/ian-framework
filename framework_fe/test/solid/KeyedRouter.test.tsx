@@ -1,8 +1,7 @@
 import {type RouteSectionProps, useNavigate} from "@solidjs/router";
 import {type JSX, render} from "@solidjs/web";
-import {createSignal, flush} from "solid-js";
+import {createSignal, flush, lazy} from "solid-js";
 import {describe, expect, it, onTestFinished} from "vitest";
-import {async} from "../../src/solid/async";
 import {KeyedRouter, type KeyedRoutes} from "../../src/solid/KeyedRouter";
 
 let dispose: (() => void) | undefined;
@@ -153,19 +152,19 @@ describe(KeyedRouter, () => {
 
     it("keeps the current page in the shared loading boundary across route groups", async () => {
         setup();
-        const landingLoad = defer<typeof Landing>();
-        const loginLoad = defer<typeof Login>();
+        const landingLoad = defer<{Landing: typeof Landing}>();
+        const loginLoad = defer<{Login: typeof Login}>();
         const lazyKeyed: KeyedRoutes<Key>[] = [
             {key: "user", routes: [{path: "/", component: Layout, children: [{path: "/", component: Home}]}]},
-            {key: "non-user", routes: [{path: "/login", component: async(() => loginLoad.promise)}]},
-            {key: "open", routes: [{path: "/landing", component: async(() => landingLoad.promise)}]},
+            {key: "non-user", routes: [{path: "/login", component: lazy(() => loginLoad.promise, {export: "Login"})}]},
+            {key: "open", routes: [{path: "/landing", component: lazy(() => landingLoad.promise, {export: "Landing"})}]},
         ];
         window.history.pushState({}, "", "/landing");
         const root = document.createElement("div");
         dispose = render(() => <KeyedRouter loadingOverlay={<p>loading overlay</p>} activeKeys={activeKeys(false)} keyed={lazyKeyed} fallbackPath="/landing" />, root);
         flush();
 
-        landingLoad.resolve(Landing);
+        landingLoad.resolve({Landing});
         await settle();
         expect(root.textContent).toContain("landing page");
         expect(root.textContent).not.toContain("loading overlay");
@@ -177,7 +176,7 @@ describe(KeyedRouter, () => {
         expect(root.textContent).toContain("loading overlay");
         expect(root.textContent).not.toContain("login page");
 
-        loginLoad.resolve(Login);
+        loginLoad.resolve({Login});
         await settle();
         expect(root.textContent).toContain("login page");
         expect(root.textContent).not.toContain("landing page");

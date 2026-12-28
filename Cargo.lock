@@ -1371,10 +1371,10 @@ name = "ian-lint"
 version = "0.1.0"
 dependencies = [
  "ian-lint-core",
+ "ian-lint-shared-rule",
  "oxc_ast",
  "oxc_semantic",
  "oxc_span",
- "proc-macro2",
  "regex",
  "syn 3.0.10",
 ]
@@ -1399,6 +1399,7 @@ name = "ian-lint-framework-fe"
 version = "0.1.0"
 dependencies = [
  "ian-lint-core",
+ "ian-lint-shared-rule",
  "oxc_ast",
 ]
 
@@ -1407,6 +1408,18 @@ name = "ian-lint-framework-rs"
 version = "0.1.0"
 dependencies = [
  "ian-lint-core",
+ "ian-lint-shared-rule",
+]
+
+[[package]]
+name = "ian-lint-shared-rule"
+version = "0.1.0"
+dependencies = [
+ "ian-lint-core",
+ "oxc_ast",
+ "oxc_semantic",
+ "oxc_span",
+ "syn 3.0.10",
 ]
 
 [[package]]
