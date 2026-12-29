@@ -2,8 +2,10 @@ use std::time::Duration;
 use std::time::Instant;
 
 use chrono::DateTime;
+use chrono::Datelike as _;
 use chrono::FixedOffset;
 use chrono::Timelike as _;
+use chrono::Weekday;
 use tokio::task::JoinHandle;
 use tokio::time::sleep;
 
@@ -16,11 +18,16 @@ use crate::shutdown::ShutdownReceiver;
 use crate::time::hkt_now;
 
 const DAY_SECS: i64 = 24 * 60 * 60;
+const HOUR_SECS: u32 = 60 * 60;
+const WEEK_HOURS: u32 = 7 * 24;
+const WEEK: Duration = Duration::from_hours(7 * 24);
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Schedule {
     /// Each day at this hour, Hong Kong time.
     Daily { hour: u32 },
+    /// Each full hour from `first_hour` to `last_hour`, Monday to Friday, Hong Kong time.
+    Weekdays { first_hour: u32, last_hour: u32 },
     /// This time after the end of each run.
     Every(Duration),
 }
@@ -31,6 +38,14 @@ impl Schedule {
             Self::Daily { hour } => {
                 let wait = (i64::from(hour) * 3600 - i64::from(now.num_seconds_from_midnight())).rem_euclid(DAY_SECS);
                 Duration::from_secs(if wait == 0 { DAY_SECS } else { wait }.unsigned_abs())
+            }
+            Self::Weekdays { first_hour, last_hour } => {
+                let to_next_hour = HOUR_SECS - now.num_seconds_from_midnight() % HOUR_SECS;
+                let wait = (0..WEEK_HOURS).map(|hours| Duration::from_secs(u64::from(to_next_hour + hours * HOUR_SECS))).find(|&wait| {
+                    let run = now + wait;
+                    !matches!(run.weekday(), Weekday::Sat | Weekday::Sun) && (first_hour..=last_hour).contains(&run.hour())
+                });
+                wait.unwrap_or(WEEK)
             }
             Self::Every(interval) => interval,
         }
@@ -113,6 +128,36 @@ mod test {
     fn run_hour_0_waits_to_the_next_midnight() {
         assert_eq!(daily(hkt(23, 30), 0), Duration::from_mins(30));
         assert_eq!(daily(hkt(0, 0), 0), Duration::from_hours(24));
+    }
+
+    // 2026-11-24 is a Tuesday.
+    fn weekdays(now: DateTime<FixedOffset>) -> Duration {
+        Schedule::Weekdays { first_hour: 8, last_hour: 19 }.delay(now)
+    }
+
+    #[test]
+    fn weekdays_waits_to_the_next_full_hour_in_the_hours() {
+        assert_eq!(weekdays(hkt(7, 30)), Duration::from_mins(30));
+        assert_eq!(weekdays(hkt(8, 0)), Duration::from_hours(1));
+        assert_eq!(weekdays(hkt(18, 59) + Duration::from_secs(59)), Duration::from_secs(1));
+    }
+
+    #[test]
+    fn weekdays_after_the_last_hour_waits_to_the_first_hour_of_tomorrow() {
+        assert_eq!(weekdays(hkt(19, 0)), Duration::from_hours(13));
+        assert_eq!(weekdays(hkt(23, 30)), Duration::from_mins(8 * 60 + 30));
+    }
+
+    #[test]
+    fn weekdays_skips_saturday_and_sunday() {
+        let friday = hkt(19, 0) + Duration::from_hours(3 * 24);
+        assert_eq!(weekdays(friday), Duration::from_hours(2 * 24 + 13));
+        assert_eq!(weekdays(friday + Duration::from_hours(24)), Duration::from_hours(24 + 13));
+    }
+
+    #[test]
+    fn weekdays_with_no_hour_waits_one_week() {
+        assert_eq!(Schedule::Weekdays { first_hour: 9, last_hour: 8 }.delay(hkt(9, 30)), Duration::from_hours(7 * 24));
     }
 
     #[test]

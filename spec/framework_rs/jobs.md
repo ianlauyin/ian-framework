@@ -5,6 +5,7 @@
 ## Schedule
 
 - `Daily { hour }` runs each day at that hour, Hong Kong time. At the run time, the wait is one day.
+- `Weekdays { first_hour, last_hour }` runs at each full hour from `first_hour` to `last_hour`, Monday to Friday, Hong Kong time. At a run time, the wait is to the next run time. A public holiday is not skipped. When no hour is in the range, the wait is one week.
 - `Every(interval)` waits the interval after the end of each run, so two runs of one job do not overlap.
 - The first wait comes from the schedule. When `runs_at_start` gives `true`, the first run is at once. The default is `false`, so a start does not run a job again for a time that the process was stopped at.
 - A job has no lock and no retry. A project that runs as more than one process must add its own lock. A run that fails waits for the next time of the schedule.
