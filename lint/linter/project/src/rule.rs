@@ -69,6 +69,7 @@ pub const RULES: Rules = Rules {
         rs::no_comment::diagnose,
         rs::no_panic::diagnose,
         rs::ops_import::diagnose,
+        rs::router_function_first::diagnose,
     ],
     ts: &[
         all_static_class_private_helper::diagnose,

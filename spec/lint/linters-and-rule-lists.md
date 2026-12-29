@@ -15,6 +15,7 @@
 - All the CSS rules are project rules, because the framework has no CSS file.
 - `config-access` is a project rule: `config.rs` and `log_config.rs` are files of an app, and the framework has the env helpers and Secret Manager.
 - `ops-import` is a project rule: the `ops` module is a module of an app.
+- `router-function-first` is a project rule: the API router is a folder of an app.
 - `job-folder` is a project rule: the `job` module is a module of an app, and the framework has the `Job` trait.
 - `image-bytes` is a project rule, and there is no shared image rule.
 - `no-comment` is a project rule: the code of the framework can have comments (`linter/project/no-comment.md`).

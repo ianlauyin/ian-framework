@@ -11,4 +11,5 @@ mod job_folder;
 mod no_comment;
 mod no_panic;
 mod ops_import;
+mod router_function_first;
 pub(crate) mod support;
