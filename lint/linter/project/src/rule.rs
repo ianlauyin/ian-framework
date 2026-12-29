@@ -65,6 +65,7 @@ pub const RULES: Rules = Rules {
         test_mod_name_and_place::diagnose,
         type_impl_group::diagnose,
         rs::config_access::diagnose,
+        rs::job_folder::diagnose,
         rs::no_comment::diagnose,
         rs::no_panic::diagnose,
         rs::ops_import::diagnose,

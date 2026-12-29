@@ -9,6 +9,12 @@
 - Secret Manager is `SecretManager` or `secret_manager` in `ian_framework_rs::gcp`, and `gcp::SecretManager`. Trade-off: a `use` of `ian_framework_rs::*` or of `ian_framework_rs::gcp::*` is not found.
 - The rule does not check `env!` and `option_env!`, because the compiler reads these values.
 
+## `job-folder`
+
+- The framework trait `ian_framework_rs::job::Job` is allowed only in the `job` module. The `job` module is the `job` folder and `job.rs` directly in the src folder. Thus each `impl Job` is in the `job` module.
+- A `use` and a path that start with `ian_framework_rs::job::Job` are each an error outside the `job` module. `job::Job` is also an error, because it is the path after `use ian_framework_rs::job`. Trade-off: a `use` of `ian_framework_rs::job::*` is not found.
+- `spawn` and `Schedule` of `ian_framework_rs::job` are allowed in each file, because the app starts its jobs in `lib.rs` or `main.rs`.
+
 ## `no-panic`
 
 The rule is the same as `no-panic` of the framework linter (`../framework_rs/rs.md`), with this exception:
