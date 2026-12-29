@@ -3,6 +3,7 @@ pub mod config;
 pub mod env;
 pub mod exception;
 pub mod http;
+pub mod job;
 pub mod logging;
 pub mod shutdown;
 pub mod time;

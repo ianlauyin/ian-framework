@@ -14,6 +14,7 @@
 | `db-transactions.md` | DB: `Tx`, the aborted flag, and `commit` |
 | `google-cloud-and-secret-manager.md` | Google Cloud credentials, `GOOGLE_CLOUD_PROJECT`, and Secret Manager |
 | `google-cloud-storage.md` | Google Cloud Storage: the connection, the signed URL, and the object metadata |
+| `jobs.md` | `Job`, `Schedule`, and `job::spawn` |
 | `logging-events.md` | Logging: `record`, `Logger`, `LogShipper`, and `with_log` |
 | `logging-mask.md` | Logging: the mask patterns |
 | `logging-operation-events.md` | Logging: `request_scope` and the events of the `db` and `redis` operations |

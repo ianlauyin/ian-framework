@@ -16,6 +16,7 @@ mod config;
 #[cfg(feature = "db")]
 mod db;
 mod http;
+mod job;
 mod logging;
 #[cfg(feature = "redis")]
 mod redis;
