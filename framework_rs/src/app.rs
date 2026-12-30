@@ -1,3 +1,4 @@
+use std::net::SocketAddr;
 use std::process::ExitCode;
 
 use axum::Router;
@@ -21,7 +22,8 @@ pub async fn run(servers: Vec<(TcpListener, Router)>, shutdown: ShutdownReceiver
 
     let mut tasks = JoinSet::new();
     for (listener, router) in servers {
-        tasks.spawn(axum::serve(listener, router).with_graceful_shutdown(shutdown.wait()).into_future());
+        let service = router.into_make_service_with_connect_info::<SocketAddr>();
+        tasks.spawn(axum::serve(listener, service).with_graceful_shutdown(shutdown.wait()).into_future());
     }
     let mut code = ExitCode::SUCCESS;
     while let Some(result) = tasks.join_next().await {

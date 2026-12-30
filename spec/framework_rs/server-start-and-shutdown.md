@@ -2,6 +2,7 @@
 
 - The project makes the logger, the stores, the routers, the listeners, and the `ShutdownReceiver`, and it starts its jobs.
 - `run` gets the listeners, so the project binds the addresses and a test can use port 0.
+- `run` gives the socket peer address to each request as `ConnectInfo<SocketAddr>`. Behind a proxy, this is the address of the proxy.
 - `run` starts the log ship loop only when a logger is set.
 - When one server stops, `run` triggers the shutdown, so the other servers stop too. `run` returns after the last server stops and after the final flush of the logs.
 - The `STARTUP/listening` event holds all the addresses in one `addr` value with commas between them.
