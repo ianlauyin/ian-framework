@@ -29,7 +29,7 @@ The text of a diagnostic names a backend file as "the backend file" with a path 
 - The method of `ajax` is its second argument, and the method of `upload` is `POST`. The route has a `get`, `post`, `put`, `delete`, or `patch` call with that method in its second argument. A method that is not a string literal is not checked.
 - The rule compares text. A route in a `nest` call has only a part of the path, so it does not agree.
 - An exported type alias is an error, also when the route file has a type with its name. A type alias that is not exported is permitted.
-- Each exported interface and enum has a struct or an enum with the same name at the top level of the route file. The two types agree ("Comparison of types"). An interface or an enum of a different kind than its backend type is not compared.
+- Each interface and enum at the top level of the service file, also one that is not exported, has a struct or an enum with the same name at the top level of the route file. The two types agree ("Comparison of types"). An interface or an enum of a different kind than its backend type is not compared.
 - Without a route file, the functions, the calls, and the types are not checked, because the absent route file is the error.
 - An ignore comment does not stop the rule (`../../core/ignore-comment.md`). A cross rule does not run on a project that has only a frontend.
 
@@ -42,7 +42,7 @@ The text of a diagnostic names a backend file as "the backend file" with a path 
 - It is a cross rule. It reads each interface and each `enum` at the top level of `src/util/ajax/shared-type.ts`, and no other file. A type alias is not checked. When the file is absent, this rule does not run. `view-sync` checks the view files.
 - The backend type is the struct with named fields, or the enum with only unit variants, that has the same name at the top level of a file in `src` of the backend. A type with no such backend type is an error. When more than one backend file has such a type with the name, it is an error at the type in `shared-type.ts`, and the type is not compared. Trade-off: two backend types of the same kind cannot have the name of a shared type.
 - The two types agree ("Comparison of types").
-- An `enum` with the tag values of a backend enum with data, such as the categories of a plan, has no backend enum of its name. It is an error, because an ignore comment does not stop the rule. Trade-off: such an `enum` cannot be in `shared-type.ts`.
+- An `enum` can have the tag values of a backend enum with `tag`. Its name is the name of the backend enum and the name of the tag in `PascalCase`: `PaymentTermType` for the tag `type` of `PaymentTerm`. Its values agree with the variants of the backend enum. With a different name, it is an error, because the rule cannot find its backend enum.
 
 ## `view-sync`
 

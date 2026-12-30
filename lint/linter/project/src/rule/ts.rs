@@ -1,3 +1,4 @@
+pub mod ajax_folder;
 pub mod ajax_import;
 pub mod component_props;
 pub mod file_name;

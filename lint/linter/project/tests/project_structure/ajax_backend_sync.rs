@@ -41,7 +41,7 @@ fn a_service_file_with_all_the_handlers_of_its_route_file_passes() {
     let service = "\
 export interface ClientFormRequest {}
 export enum ClientKind { One = \"one\" }
-interface Local {}
+type Local = string;
 export function clientCreateAjax(request) {
     return ajax(\"/clients\", \"POST\", request);
 }
@@ -168,11 +168,11 @@ upload(\"/api/clients/{id}\", \"file\", file);
 }
 
 #[test]
-fn an_exported_type_that_the_route_file_does_not_have_fails() {
-    let service = "export interface ClientRequest {}\nexport enum Kind { One = \"one\" }\n";
+fn a_type_that_the_route_file_does_not_have_fails() {
+    let service = "interface ClientRequest {}\nexport enum Kind { One = \"one\" }\n";
     assert_eq!(
         problems(service),
-        [(1, "ClientRequest"), (2, "Kind")].map(|(line, name)| (line, 1, format!("The type `{name}` is not a struct or an enum in the backend file `src/router/api/client.rs`.")))
+        [(1, 1, "ClientRequest"), (2, 8, "Kind")].map(|(line, column, name)| (line, column, format!("The type `{name}` is not a struct or an enum in the backend file `src/router/api/client.rs`.")))
     );
 }
 
@@ -181,7 +181,7 @@ fn an_exported_type_alias_fails() {
     let service = "type Local = string;\nexport type ClientFormRequest = Local;\nexport type Id = string;\n";
     assert_eq!(
         problems(service),
-        [(2, "ClientFormRequest"), (3, "Id")].map(|(line, name)| (line, 1, format!("The exported type `{name}` is a type alias.")))
+        [(2, "ClientFormRequest"), (3, "Id")].map(|(line, name)| (line, 8, format!("The exported type `{name}` is a type alias.")))
     );
 }
 

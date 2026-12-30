@@ -6,6 +6,7 @@
     reason = "An integration test file is a test module."
 )]
 
+mod ajax_folder;
 mod ajax_import;
 mod component_props;
 mod file_name;

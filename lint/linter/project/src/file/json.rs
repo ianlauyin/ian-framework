@@ -41,7 +41,12 @@ impl<'a> JsonToTs<'a> {
     /// The values of the enum. `None` for an enum with data, because its JSON is an object.
     pub(crate) fn enum_values(&self, item: &ItemEnum) -> Option<Vec<String>> {
         let is_unit = item.variants.iter().all(|variant| matches!(variant.fields, Fields::Unit));
-        is_unit.then(|| item.variants.iter().map(|variant| self.name(&variant.attrs, &variant.ident)).collect())
+        is_unit.then(|| self.variant_names(item))
+    }
+
+    /// The names of the variants. For an enum with a tag, they are the values of the tag.
+    pub(crate) fn variant_names(&self, item: &ItemEnum) -> Vec<String> {
+        item.variants.iter().map(|variant| self.name(&variant.attrs, &variant.ident)).collect()
     }
 
     /// The type of a field: `(number | null)[]` for `Vec<Option<u8>>`. `None` for a type that is not known.

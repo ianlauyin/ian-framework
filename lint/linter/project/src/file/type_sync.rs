@@ -10,6 +10,7 @@ use syn::Fields;
 use syn::Ident;
 use syn::ItemStruct;
 
+use ian_lint_core::file::case::Case;
 use ian_lint_core::file::rs::RsFile;
 use ian_lint_core::file::rs::node::Node;
 use ian_lint_core::file::ts::TsFile;
@@ -18,6 +19,8 @@ use crate::file::json::JsonToTs;
 use crate::file::path::FePathExt as _;
 use crate::file::rs::RsFileExt as _;
 use crate::file::rs::TypeItem;
+use crate::file::rs::serde::Direction;
+use crate::file::rs::serde::SerdeAttrs;
 use crate::file::ts::TsFileExt as _;
 
 const SHARED_TYPE_FILE: &str = "src/util/ajax/shared-type.ts";
@@ -76,6 +79,19 @@ impl TypeSync<'_> {
             return Some(self.compare_enum(ts_enum, json.enum_values(rs_enum)?));
         }
         None
+    }
+
+    /// The differences between an enum `{Enum}{Tag}`, such as `PaymentTermType`, and the values of the tag `type` of the backend
+    /// enum `PaymentTerm`. `None` if the backend file has no enum with that name and that tag.
+    pub(crate) fn compare_tag(&self, declaration: &Declaration<'static>) -> Option<Vec<TypeDifference>> {
+        let Declaration::TSEnumDeclaration(ts_enum) = declaration else { return None };
+        self.rs.types().find_map(|item| {
+            let TypeItem::Enum(rs_enum) = item else { return None };
+            let tag_in_name = ts_enum.id.name.as_str().strip_prefix(&rs_enum.ident.to_string())?;
+            let tag = SerdeAttrs::new(&rs_enum.attrs).text("tag", Direction::of_type(&rs_enum.attrs))?;
+            let json = JsonToTs::new(&rs_enum.attrs, &|_| false);
+            (tag_in_name == Case::Pascal.convert(&tag)).then(|| self.compare_enum(ts_enum, json.variant_names(rs_enum)))
+        })
     }
 
     /// For a field with a shared type, only the place of the shared type is checked.

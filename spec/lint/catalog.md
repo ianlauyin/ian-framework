@@ -51,4 +51,4 @@ The crate is `linter/project`.
 | `linter/project/project_structure.md` | `ajax-backend-sync`, `error-message-sync`, `shared-type-sync`, `view-sync` |
 | `linter/project/rs.md` | `config-access`, `job-folder`, `no-panic`, `ops-import`, `router-function-first` |
 | `linter/project/rs_structure.md` | `exception-message`, `json-camel-case`, `router-folder` |
-| `linter/project/ts.md` | The import paths, `ajax-import`, `component-props`, `file-name`, `framework-import`, `import-boundary`, `jsx-prop-read`, `module-definition`, `module-registration`, `no-direct-browser-io`, `page-action-read`, `page-context`, `page-main-folder`, `relative-import`, `solid-import`, `top-level-name-case`, `unrelated-page-import` |
+| `linter/project/ts.md` | The import paths, `ajax-folder`, `ajax-import`, `component-props`, `file-name`, `framework-import`, `import-boundary`, `jsx-prop-read`, `module-definition`, `module-registration`, `no-direct-browser-io`, `page-action-read`, `page-context`, `page-main-folder`, `relative-import`, `solid-import`, `top-level-name-case`, `unrelated-page-import` |

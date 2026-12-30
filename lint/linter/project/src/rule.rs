@@ -81,6 +81,7 @@ pub const RULES: Rules = Rules {
         no_import_meta_glob::diagnose,
         single_method_class::diagnose,
         type_assertion::diagnose,
+        ts::ajax_folder::diagnose,
         ts::ajax_import::diagnose,
         ts::component_props::diagnose,
         ts::file_name::diagnose,

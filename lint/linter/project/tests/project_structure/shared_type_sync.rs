@@ -114,3 +114,23 @@ fn a_view_file_is_not_checked() {
     let files = [("src/util/ajax/view/a-view.ts", "export interface AView { id: string; }"), ("backend/src/lib.rs", "")];
     assert!(check_sides(diagnose, &tree_of(&files)).is_empty());
 }
+
+#[test]
+fn an_enum_with_the_values_of_a_tag_has_the_name_of_the_backend_enum_and_the_tag() {
+    let model = "#[derive(Serialize)] #[serde(tag = \"type\", rename_all = \"camelCase\")] pub enum Term { Years { years: u8 }, WholeLife }";
+    let backend = [("backend/src/model/term.rs", model)];
+    assert_eq!(problems("export enum TermType { Years = \"years\", WholeLife = \"wholeLife\" }", &backend), [""; 0]);
+    assert_eq!(
+        problems("export enum TermType { Years = \"years\", Old = \"old\" }", &backend),
+        [
+            "The type `TermType` does not have `wholeLife` of the backend file `src/model/term.rs`.",
+            "`old` of the type `TermType` is not in the backend file `src/model/term.rs`.",
+        ]
+    );
+    for name in ["Term", "TermKind", "TermCategory"] {
+        assert_eq!(
+            problems(&format!("export enum {name} {{ Years = \"years\" }}"), &backend),
+            [format!("The backend has no enum `{name}`.")]
+        );
+    }
+}

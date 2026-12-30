@@ -18,7 +18,7 @@ pub const RULE: Rule = Rule {
     reason: Some("The shared types of the frontend are the JSON of backend types. The compiler cannot compare the two sides, so a field or a value that is only on one side is an error at run time."),
 };
 
-/// Each interface and each enum in `shared-type.ts` agrees with the backend type of the same name.
+/// Each interface and each enum in `shared-type.ts` agrees with the backend type of the same name, or with the tag of a backend enum.
 pub fn diagnose(frontend: &FileTree, backend: &FileTree) -> Vec<Diagnostic> {
     let path = Path::new("src/util/ajax/shared-type.ts");
     let Some(ts) = frontend.get(path).and_then(File::ts) else { return Vec::new() };
@@ -40,7 +40,8 @@ pub fn diagnose(frontend: &FileTree, backend: &FileTree) -> Vec<Diagnostic> {
                 rs,
                 serde_tag_fields: &serde_tag_fields,
             };
-            Some((rs_path, sync.compare(declaration, rs.find_type(name)?)?))
+            let differences = rs.find_type(name).and_then(|item| sync.compare(declaration, item));
+            Some((rs_path, differences.or_else(|| sync.compare_tag(declaration))?))
         });
         let Some((rs_path, differences)) = backend_types.next() else {
             let (line, column) = ts.position(declaration.span().start);
@@ -50,7 +51,7 @@ pub fn diagnose(frontend: &FileTree, backend: &FileTree) -> Vec<Diagnostic> {
                 diagnostics.push(Diagnostic::ian_lint(path, line, column, RULE, problem, fix));
             } else {
                 let problem = format!("The backend has no enum `{name}`.");
-                let fix = "Give the type the name of its backend type, or remove it.";
+                let fix = "Give the type the name of its backend type, or remove it. For the values of a tag, use the name of the backend enum and the name of the tag: `PaymentTermType` for the tag `type` of `PaymentTerm`.";
                 diagnostics.push(Diagnostic::ian_lint(path, line, column, RULE, problem, fix));
             }
             continue;

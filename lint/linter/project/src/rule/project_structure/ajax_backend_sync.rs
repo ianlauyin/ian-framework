@@ -4,7 +4,7 @@ use std::path::Path;
 use oxc_ast::AstKind;
 use oxc_ast::ast::Argument;
 use oxc_ast::ast::Declaration;
-use oxc_ast::ast::Statement;
+use oxc_span::GetSpan as _;
 use syn::Ident;
 
 use ian_lint_core::diagnostic::Diagnostic;
@@ -160,7 +160,7 @@ fn diagnose_calls(ajax_file_path: &Path, ajax_file: &TsFile, route_file_path: &P
     diagnostics
 }
 
-/// Each exported type is an interface or an enum. It is a struct or an enum of the route file, and agrees with it.
+/// Each interface and each enum is a struct or an enum of the route file, and agrees with it. An exported type alias is an error.
 fn diagnose_types(ajax_file_path: &Path, ajax_file: &TsFile, route_file_path: &Path, route_file: &RsFile, serde_tag_fields: &BTreeMap<&'static Ident, String>) -> Vec<Diagnostic> {
     let type_sync = TypeSync {
         ts_path: ajax_file_path,
@@ -170,25 +170,26 @@ fn diagnose_types(ajax_file_path: &Path, ajax_file: &TsFile, route_file_path: &P
     };
     let route_file_display = route_file_path.display();
     let mut diagnostics = Vec::new();
-    for statement in &ajax_file.semantic.nodes().program().body {
-        let Statement::ExportDeclaration(export) = statement else { continue };
-        if let Declaration::TSTypeAliasDeclaration(alias) = &export.declaration {
-            let (line, column) = ajax_file.position(export.span.start);
+    for (is_exported, declaration) in ajax_file.declarations() {
+        if let Declaration::TSTypeAliasDeclaration(alias) = declaration
+            && is_exported
+        {
+            let (line, column) = ajax_file.position(declaration.span().start);
             let problem = format!("The exported type `{}` is a type alias.", alias.id.name);
             let fix = "Write an interface for a struct of the route file, or an enum for an enum of the route file.";
             diagnostics.push(Diagnostic::ian_lint(ajax_file_path, line, column, RULE, problem, fix));
             continue;
         }
-        let type_id = if let Declaration::TSInterfaceDeclaration(interface) = &export.declaration {
+        let type_id = if let Declaration::TSInterfaceDeclaration(interface) = declaration {
             &interface.id
-        } else if let Declaration::TSEnumDeclaration(declaration) = &export.declaration {
+        } else if let Declaration::TSEnumDeclaration(declaration) = declaration {
             &declaration.id
         } else {
             continue;
         };
         let type_name = type_id.name.as_str();
         if let Some(backend_type) = route_file.find_type(type_name) {
-            let differences = type_sync.compare(&export.declaration, backend_type).unwrap_or_default();
+            let differences = type_sync.compare(declaration, backend_type).unwrap_or_default();
             for difference in differences {
                 let (line, column) = (difference.line, difference.column);
                 match difference.kind {
@@ -216,7 +217,7 @@ fn diagnose_types(ajax_file_path: &Path, ajax_file: &TsFile, route_file_path: &P
             }
             continue;
         }
-        let (line, column) = ajax_file.position(export.span.start);
+        let (line, column) = ajax_file.position(declaration.span().start);
         let problem = format!("The type `{type_name}` is not a struct or an enum in the backend file `{route_file_display}`.");
         let fix = "Give the type the name of its struct or its enum in the route file. If it is a view of the backend, move it to `util/ajax/view`.";
         diagnostics.push(Diagnostic::ian_lint(ajax_file_path, line, column, RULE, problem, fix));

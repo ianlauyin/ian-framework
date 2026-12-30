@@ -13,6 +13,13 @@ These decisions apply to `import-boundary` and `unrelated-page-import`:
 - An alias path and a relative path are each checked. A relative path that goes out of the src folder is not checked.
 - An `import`, a re-export with `from`, and an `import()` with a string literal are each checked.
 
+## `ajax-folder`
+
+- It checks each TypeScript file below `src/util/ajax`. The folder has the full contract with the backend, and it depends on no other code of the project. `ajax-backend-sync`, `error-message-sync`, `shared-type-sync`, and `view-sync` compare only the files of this folder. Thus a backend type in a different place is not compared.
+- The folder has only `error-message.ts`, `shared-type.ts`, and the folders `api` and `view`. A different file is an error at line 1.
+- An import has a target in `util/ajax`, or it is an import from `ian-framework-fe`. Each other import is an error, also a type import, a re-export with `from`, an `import()`, and an import from a different package. An alias path and a relative path are each checked.
+- Trade-off: a function that uses an error message and also the type of the dictionary, such as one that gives the key of a text, cannot be in `error-message.ts`. Put it in a different file of `util`.
+
 ## `ajax-import`
 
 - Only `module/{module}/index.ts` can import a value from a file below `util/ajax/api`. Each other file can import only a type: `import type {A}`, or `import {type A, type B}`. An import with `type` only on some names is a value import.
