@@ -6,8 +6,7 @@
     reason = "An integration test file is a test module."
 )]
 
-mod ajax_backend_sync;
+mod api_sync;
 mod error_message_sync;
 mod shared_type_sync;
 pub(crate) mod support;
-mod view_sync;

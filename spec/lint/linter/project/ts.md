@@ -4,7 +4,7 @@
 
 ## Folders and import paths
 
-- An ajax file is a file below `util/ajax` in the src folder. `ajax-backend-sync` checks its name and its contents (`project_structure.md`).
+- An ajax file is a file below `util/ajax` in the src folder. `api-sync` checks its name and its contents (`project_structure.md`).
 - The module folder is `module` directly in the src folder.
 - The page folder is `page` directly in the src folder, and it is the root page.
 
@@ -15,8 +15,8 @@ These decisions apply to `import-boundary` and `unrelated-page-import`:
 
 ## `ajax-folder`
 
-- It checks each TypeScript file below `src/util/ajax`. The folder has the full contract with the backend, and it depends on no other code of the project. `ajax-backend-sync`, `error-message-sync`, `shared-type-sync`, and `view-sync` compare only the files of this folder. Thus a backend type in a different place is not compared.
-- The folder has only `error-message.ts`, `shared-type.ts`, and the folders `api` and `view`. A different file is an error at line 1.
+- It checks each TypeScript file below `src/util/ajax`. The folder has the full contract with the backend, and it depends on no other code of the project. `api-sync`, `error-message-sync`, and `shared-type-sync` compare only the files of this folder. Thus a backend type in a different place is not compared.
+- The folder has only `error-message.ts` and the folders `api` and `shared-type`. A different file is an error at line 1.
 - An import has a target in `util/ajax`, or it is an import from `ian-framework-fe`. Each other import is an error, also a type import, a re-export with `from`, an `import()`, and an import from a different package. An alias path and a relative path are each checked.
 - Trade-off: a function that uses an error message and also the type of the dictionary, such as one that gives the key of a text, cannot be in `error-message.ts`. Put it in a different file of `util`.
 
@@ -37,7 +37,7 @@ These decisions apply to `import-boundary` and `unrelated-page-import`:
 The rule is the same as `file-name` of the framework linter (`../framework_fe/ts.md`), with these exceptions:
 
 - The rule does not check an `index` file, thus no rule compares the export of an `index.tsx` with the name of its folder or its page.
-- The rule does not check a file below `util/ajax`, because `ajax-backend-sync` gives its name (`project_structure.md`).
+- The rule does not check a file below `util/ajax`, because `api-sync` gives its name (`project_structure.md`).
 - A file with an exported function that has the return type `JSX.Element` is a component file. The folder and the extension of the file have no effect. A component file has an exported component with the name of the file, and it can have other exports. It cannot have a name in `kebab-case`, also when it exports more than one component. For a component file, the check of the framework linter does not run.
 
 ## `framework-import`

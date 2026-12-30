@@ -17,11 +17,10 @@ const AJAX_FOLDER: &str = "src/util/ajax";
 pub fn diagnose(path: &Path, file: &TsFile) -> Vec<Diagnostic> {
     let Ok(path_in_ajax) = path.strip_prefix(AJAX_FOLDER) else { return Vec::new() };
     let mut diagnostics = Vec::new();
-    let is_in_folder = ["api", "view"].iter().any(|folder| path_in_ajax.starts_with(folder));
-    let is_known_file = ["error-message.ts", "shared-type.ts"].iter().any(|name| path_in_ajax == Path::new(name));
-    if !is_in_folder && !is_known_file {
+    let is_in_folder = ["api", "shared-type"].iter().any(|folder| path_in_ajax.starts_with(folder));
+    if !is_in_folder && path_in_ajax != Path::new("error-message.ts") {
         let problem = format!("`util/ajax` must not have the file `{}`.", path_in_ajax.display());
-        let fix = "Put a type of one route file in `util/ajax/api`, a type of a backend view in `util/ajax/view`, and a different backend type in `util/ajax/shared-type.ts`. Move other code out of `util/ajax`.";
+        let fix = "Put a type of one route file in `util/ajax/api`, and each other backend type in `util/ajax/shared-type`. Move other code out of `util/ajax`.";
         diagnostics.push(Diagnostic::ian_lint(path, 1, 1, RULE, problem, fix));
     }
     for (_, source) in file.import_sources() {

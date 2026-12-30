@@ -2,6 +2,14 @@
 
 `no-comment` is in `no-comment.md`.
 
+## `api-type-import`
+
+- The rule checks each file below `src/router/api` and below `src/shared_type`. A `use` at the top level of the file that starts with `super` or `self` and imports a type is an error. Write the path from `crate`.
+- The reason: `api-sync` and `shared-type-sync` find the file of a type only from a `crate` path (`project_structure.md`).
+- A type is a name in `PascalCase`. A `*` is also an error, because it can import a type. An import of a function or a module is permitted. Trade-off: a constant with a name of one word, such as `LIMIT`, is also an error.
+- A `use` in a `mod` is not checked, so a test module can have `use super::*`.
+- Trade-off: a type that the file names through a module, such as `client::Client` after `use super::client`, is not found.
+
 ## `config-access`
 
 - `std::env` is an error in each file.

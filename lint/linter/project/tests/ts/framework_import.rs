@@ -22,7 +22,7 @@ fn a_service_file_and_a_test_file_can_import_ajax() {
 
 #[test]
 fn each_other_file_cannot_import_ajax_or_upload() {
-    for path in ["src/module/clients/index.ts", "src/page/login/context.ts", "src/util/ajax/view/client.ts", "src/util/ajax.ts"] {
+    for path in ["src/module/clients/index.ts", "src/page/login/context.ts", "src/util/ajax/shared-type/client.ts", "src/util/ajax.ts"] {
         assert_eq!(lines(path, SOURCE), [1, 2], "{path}");
     }
 }

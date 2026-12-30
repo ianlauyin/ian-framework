@@ -1,11 +1,9 @@
-use std::collections::BTreeMap;
 use std::path::Path;
 
 use oxc_ast::AstKind;
 use oxc_ast::ast::Argument;
 use oxc_ast::ast::Declaration;
 use oxc_span::GetSpan as _;
-use syn::Ident;
 
 use ian_lint_core::diagnostic::Diagnostic;
 use ian_lint_core::file::File;
@@ -19,20 +17,22 @@ use ian_lint_core::lint::rule::Rule;
 use crate::file::path::FePathExt as _;
 use crate::file::path::PathExt as _;
 use crate::file::rs::RsFileExt as _;
-use crate::file::rs::serde::serde_tag_fields;
+use crate::file::rs::TypeItem;
+use crate::file::rs::serde::serde_tag;
 use crate::file::ts::ext::CallExpressionExt as _;
+use crate::file::type_sync::BE_SHARED_TYPE;
 use crate::file::type_sync::DifferenceKind;
+use crate::file::type_sync::TypeDifference;
 use crate::file::type_sync::TypeSync;
 
 pub const RULE: Rule = Rule {
-    id: "ajax-backend-sync",
+    id: "api-sync",
     reason: Some(
-        "The ajax files have the paths and the names of the route files of the backend. Thus a reader finds the handler of a call by its name, and a call that does not agree with its route is an error before it runs.",
+        "The ajax files have the paths and the names of the route files of the backend. Thus a reader finds the handler of a call by its name, and a call that does not agree with its route or its handler is an error before it runs.",
     ),
 };
 
 pub fn diagnose(frontend: &FileTree, backend: &FileTree) -> Vec<Diagnostic> {
-    let serde_tag_fields = serde_tag_fields(backend);
     let mut diagnostics = Vec::new();
     for ajax_file_path in frontend.files_below(Path::new("src/util/ajax")) {
         let Some(ajax_file) = frontend.get(ajax_file_path).and_then(File::ts) else { continue };
@@ -40,7 +40,7 @@ pub fn diagnose(frontend: &FileTree, backend: &FileTree) -> Vec<Diagnostic> {
         if let Ok(path_in_api) = ajax_file_path.strip_prefix("src/util/ajax/api")
             && ajax_file_path.is_source()
         {
-            diagnostics.extend(diagnose_ajax_file(ajax_file_path, path_in_api, ajax_file, backend, &serde_tag_fields));
+            diagnostics.extend(diagnose_ajax_file(ajax_file_path, path_in_api, ajax_file, backend));
         }
     }
     diagnostics
@@ -57,7 +57,7 @@ fn diagnose_file_name(ajax_file_path: &Path) -> Vec<Diagnostic> {
 }
 
 /// Checks a file in `util/ajax/api` against its route file. `path_in_api` is the path of the file in that folder.
-fn diagnose_ajax_file(ajax_file_path: &Path, path_in_api: &Path, ajax_file: &TsFile, backend: &FileTree, serde_tag_fields: &BTreeMap<&'static Ident, String>) -> Vec<Diagnostic> {
+fn diagnose_ajax_file(ajax_file_path: &Path, path_in_api: &Path, ajax_file: &TsFile, backend: &FileTree) -> Vec<Diagnostic> {
     let route_file_path = Path::new("src/router/api").join(path_in_api.rust_path());
     let Some(route_file) = backend.get(&route_file_path).and_then(File::rs) else {
         let problem = format!("The ajax file has no backend route file `{}`.", route_file_path.display());
@@ -66,16 +66,22 @@ fn diagnose_ajax_file(ajax_file_path: &Path, path_in_api: &Path, ajax_file: &TsF
     };
     let mut diagnostics = diagnose_functions(ajax_file_path, path_in_api, ajax_file, &route_file_path, route_file);
     diagnostics.extend(diagnose_calls(ajax_file_path, ajax_file, &route_file_path, route_file));
-    diagnostics.extend(diagnose_types(ajax_file_path, ajax_file, &route_file_path, route_file, serde_tag_fields));
+    diagnostics.extend(diagnose_types(ajax_file_path, ajax_file, &route_file_path, route_file));
     diagnostics
 }
 
-/// The name of each exported function is the path of the file, the name of the handler, and `Ajax`.
+/// The name of each exported function is the path of the file, the name of the handler, and `Ajax`. Its request and its response
+/// agree with the handler.
 fn diagnose_functions(ajax_file_path: &Path, path_in_api: &Path, ajax_file: &TsFile, route_file_path: &Path, route_file: &RsFile) -> Vec<Diagnostic> {
     let module_path = path_in_api.with_extension("");
     let name_prefix = Case::Camel.convert(&module_path.to_string_lossy().replace('/', "-"));
     let name_fix = "Name the function from the path of the file and the name of the handler, and end the name with `Ajax`.";
 
+    let type_sync = TypeSync {
+        ts_path: ajax_file_path,
+        ts: ajax_file,
+        rs: route_file,
+    };
     let mut diagnostics = Vec::new();
     let mut has_function = false;
     for (is_exported, function) in ajax_file.functions() {
@@ -101,8 +107,10 @@ fn diagnose_functions(ajax_file_path: &Path, path_in_api: &Path, ajax_file: &TsF
         // `accountLogoutAjax` in `account/logout.ts` calls the handler `logout`.
         let handler_in_name = if handler_in_name.is_empty() { module_path.name().unwrap_or_default() } else { handler_in_name };
         let handler_name = Case::Snake.convert(handler_in_name);
-        let has_handler = route_file.handlers().any(|handler| handler.sig.ident == handler_name);
-        if !has_handler {
+        if let Some(handler) = route_file.handlers().find(|handler| handler.sig.ident == handler_name) {
+            let differences = type_sync.compare_function(function, handler);
+            diagnostics.extend(differences.into_iter().map(|difference| difference_diagnostic(&type_sync, route_file_path, function_name, difference)));
+        } else {
             let problem = format!("The function `{function_name}` has no handler `{handler_name}` in the backend file `{}`.", route_file_path.display());
             let fix = "Name the function from the handler, or add the handler to the route file.";
             diagnostics.push(Diagnostic::ian_lint(ajax_file_path, line, column, RULE, problem, fix));
@@ -160,16 +168,27 @@ fn diagnose_calls(ajax_file_path: &Path, ajax_file: &TsFile, route_file_path: &P
     diagnostics
 }
 
-/// Each interface and each enum is a struct or an enum of the route file, and agrees with it. An exported type alias is an error.
-fn diagnose_types(ajax_file_path: &Path, ajax_file: &TsFile, route_file_path: &Path, route_file: &RsFile, serde_tag_fields: &BTreeMap<&'static Ident, String>) -> Vec<Diagnostic> {
+/// Each interface and each enum is a struct or an enum of the route file, and agrees with it. An exported type alias is an error,
+/// and also an enum with a tag in the route file.
+fn diagnose_types(ajax_file_path: &Path, ajax_file: &TsFile, route_file_path: &Path, route_file: &RsFile) -> Vec<Diagnostic> {
     let type_sync = TypeSync {
         ts_path: ajax_file_path,
         ts: ajax_file,
         rs: route_file,
-        serde_tag_fields,
     };
     let route_file_display = route_file_path.display();
     let mut diagnostics = Vec::new();
+    // Only `shared-type-sync` compares the tags.
+    for item in route_file.types() {
+        if let TypeItem::Enum(item) = item
+            && let Some(tag) = serde_tag(item)
+        {
+            let name = &item.ident;
+            let problem = format!("The enum `{name}` with the tag `{tag}` in the backend file `{route_file_display}` is not in `{BE_SHARED_TYPE}`.");
+            let fix = format!("Move `{name}` and the structs of its variants to a file in `{BE_SHARED_TYPE}` of the backend, and add them to the file with the same path in `util/ajax/shared-type`.");
+            diagnostics.push(Diagnostic::ian_lint(ajax_file_path, 1, 1, RULE, problem, fix));
+        }
+    }
     for (is_exported, declaration) in ajax_file.declarations() {
         if let Declaration::TSTypeAliasDeclaration(alias) = declaration
             && is_exported
@@ -189,38 +208,46 @@ fn diagnose_types(ajax_file_path: &Path, ajax_file: &TsFile, route_file_path: &P
         };
         let type_name = type_id.name.as_str();
         if let Some(backend_type) = route_file.find_type(type_name) {
-            let differences = type_sync.compare(declaration, backend_type).unwrap_or_default();
-            for difference in differences {
-                let (line, column) = (difference.line, difference.column);
-                match difference.kind {
-                    DifferenceKind::OnlyInBackend(member) => {
-                        let problem = format!("The type `{type_name}` does not have `{member}` of the backend file `{route_file_display}`.");
-                        let fix = format!("Add `{member}` to the type.");
-                        diagnostics.push(Diagnostic::ian_lint(ajax_file_path, line, column, RULE, problem, fix));
-                    }
-                    DifferenceKind::OnlyInFrontend(member) => {
-                        let problem = format!("`{member}` of the type `{type_name}` is not in the backend file `{route_file_display}`.");
-                        let fix = format!("Remove `{member}`, or add it to the backend type.");
-                        diagnostics.push(Diagnostic::ian_lint(ajax_file_path, line, column, RULE, problem, fix));
-                    }
-                    DifferenceKind::FieldType { field, actual, expected } => {
-                        let problem = format!("The field `{field}` of `{type_name}` has the type `{actual}`, but the backend file `{route_file_display}` gives `{expected}`.");
-                        let fix = format!("Write `{field}: {expected}`.");
-                        diagnostics.push(Diagnostic::ian_lint(ajax_file_path, line, column, RULE, problem, fix));
-                    }
-                    DifferenceKind::NoSharedType { field, name: shared_type } => {
-                        let problem = format!("The type `{shared_type}` of the field `{field}` is not imported from `util/ajax/shared-type`.");
-                        let fix = format!("Put `{shared_type}` in `util/ajax/shared-type.ts`, and import it from there.");
-                        diagnostics.push(Diagnostic::ian_lint(ajax_file_path, line, column, RULE, problem, fix));
-                    }
-                }
-            }
+            let differences = type_sync.compare(declaration, backend_type, None).unwrap_or_default();
+            diagnostics.extend(differences.into_iter().map(|difference| difference_diagnostic(&type_sync, route_file_path, type_name, difference)));
             continue;
         }
         let (line, column) = ajax_file.position(declaration.span().start);
         let problem = format!("The type `{type_name}` is not a struct or an enum in the backend file `{route_file_display}`.");
-        let fix = "Give the type the name of its struct or its enum in the route file. If it is a view of the backend, move it to `util/ajax/view`.";
+        let fix = "Give the type the name of its struct or its enum in the route file. If its backend type is in `src/shared_type`, move it to the file with the same path in `util/ajax/shared-type`.";
         diagnostics.push(Diagnostic::ian_lint(ajax_file_path, line, column, RULE, problem, fix));
     }
     diagnostics
+}
+
+/// `owner` is the name of the type or the function that has the difference.
+fn difference_diagnostic(sync: &TypeSync, route_file_path: &Path, owner: &str, difference: TypeDifference) -> Diagnostic {
+    let route_file = route_file_path.display();
+    let (problem, fix) = match difference.kind {
+        DifferenceKind::OnlyInBackend(member) => (
+            format!("`{owner}` does not have `{member}` of the backend file `{route_file}`."),
+            format!("Add `{member}` to `{owner}`."),
+        ),
+        DifferenceKind::OnlyInFrontend(member) => (
+            format!("`{member}` of `{owner}` is not in the backend file `{route_file}`."),
+            format!("Remove `{member}`, or add it to the backend type."),
+        ),
+        DifferenceKind::FieldType { field, actual, expected } => (
+            format!("The type of `{field}` in `{owner}` is `{actual}`, but the backend file `{route_file}` gives `{expected}`."),
+            format!("Use the type `{expected}`."),
+        ),
+        DifferenceKind::Generic { field, name } => (
+            format!("The backend type `{name}` of `{field}` in `{owner}` is generic."),
+            format!("Write a struct with no type parameter in place of `{name}`."),
+        ),
+        DifferenceKind::NotShared { field, name } => (
+            format!("The backend type `{name}` of `{field}` in `{owner}` is not in `{BE_SHARED_TYPE}`."),
+            format!("Move `{name}` to a file in `{BE_SHARED_TYPE}` of the backend, and add it to the file with the same path in `util/ajax/shared-type`."),
+        ),
+        DifferenceKind::NotImported { field, name, import } => (
+            format!("The type `{name}` of `{field}` in `{owner}` is not imported from `{import}`."),
+            format!("Import `{name}` from `{import}`."),
+        ),
+    };
+    Diagnostic::ian_lint(sync.ts_path, difference.line, difference.column, RULE, problem, fix)
 }

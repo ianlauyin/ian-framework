@@ -1,12 +1,9 @@
 //! The `serde` attributes.
 
-use std::collections::BTreeMap;
-
 use syn::Attribute;
 use syn::Expr;
 use syn::ExprLit;
-use syn::Fields;
-use syn::Ident;
+use syn::ItemEnum;
 use syn::Lit;
 use syn::Meta;
 use syn::MetaNameValue;
@@ -14,11 +11,6 @@ use syn::Token;
 use syn::punctuated::Punctuated;
 
 use ian_lint_core::file::rs::derive::derives;
-use ian_lint_core::file::rs::node::Node;
-use ian_lint_core::file_tree::FileTree;
-
-use crate::file::rs::RsFileExt;
-use crate::file::rs::TypeItem;
 
 /// serde can give a name for only one direction: `rename(serialize = "a")`.
 #[derive(Clone, Copy)]
@@ -72,25 +64,9 @@ impl SerdeAttrs {
     }
 }
 
-/// The key that serde adds to each struct in a variant of an enum with a tag: `category` for `tag = "category"`.
-pub(crate) fn serde_tag_fields(files: &FileTree) -> BTreeMap<&'static Ident, String> {
-    let mut serde_tag_fields = BTreeMap::new();
-    let files = files.files().filter_map(|(_, file)| file.rs());
-    for item in files.flat_map(RsFileExt::types) {
-        let TypeItem::Enum(item) = item else { continue };
-        // With `content`, the tag is adjacent to the data and not in it.
-        let attrs = SerdeAttrs::new(&item.attrs);
-        let Some(tag) = attrs.text("tag", Direction::Serialize).filter(|_| !attrs.has(&["content"])) else {
-            continue;
-        };
-        let variants = item.variants.iter().filter(|variant| matches!(variant.fields, Fields::Unnamed(_)));
-        for field in variants.flat_map(|variant| &variant.fields) {
-            for name in Node::names_of_type(&field.ty) {
-                serde_tag_fields.entry(name).or_insert_with(|| tag.clone());
-            }
-        }
-    }
-    serde_tag_fields
+/// The key that serde adds to the JSON of each variant: `category` for `tag = "category"`.
+pub(crate) fn serde_tag(item: &ItemEnum) -> Option<String> {
+    SerdeAttrs::new(&item.attrs).text("tag", Direction::of_type(&item.attrs))
 }
 
 /// `a` for `name = "a"`.

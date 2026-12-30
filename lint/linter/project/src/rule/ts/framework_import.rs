@@ -8,7 +8,7 @@ use ian_lint_core::lint::rule::Rule;
 
 pub const RULE: Rule = Rule {
     id: "framework-import",
-    reason: Some("`ajax-backend-sync` compares a request with the backend only when the call is in `util/ajax/api`. A file in `component` gets its data through props, so each page can use it."),
+    reason: Some("`api-sync` compares a request with the backend only when the call is in `util/ajax/api`. A file in `component` gets its data through props, so each page can use it."),
 };
 
 pub fn diagnose(path: &Path, file: &TsFile) -> Vec<Diagnostic> {

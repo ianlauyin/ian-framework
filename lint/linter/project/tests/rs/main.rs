@@ -6,6 +6,7 @@
     reason = "An integration test file is a test module."
 )]
 
+mod api_type_import;
 mod config_access;
 mod job_folder;
 mod no_comment;

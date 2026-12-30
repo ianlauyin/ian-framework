@@ -4,7 +4,7 @@ use crate::support::check;
 
 #[test]
 fn ajax_file_is_not_checked() {
-    for path in ["src/util/ajax/shared_type.ts", "src/util/ajax/api/client-group.ts", "src/util/ajax/view/clientView.ts"] {
+    for path in ["src/util/ajax/shared_type.ts", "src/util/ajax/api/client-group.ts", "src/util/ajax/shared-type/clientView.ts"] {
         assert!(check(path, file_name::diagnose, "export function other(): void {}").is_empty(), "{path}");
     }
 }

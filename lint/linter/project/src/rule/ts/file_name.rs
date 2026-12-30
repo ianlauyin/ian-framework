@@ -15,7 +15,7 @@ pub fn diagnose(path: &Path, file: &TsFile) -> Vec<Diagnostic> {
     let Some(stem) = path.stem() else {
         return Vec::new();
     };
-    // `ajax-backend-sync` gives the name of an ajax file.
+    // `api-sync` gives the name of an ajax file.
     if !path.starts_with("src") || stem == "index" || path.starts_with("src/util/ajax") {
         return Vec::new();
     }

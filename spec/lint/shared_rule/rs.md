@@ -14,7 +14,7 @@
 - A private `use` and a re-export are each checked on their own. A `use` in an inline module is checked. A `use` in a function body is not checked. A `use` that starts with braces or with `*` is not checked. The order in one group and an empty line between the groups are not checked.
 - Put an empty line between the groups. `rustfmt` sorts each block of imports on its own, and in one block it moves `super` above `crate`.
 - `rustfmt` writes one `use` for each name. Run `cargo fmt -- --config imports_granularity=Item`. Stable `rustfmt` obeys this setting only on the command line, not in `rustfmt.toml`, and ignores it when `reorder_imports` is `false`.
-- A path that starts with `super` is permitted in each file.
+- This rule permits a path that starts with `super` in each file. `api-type-import` of `ian-lint` stops it for a type of the API (`../linter/project/rs.md`).
 
 ## `no-import-alias`
 
@@ -22,7 +22,7 @@
 
 ## `no-serde-flatten-skip`
 
-- A `serde` attribute with `flatten`, `skip`, `skip_serializing`, `skip_deserializing`, or `skip_serializing_if` is an error, on a field and on an enum variant. A type shows all the keys and the values of its JSON, so `view-sync` and `shared-type-sync` can compare them with the frontend. For a value that is not in the JSON, use a different type. An attribute in `cfg_attr` is not checked.
+- A `serde` attribute with `flatten`, `skip`, `skip_serializing`, `skip_deserializing`, or `skip_serializing_if` is an error, on a field and on an enum variant. A type shows all the keys and the values of its JSON, so `api-sync` and `shared-type-sync` can compare them with the frontend. For a value that is not in the JSON, use a different type. An attribute in `cfg_attr` is not checked.
 
 ## `result-type`
 

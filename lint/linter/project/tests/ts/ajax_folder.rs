@@ -13,15 +13,15 @@ fn problems(path: &str, source: &str) -> Vec<(u32, u32, String)> {
 fn only_the_known_files_and_folders_are_in_the_ajax_folder() {
     for path in [
         "src/util/ajax/error-message.ts",
-        "src/util/ajax/shared-type.ts",
+        "src/util/ajax/shared-type/policy/life.ts",
         "src/util/ajax/api/team/client.ts",
-        "src/util/ajax/view/client-view.ts",
+        "src/util/ajax/shared-type/client-view.ts",
         "src/util/shared-types.ts",
         "test/util/ajax/client.test.ts",
     ] {
         assert_eq!(problems(path, ""), [], "{path}");
     }
-    for name in ["shared-types.ts", "client.ts", "model/client.ts"] {
+    for name in ["shared-type.ts", "client.ts", "view/client-view.ts"] {
         let expected = (1, 1, format!("`util/ajax` must not have the file `{name}`."));
         assert_eq!(problems(&format!("src/util/ajax/{name}"), ""), [expected]);
     }
@@ -31,8 +31,8 @@ fn only_the_known_files_and_folders_are_in_the_ajax_folder() {
 fn an_ajax_file_imports_only_from_the_ajax_folder_and_the_framework() {
     let source = "\
 import {ajax} from \"ian-framework-fe\";
-import type {Title} from \"util/ajax/shared-type\";
-import type {FundView} from \"../view/fund-view\";
+import type {Title} from \"util/ajax/shared-type/title\";
+import type {FundView} from \"../shared-type/fund-view\";
 import type {Tag} from \"util/policy-tag\";
 import {type Dictionary} from \"i18n\";
 export type {Tag} from \"../../policy-tag\";

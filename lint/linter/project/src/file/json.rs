@@ -8,6 +8,7 @@ use syn::Ident;
 use syn::ItemEnum;
 use syn::ItemStruct;
 use syn::PathArguments;
+use syn::PathSegment;
 use syn::Type;
 use syn::ext::IdentExt as _;
 
@@ -63,17 +64,14 @@ impl<'a> JsonToTs<'a> {
         rename.unwrap_or_else(|| apply_rename_all(&ident.unraw().to_string(), &self.case))
     }
 
-    fn ts_type(&self, ty: &Type) -> Option<String> {
+    /// The TypeScript type of the JSON of `ty`. `None` for a type that is not known.
+    pub(crate) fn ts_type(&self, ty: &Type) -> Option<String> {
+        if matches!(ty, Type::Tuple(tuple) if tuple.elems.is_empty()) {
+            return Some("null".to_owned());
+        }
         let Type::Path(path) = ty else { return None };
         let segment = path.path.segments.last()?;
-        let argument = || {
-            let PathArguments::AngleBracketed(arguments) = &segment.arguments else { return None };
-            let inner = arguments
-                .args
-                .iter()
-                .find_map(|argument| if let GenericArgument::Type(inner) = argument { Some(inner) } else { None })?;
-            self.ts_type(inner)
-        };
+        let argument = || self.ts_type(first_argument(segment)?);
         match segment.ident.to_string().as_str() {
             "String" | "Uuid" | "DateTime" | "NaiveDate" => Some("string".to_owned()),
             "bool" => Some("boolean".to_owned()),
@@ -84,9 +82,15 @@ impl<'a> JsonToTs<'a> {
                 let inner = argument()?;
                 Some(if inner.contains('|') { format!("({inner})[]") } else { format!("{inner}[]") })
             }
-            name => (self.is_custom)(&segment.ident).then(|| name.to_owned()),
+            name => ((self.is_custom)(&segment.ident) && first_argument(segment).is_none()).then(|| name.to_owned()),
         }
     }
+}
+
+/// `Item` for `Json<Item>`, and for `Result<Item, Exception>`.
+pub(crate) fn first_argument(segment: &PathSegment) -> Option<&Type> {
+    let PathArguments::AngleBracketed(arguments) = &segment.arguments else { return None };
+    arguments.args.iter().find_map(|argument| if let GenericArgument::Type(inner) = argument { Some(inner) } else { None })
 }
 
 /// The name with `rename_all = "{case}"`. An acronym is one word, but for serde each of its letters is a word.
@@ -147,10 +151,10 @@ mod tests {
 
     #[test]
     fn field_type_is_the_type_of_the_json() {
-        let source = "struct A { a: Vec<Option<f64>>, b: Option<Box<Known>>, c: Other, d: HashMap<String, u8>, #[serde(with = \"x\")] e: u8, f: Vec<bool>, g: Uuid }";
+        let source = "struct A { a: Vec<Option<f64>>, b: Option<Box<Known>>, c: Other, d: HashMap<String, u8>, #[serde(with = \"x\")] e: u8, f: Vec<bool>, g: Uuid, h: (), i: Known<u8> }";
         let item: ItemStruct = syn::parse_str(source).unwrap();
         let json = JsonToTs::new(&item.attrs, &|name| name == "Known");
         let types: Vec<_> = item.fields.iter().map(|field| json.field_type(field).unwrap_or_default()).collect();
-        assert_eq!(types, ["(number | null)[]", "Known | null", "", "", "", "boolean[]", "string"]);
+        assert_eq!(types, ["(number | null)[]", "Known | null", "", "", "", "boolean[]", "string", "null", ""]);
     }
 }

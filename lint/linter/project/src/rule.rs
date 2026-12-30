@@ -32,10 +32,9 @@ use ian_lint_shared_rule::ts::type_assertion;
 /// The shared rules that this linter uses, and its own rules.
 pub const RULES: Rules = Rules {
     project_structure: &[
-        project_structure::ajax_backend_sync::diagnose,
+        project_structure::api_sync::diagnose,
         project_structure::error_message_sync::diagnose,
         project_structure::shared_type_sync::diagnose,
-        project_structure::view_sync::diagnose,
     ],
     fe_structure: &[
         nested_package::diagnose,
@@ -64,6 +63,7 @@ pub const RULES: Rules = Rules {
         result_type::diagnose,
         test_mod_name_and_place::diagnose,
         type_impl_group::diagnose,
+        rs::api_type_import::diagnose,
         rs::config_access::diagnose,
         rs::job_folder::diagnose,
         rs::no_comment::diagnose,
